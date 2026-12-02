@@ -13,6 +13,7 @@ defmodule Vf.Transport do
           {:unavailable, retry_after_ms :: non_neg_integer() | nil}
           | {:failed, String.t()}
           | :timeout
+          | {:not_available, String.t()}
 
   @callback name(transporter :: term()) :: String.t()
   @callback send(transporter :: term(), items :: [map()]) ::

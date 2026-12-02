@@ -918,3 +918,14 @@ On success the result is `{:ok, text}`, where `text` is the stripped message. No
 | D-agent-length | The subject is counted in graphemes. |
 | D-agent-coauthor | The check is case-sensitive, and it covers the whole message. |
 | D-agent-order | The checks run in the order of §7.4, and the first failure is the result. |
+
+## 17. IF-6 typing: changes adopted (2026-12-02)
+
+These changes supersede the sections above where they differ.
+
+- The stubs of the commit agents and the transporter must refuse every call with `{:error, {:not_available, _}}` (IF-6, R2). Section 7.1 and §10.1 did not allow this.
+- `agent_error` gains `{:not_available, message}`, and `build/1` may return `{:error, agent_error()}` as well as a `CommandSpec`.
+- `transport_error` gains `{:not_available, message}`.
+- Each stub owns its refusal. The commit-agent stubs live in `vf_commit`, from C18. The transporter's live adapter lives in `vf_waka`, from C21.
+- Callbacks with no error case return values that are true for any build: `name/0`, `binary/0` and `needs_pty/0`. The same rule applies to the forge stubs in vf_repo.
+- The rule matches the forge error type, which already has `:not_available` (vf_repo §8.2, decision D-stub-repo).

@@ -25,11 +25,13 @@ defmodule Vf.Commit.Agent do
           | {:not_found, binary :: String.t()}
           | {:timeout, after_ms :: non_neg_integer()}
           | {:io, String.t()}
+          | {:not_available, message :: String.t()}
 
   @callback name() :: String.t()
   @callback binary() :: String.t()
   @callback min_version() :: String.t() | nil
-  @callback build(prompt :: Vf.Commit.Agent.Prompt.t()) :: Vf.Commit.Agent.CommandSpec.t()
+  @callback build(prompt :: Vf.Commit.Agent.Prompt.t()) ::
+              Vf.Commit.Agent.CommandSpec.t() | {:error, agent_error()}
   @callback parse(raw :: Vf.Commit.Agent.RawOutput.t()) ::
               {:ok, String.t()} | {:error, agent_error()}
   @callback needs_pty() :: boolean()
