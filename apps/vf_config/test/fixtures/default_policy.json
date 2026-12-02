@@ -1,0 +1,82 @@
+{
+  "namespace": null,
+  "locked": [],
+  "branches": {
+    "linear": true,
+    "name_pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+    "version_pattern": "^v?[0-9]+\\.[0-9]+\\.[0-9]+$"
+  },
+  "commit": {
+    "max_lines": 3000,
+    "max_file_lines": 1000,
+    "max_files": 10,
+    "size_exclude": ["\\.md$", "\\.txt$", "\\.json$", "\\.toml$"],
+    "message": {
+      "agent": null,
+      "assume_consent": false,
+      "style": "plain",
+      "subject_max": 72,
+      "allow_coauthor": false,
+      "timeout_secs": 60
+    }
+  },
+  "compliance": {
+    "mode": "audit"
+  },
+  "coverage": {
+    "lines": 99,
+    "functions": 0,
+    "branches": 0
+  },
+  "just": {
+    "check_recipe": "vf-check",
+    "test_recipe": "vf-test",
+    "commit_recipe": null,
+    "release_recipe": "vf-release",
+    "build_recipe": "vf-build",
+    "publish_recipe": "publish"
+  },
+  "test": {
+    "env_fingerprint": []
+  },
+  "release": {
+    "type": null
+  },
+  "flow": {
+    "root": {
+      "master": {"upstream_strategy": "ff", "downstream_strategy": "rebase", "tag": true, "worktree": false}
+    },
+    "base": {
+      "dev": {"branched_from": "master", "integrate_into": "master", "upstream_strategy": "ff", "downstream_strategy": "rebase", "tag": true, "worktree": false}
+    },
+    "support": {
+      "support": {"branched_from": "master", "integrate_into": "master", "upstream_strategy": "ff", "downstream_strategy": "rebase", "prefix": "support", "format": "^v(0|[1-9][0-9]*)([.](0|[1-9][0-9]*))?$", "tag": true, "worktree": false}
+    },
+    "release": {
+      "release": {"branched_from": "dev", "integrate_into": "master", "upstream_strategy": "ff", "downstream_strategy": "rebase", "prefix": "release", "format": "^v(0|[1-9][0-9]*)([.](0|[1-9][0-9]*))?$", "tag": true, "worktree": false}
+    },
+    "topic": {
+      "feature": {"branched_from": "dev", "integrate_into": "dev", "upstream_strategy": "ff", "downstream_strategy": "rebase", "prefix": "feature", "format": "^[a-z][a-z0-9]*([-_][a-z0-9]+)*$", "tag": false, "default_version_bump": "minor", "worktree": true},
+      "bugfix": {"branched_from": "dev", "integrate_into": "dev", "upstream_strategy": "ff", "downstream_strategy": "rebase", "prefix": "bugfix", "format": "^[a-z][a-z0-9]*([-_][a-z0-9]+)*$", "tag": false, "default_version_bump": "patch", "worktree": true},
+      "doc": {"branched_from": "dev", "integrate_into": "dev", "upstream_strategy": "ff", "downstream_strategy": "rebase", "prefix": "doc", "format": "^[a-z][a-z0-9]*([-_][a-z0-9]+)*$", "tag": false, "default_version_bump": "patch", "worktree": true},
+      "chore": {"branched_from": "dev", "integrate_into": "dev", "upstream_strategy": "ff", "downstream_strategy": "rebase", "prefix": "chore", "format": "^[a-z][a-z0-9]*([-_][a-z0-9]+)*$", "tag": false, "default_version_bump": "patch", "worktree": true},
+      "test": {"branched_from": "dev", "integrate_into": "dev", "upstream_strategy": "ff", "downstream_strategy": "rebase", "prefix": "test", "format": "^[a-z][a-z0-9]*([-_][a-z0-9]+)*$", "tag": false, "default_version_bump": "patch", "worktree": true},
+      "ci": {"branched_from": "dev", "integrate_into": "dev", "upstream_strategy": "ff", "downstream_strategy": "rebase", "prefix": "ci", "format": "^[a-z][a-z0-9]*([-_][a-z0-9]+)*$", "tag": false, "default_version_bump": "patch", "worktree": true},
+      "nfr": {"branched_from": "dev", "integrate_into": "dev", "upstream_strategy": "ff", "downstream_strategy": "rebase", "prefix": "nfr", "format": "^[a-z][a-z0-9]*([-_][a-z0-9]+)*$", "tag": false, "default_version_bump": "patch", "worktree": true},
+      "refactor": {"branched_from": "dev", "integrate_into": "dev", "upstream_strategy": "ff", "downstream_strategy": "rebase", "prefix": "refactor", "format": "^[a-z][a-z0-9]*([-_][a-z0-9]+)*$", "tag": false, "default_version_bump": "patch", "worktree": true}
+    }
+  },
+  "git": {
+    "backend": "wrapper"
+  },
+  "privacy": {
+    "identity": "hashed",
+    "send_branch_names": true,
+    "send_file_paths": "relative"
+  },
+  "forge": {
+    "flavour": null,
+    "transport": "cli",
+    "token_env": "VF_FORGE_TOKEN"
+  }
+}

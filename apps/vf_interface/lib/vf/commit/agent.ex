@@ -1,7 +1,14 @@
 defmodule Vf.Commit.Agent do
   @moduledoc """
-  Behaviour for a commit-message agent. An agent proposes a commit message only; it never changes the repository.
-  The module functions `validate/2-3` and `known_agents/0` are not part of this behaviour.
+  Behaviour for a commit-message agent (vf_interface §7). An agent proposes one commit
+  message and never changes the repository.
+
+  `build/1` and `parse/1` are pure (A-I1). The process that runs the agent belongs to the
+  commit app, not to this behaviour (§7.1). Not part of this behaviour: `validate/2-3`,
+  which the commit app owns (§7.4), and `known_agents/0`, which policy owns (§11.1).
+
+  Known names: `claude`, `codex`, `agy`, `copilot` and `cursor`. In this build `claude`,
+  `codex` and `agy` are stubs that exit 2, and `copilot` and `cursor` have no adapter.
   """
 
   @type message_style :: :conventional | :plain

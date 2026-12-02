@@ -1,14 +1,19 @@
 defmodule Vf.Git.Backend do
   @moduledoc """
-  Behaviour for the git backend: the seam between vf_git's implementations and the apps that read git.
-  Implementations: `Vf.Git.Wrapper` (vf_git, the working backend) and `Vf.Git.CLI` (a stub that refuses every call).
+  Behaviour for the git backend (vf_interface §4): the seam between the apps that read
+  git and the implementations that run it.
 
-  The repository-based callbacks planned for a later build are not defined here.
+  Implementations: `Vf.Git.Wrapper` in vf_git, the working backend, and a `cli` stub
+  that refuses every call (`Vf.Git.CLI`, not built yet). Callers pass the repository
+  path and the backend module, and never depend on an implementation.
+
   The module function `impl/1` is not part of this behaviour.
   """
 
   @type path :: Path.t()
   @type head :: %{branch: String.t() | nil, linked?: boolean(), rebasing?: boolean()}
+  @typedoc "An opaque ref transaction, owned by the implementation (D-ref)."
+  @type ref_tx :: term()
 
   @callback status(path :: path()) :: {:ok, term()} | {:error, term()}
   @callback root(path :: path()) :: {:ok, String.t()} | {:error, term()}
@@ -18,7 +23,7 @@ defmodule Vf.Git.Backend do
               {:ok, [{String.t(), String.t()}]} | {:error, term()}
   @callback show_file(path :: path(), ref :: String.t(), file :: String.t()) ::
               {:ok, String.t()} | {:error, term()}
-  @callback ref_tx(path :: path()) :: {:ok, term()} | {:error, term()}
+  @callback ref_tx(path :: path()) :: {:ok, ref_tx()} | {:error, term()}
   @callback notes_read(path :: path(), notes_ref :: String.t(), commit :: String.t()) ::
               {:ok, String.t() | nil} | {:error, term()}
   @callback notes_list(path :: path(), notes_ref :: String.t()) ::
