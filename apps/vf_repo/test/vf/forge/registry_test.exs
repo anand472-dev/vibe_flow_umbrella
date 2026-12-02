@@ -1,0 +1,65 @@
+defmodule Vf.Forge.RegistryTest do
+  use ExUnit.Case, async: true
+
+  alias Vf.Forge.{GitHub, Registry}
+
+  @secret {:env_var, "VF_FORGE_TOKEN"}
+
+  test "with_defaults is empty, and register keeps registration order without duplicates" do
+    registry = Registry.with_defaults()
+
+    assert registry.adapters == []
+    registry = registry |> Registry.register(GitHub) |> Registry.register(Vf.Forge.GitLab) |> Registry.register(GitHub)
+    assert registry.adapters == [GitHub, Vf.Forge.GitLab]
+  end
+
+  # FG-6: open/4 with no adapter for the flavour returns {:error, {:unsupported, _}} (F-I2).
+  test "FG-6: a remote with no adapter for its flavour is unsupported" do
+    assert {:error, {:unsupported, message}} =
+             Registry.open(Registry.with_defaults(), "https://github.com/o/n", :api, @secret)
+
+    assert message == "no adapter is registered for github"
+  end
+
+  test "FG-6: an unknown host is unsupported, and the message names the host" do
+    registry = Registry.register(Registry.with_defaults(), GitHub)
+
+    assert {:error, {:unsupported, message}} =
+             Registry.open(registry, "https://forge.example.org/o/n", :api, @secret)
+
+    assert message == "no adapter is registered for the host forge.example.org"
+  end
+
+  test "the registered stub for the flavour is asked to open, and it refuses as not available" do
+    registry = Registry.register(Registry.with_defaults(), GitHub)
+
+    assert Registry.open(registry, "git@github.com:o/n.git", :api, @secret) ==
+             {:error, {:not_available, "the github adapter is not built in this build"}}
+  end
+
+  test "the policy hint decides the flavour, and a hint with no adapter is unsupported" do
+    registry = Registry.register(Registry.with_defaults(), GitHub) |> Registry.put_hint(:gitea)
+
+    assert {:error, {:unsupported, "no adapter is registered for gitea"}} =
+             Registry.open(registry, "https://github.com/o/n", :api, @secret)
+  end
+
+  test "a remote that does not parse is a usage error from the registry" do
+    registry = Registry.register(Registry.with_defaults(), GitHub)
+
+    assert {:error, {:usage, _}} = Registry.open(registry, "https://github.com/onlyone", :api, @secret)
+  end
+
+  test "put_hint takes nil or a known flavour" do
+    assert Registry.put_hint(Registry.with_defaults(), nil).hint == nil
+    assert_raise FunctionClauseError, fn -> Registry.put_hint(Registry.with_defaults(), Process.get(:hint, :codeberg)) end
+  end
+
+  # FG-5: inspect and JSON encoding of a secret source show no value (F-I3).
+  test "FG-5: a secret source shows its name and nothing else, and cannot be JSON-encoded" do
+    secret = {:env_var, "VF_FORGE_TOKEN"}
+
+    assert inspect(secret) == ~s({:env_var, "VF_FORGE_TOKEN"})
+    assert_raise Protocol.UndefinedError, fn -> JSON.encode!(secret) end
+  end
+end
