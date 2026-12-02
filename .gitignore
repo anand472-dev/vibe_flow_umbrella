@@ -1,0 +1,19 @@
+/_build/
+/cover/
+/deps/
+/doc/
+/.fetch
+erl_crash.dump
+*.ez
+*.beam
+/config/*.secret.exs
+.elixir_ls/
+.lexical/
+/.idea/
+
+# Local secrets: forge tokens and telemetry keys live here, never in git
+.env
+.env.*
+
+# Git worktrees for topic branches: worktrees/<branch>
+/worktrees/
