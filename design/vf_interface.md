@@ -856,3 +856,65 @@ These were stated and confirmed on 2026-12-02:
 - An unknown host returns `{:ok, {:unknown, host}}`.
 - A hint that is not a flavour atom or `nil` raises `FunctionClauseError`. It is not a returned error.
 
+## 16. Commit-message agent: changes adopted (2026-12-02)
+
+These changes supersede the sections above where they differ. Section 7.4 and §1 stay as written.
+
+### 16.1 Scope
+
+- Section 1 excluded `validate/2-3` from this app. That exclusion is withdrawn. `validate/2` and `validate/3` are module functions of `Vf.Commit.Agent`, the same module as the behaviour. They are pure, and they are not callbacks.
+- Every agent's output goes through them (§7.4), so one definition serves every adapter, and no adapter is called (A-I4).
+- `known_agents/0` stays out. Policy owns the list (§11.1; vf_config's D14).
+
+### 16.2 Signatures
+
+```elixir
+@type validate_opts :: [style: message_style(), allow_coauthor: boolean()]
+
+@spec validate(message :: String.t(), subject_max :: pos_integer()) ::
+        {:ok, String.t()} | {:error, agent_error()}
+@spec validate(message :: String.t(), subject_max :: pos_integer(), validate_opts()) ::
+        {:ok, String.t()} | {:error, agent_error()}
+```
+
+`validate/2` is `validate/3` with `style: :plain` and `allow_coauthor: false`. A style other than `:plain` or `:conventional` is a programming error and raises `FunctionClauseError`, as an invalid hint does in §15.
+
+### 16.3 Rules
+
+The checks run in the order of §7.4:
+
+1. **Strip** (D-agent-strip). Lines are split on a line feed, and line endings are kept. A carriage return that ends the last kept line goes with the blank lines. Leading and trailing blank lines are removed. Then a fence is removed only when it wraps the whole message: the first non-blank line starts with three backticks, and the last non-blank line is three backticks alone (D-agent-fence). A fence inside the body is kept. Blank lines are removed again after the fence.
+2. **Empty** (AG-3). If nothing is left, the result is `{:error, :empty}`.
+3. **Subject length** (AG-4). The subject is the first line. Its length is counted in graphemes (`String.length/1`). Longer than `subject_max`, the result is `{:error, {:too_long, subject_max}}`, and the message is never truncated (A-I2, D-agent-length).
+4. **Co-author trailer** (AG-5). The check is case-sensitive, and it looks for `Co-Authored-By:` anywhere in the message. With `allow_coauthor: false`, the result is `{:error, {:malformed, "message contains a Co-Authored-By: trailer"}}` (D-agent-coauthor). With `allow_coauthor: true`, the check passes.
+5. **Conventional subject** (AG-6). With `style: :conventional`, the subject must match `^[a-z]+(\([^)]+\))?!?: .+`. Otherwise the result is `{:error, {:malformed, subject}}`. With `style: :plain`, this check passes.
+
+On success the result is `{:ok, text}`, where `text` is the stripped message. Nothing else in it changes (A-I2).
+
+### 16.4 Invariants
+
+- A-I2 holds: `validate` changes nothing except fences and blank lines.
+- `validate` is total: for any binary and any positive `subject_max`, it returns `{:ok, _}` or `{:error, _}` and never raises.
+
+### 16.5 Tests in this app
+
+| Case | Scope |
+|---|---|
+| AG-1 | the behaviour module reaches no adapter (IF-4) |
+| AG-2 | stripping of fences and blank lines |
+| AG-3 | empty and whitespace-only input |
+| AG-4 | a subject of 73 characters is refused, not truncated |
+| AG-5 | `Co-Authored-By:` is refused with the flag off and accepted with it on |
+| AG-6 | a conventional subject is required when the style asks for one |
+| CN-2 | the behaviour module is at most 400 lines (§7.8) |
+| AG-7, AG-8, AG-9 | `build/1` and the prompt, which belong to the adapters and the commit app |
+
+### 16.6 Decisions
+
+| ID | Decision |
+|---|---|
+| D-agent-strip | Blank lines are removed at both ends, and a fence is removed only when it wraps the whole message. |
+| D-agent-fence | The opening fence is three backticks, optionally followed by a word. The closing fence is three backticks alone. |
+| D-agent-length | The subject is counted in graphemes. |
+| D-agent-coauthor | The check is case-sensitive, and it covers the whole message. |
+| D-agent-order | The checks run in the order of §7.4, and the first failure is the result. |
