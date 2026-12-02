@@ -767,3 +767,92 @@ Decisions made in this document. Each is dated 2026-12-02.
 - IF-7: no module in this app defines or implements the branch flow (§2.1). The branch flow has no callback.
 
 Each implementation passes the conformance cases of its behaviour: §5.10 (forge), §7.7 (commit agent), §8.5 (sink), §9.5 (pipeline action), §10.5 (transporter), and §4.2 (git backend).
+
+## 15. Forge interface: changes adopted (2026-12-02)
+
+These changes supersede the sections above where they differ. They are not edited into the text above them. Section 1 and §5.4 stay as written.
+
+### 15.1 Scope
+
+- Section 1 excluded the plain functions `detect/2`, `parse_remote/1` and `flavour_from_name/1` from this app. That exclusion is withdrawn for these three functions. They are module functions of `Vf.Forge`, the same module as the behaviour, which is where C16 freezes them.
+- They are pure. They read no file, start no process, and call no other app (R5, IF-4). Every app that reads a remote gets the same answer from them (F-I1).
+- Not in this app: the adapter registry, `open/4`, each adapter's `flavour/0` and `open/3`, and the adapters themselves. These stay in `vf_repo`, as §5.3 and §2 already say.
+
+### 15.2 Signatures
+
+```elixir
+@type hint :: :gitea | :forgejo | :github | :gitlab | nil
+
+@spec flavour_from_name(String.t()) :: {:ok, :gitea | :forgejo | :github | :gitlab} | {:error, forge_error()}
+@spec parse_remote(String.t()) :: {:ok, Vf.Forge.ForgeRepo.t()} | {:error, forge_error()}
+@spec detect(remote_url :: String.t(), hint :: hint()) :: {:ok, flavour()} | {:error, forge_error()}
+```
+
+`detect/2` takes a flavour atom or `nil`, not the policy string. The caller converts `forge.flavour` with `flavour_from_name/1` (D-forge-hint). A hint of any other value is a programming error and raises `FunctionClauseError`.
+
+### 15.3 Rules
+
+**Remote forms** (D-forge-forms). `parse_remote/1` accepts four forms:
+
+- scp-like: `git@host:owner/name.git`
+- `https://[user@]host[:port]/owner/name[.git][/]`
+- `http://` in the same shape
+- `ssh://[user@]host[:port]/owner/name[.git][/]`
+
+Any other form is a usage error.
+
+**Owner and name** (D-forge-owner). The name is the last path segment, with a `.git` suffix removed. The owner is every segment before it, joined with `/`, so GitLab subgroups work. A trailing `/` is ignored. A path needs at least two non-empty segments, and a name that is empty after the `.git` is removed is a usage error.
+
+**Port** (D-forge-port). An explicit port is parsed as an integer and must be from 1 to 65535. An http(s) port becomes `ForgeRepo.port`, and it is stored even when it is the default, such as 443. An ssh port is parsed and checked the same way, then dropped, so `port` is `nil` for ssh (F-I6). An absent port is `nil`.
+
+**Host** (D-forge-host). `ForgeRepo.host` is lowercase. Detection compares lowercase hosts and ignores the port, so `https://GitHub.com:8443/o/n` is `:github`.
+
+**Errors** (D-forge-error). A rejected remote returns `{:usage, "not a remote URL this build understands"}`. The message never repeats the URL, because a URL can carry a token in its userinfo (F-I3, R4). The same message is used for every rejection, including a bad port, an unknown scheme, a single-segment path and whitespace anywhere in the URL.
+
+**Detection order** (D-forge-hint-order). `detect/2` first calls `parse_remote/1`, and a parse error wins even when a hint is set. Then, when the hint is set, it returns the hint. When it is `nil`, it checks the host: `github.com` is `:github`, `gitlab.com` is `:gitlab`, `codeberg.org` is `:forgejo`. Any other host is `{:unknown, host}`, returned as `{:ok, _}`, not as an error (FG-4).
+
+**Flavour names** (D-forge-flavour-names). `flavour_from_name/1` accepts exactly `forgejo`, `github`, `gitlab` and `gitea`, in lowercase. Anything else, including `codeberg` (D-codeberg), is `{:usage, _}`.
+
+### 15.4 Invariants
+
+- F-I1: all three functions are total. They return `{:ok, _}` or `{:error, {:usage, _}}`, and they never raise for a binary input.
+- F-I3: no error message contains any part of the input URL.
+- F-I6: `ForgeRepo.port` comes from the URL only, and the ssh port is never stored.
+
+### 15.5 Tests in this app
+
+| Case | Where | Scope |
+|---|---|---|
+| FG-1 | vf_interface | `parse_remote/1` for the four forms, owner, name, host and port |
+| FG-2 | vf_interface | `detect/2` for github.com, gitlab.com and codeberg.org |
+| FG-3 | vf_interface | the hint overrides the known host |
+| FG-4 | vf_interface | an unknown host gives `{:unknown, host}` (its capabilities are checked in vf_repo) |
+| F-I1 | vf_interface | totality over a list of awkward inputs |
+| F-I3 | vf_interface | a token in the URL never appears in an error |
+| F-I6 | vf_interface | the port comes from the URL, and an ssh port is dropped |
+| FG-5 to FG-10 | vf_repo | the adapters, the registry and the conformance cases |
+| AD-1 to AD-11 | vf_repo | the adapter conformance cases (§5.10) |
+
+### 15.6 Decisions
+
+| ID | Decision |
+|---|---|
+| D-forge-pure | `detect/2`, `parse_remote/1` and `flavour_from_name/1` are module functions of `Vf.Forge` in this app. The registry and the adapters are not. |
+| D-forge-forms | The four remote forms in §15.3. |
+| D-forge-owner | The owner is every path segment before the last. |
+| D-forge-port | An explicit port is 1 to 65535. An ssh port is range-checked too, because it is parsed, then dropped. |
+| D-forge-host | The host is lowercased, and detection ignores the port. |
+| D-forge-error | Every rejection is `{:usage, message}`, and the message never contains the URL. |
+| D-forge-hint | The hint is a flavour atom or `nil`. The caller converts the policy string. |
+| D-forge-hint-order | A parse error wins over the hint, and the hint wins over the known host. |
+| D-forge-flavour-names | Exact lowercase names only. |
+
+### 15.7 Assumptions
+
+These were stated and confirmed on 2026-12-02:
+
+- A trailing `/` is ignored, and a `.git` suffix is removed from the name.
+- Leading or trailing whitespace in a remote is a usage error, and so is whitespace anywhere in it.
+- An unknown host returns `{:ok, {:unknown, host}}`.
+- A hint that is not a flavour atom or `nil` raises `FunctionClauseError`. It is not a returned error.
+
