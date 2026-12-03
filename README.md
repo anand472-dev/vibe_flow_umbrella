@@ -6,13 +6,13 @@
 
 Snapshot as of 2026-12-03, from the routes in `apps/vf/lib/vf/main.ex`.
 
-- **Routed and built:** `doctor`, `overview`, `shell-init`, `help`, `version`, `init`, `clone`, `start`, `add`, `unstage`, `log`, `delete`, `rename`, `promote`, `worktree`, `completion`, `debug event`, `policy list`, `policy get`.
+- **Routed and built:** `doctor`, `overview`, `shell-init`, `help`, `version`, `init`, `clone`, `start`, `status`, `add`, `unstage`, `log`, `delete`, `rename`, `promote`, `worktree`, `completion`, `debug event`, `policy list`, `policy get`, `tag --check`.
 - **Routed, refused in this build:** `git`. Its `cli` git backend is a stub, so `vf git` exits 2.
-- **Refused as not built yet:** `policy set`, `policy add`, `policy unset`.
-- **Stubs** (exit 2, "not available in this build"): `commit`, `test`, `status`, `sync`, `integrate`, `publish`, `rebase`, `update`, `flush`, `tag`.
+- **Refused as not built yet:** `policy set`, `policy add`, `policy unset`, and `tag` with anything other than `--check`.
+- **Stubs** (exit 2, "not available in this build"): `commit`, `test`, `sync`, `integrate`, `publish`, `rebase`, `update`, `flush`.
 - **Refused by design** (exit 2, "not available yet", ADR-E11): `push`, `finish`.
 
-The status view is built in `vf_flow`, but `vf status` is still a stub. `vf_changelog` has code, and no command calls it yet.
+`vf status` shows the flow's branch model (`vf_flow`), and `vf overview` also shows the repository's branch, changes and upstream. `vf tag --check` checks the umbrella's versions, dependencies, lock and tags; creating tags is not built. `vf_changelog` has code, and no command calls it yet.
 
 ## Apps
 
@@ -49,7 +49,7 @@ scripts/install_vf.sh [dir]  # builds, then copies vf to dir (default ~/.local/b
 
 ## Tests and gates
 
-`mix test` from the root runs the tests of every app. Each app has its own `coveralls.json`. The minimum coverage is 100 for `vf`, `vf_changelog`, `vf_flow`, `vf_ledger`, `vf_schema`, `vf_sign`, `vf_spool` and `vf_testrepo`, and 99 for the other nine apps.
+`mix test` from the root runs the tests of every app. Each app has its own `coveralls.json`. The minimum coverage is 100 for every app.
 
 The gates run from the root:
 

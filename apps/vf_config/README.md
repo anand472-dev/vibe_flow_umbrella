@@ -23,7 +23,7 @@ Resolves the policy for a repository. The layers, from lowest to highest precede
 
 ## Tests
 
-`cd apps/vf_config && mix test` (187 `test` declarations). Minimum coverage: 99 (`coveralls.json`, which skips `test/support/`).
+`cd apps/vf_config && mix test` (187 `test` declarations). Minimum coverage: 100 (`coveralls.json`, which skips `test/support/`).
 
 ## Design
 

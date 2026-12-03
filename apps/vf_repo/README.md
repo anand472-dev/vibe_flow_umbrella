@@ -20,7 +20,7 @@
 
 ## Tests
 
-Run `mix test` in `apps/vf_repo`. Coverage threshold: `minimum_coverage` 99 in `coveralls.json`. That file skips `test/support/` and `lib/vf/forge/stub.ex`.
+Run `mix test` in `apps/vf_repo`. Coverage threshold: `minimum_coverage` 100 in `coveralls.json`. That file skips `test/support/` and `lib/vf/forge/stub.ex`.
 
 ## Design
 

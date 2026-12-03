@@ -21,7 +21,7 @@ The `Vf.Pipeline.Action` behaviour and the `Vf.Pipeline.Cx` context are defined 
 
 ## Tests
 
-Run `mix test` in `apps/vf_pipeline`. Coverage threshold: `minimum_coverage` 99 in `coveralls.json`.
+Run `mix test` in `apps/vf_pipeline`. Coverage threshold: `minimum_coverage` 100 in `coveralls.json`.
 
 ## Design
 

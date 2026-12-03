@@ -18,7 +18,7 @@ None. No umbrella `mix.exs` lists this app yet.
 
 ## Tests
 
-Run `mix test` in `apps/vf_test_mock`. Coverage threshold: `minimum_coverage` 99 in `coveralls.json`.
+Run `mix test` in `apps/vf_test_mock`. Coverage threshold: `minimum_coverage` 100 in `coveralls.json`.
 
 ## Design
 

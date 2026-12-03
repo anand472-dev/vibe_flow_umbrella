@@ -6,13 +6,14 @@ defmodule Vf.MainTest do
   alias Vf.Main
 
   # The commands that are stubs in this build: the ADR-E11 list, less the pipeline commands that are
-  # routed (see the entry tests) and the two that are refused by design.
+  # routed (see the entry tests) and the two that are refused by design. `tag` is routed for
+  # `--check` and refused otherwise, so it is not a stub.
   # Doctor, help and version are not stubs.
-  @stub_commands ~w(commit test status sync integrate publish rebase update flush tag)
+  @stub_commands ~w(commit test sync integrate publish rebase update flush)
 
   @refused_commands ~w(push finish)
 
-  @pipeline_commands ~w(init clone start log delete rename promote worktree completion add unstage git debug policy)
+  @pipeline_commands ~w(init clone start status log delete rename promote worktree completion add unstage git debug policy tag)
 
   @built ["doctor", "help", "overview", "shell-init", "version" | @pipeline_commands]
   @commands Enum.sort(@built ++ @stub_commands ++ @refused_commands)
@@ -28,6 +29,7 @@ defmodule Vf.MainTest do
     ["init"],
     ["clone"],
     ["start"],
+    ["status"],
     ["add"],
     ["unstage"],
     ["log"],
@@ -44,7 +46,9 @@ defmodule Vf.MainTest do
     ["policy", "get"],
     ["policy", "set"],
     ["policy", "add"],
-    ["policy", "unset"]
+    ["policy", "unset"],
+    ["tag"],
+    ["tag", "--check"]
   ] ++ Enum.map(@stub_commands ++ @refused_commands, &[&1])
 
   # A PATH with no git: doctor stops at its first check, and nothing is probed.
@@ -61,8 +65,18 @@ defmodule Vf.MainTest do
     end
 
     test "the arguments after a stub command do not change its answer" do
-      assert Main.run(["status", "--anything"], cwd(), @env) ==
-               {2, "", "vf status: not available in this build\n"}
+      assert Main.run(["sync", "--anything"], cwd(), @env) ==
+               {2, "", "vf sync: not available in this build\n"}
+    end
+  end
+
+  describe "tag" do
+    test "anything but --check, and no argument, is refused as not built yet, through the entry" do
+      for argv <- [["tag"], ["tag", "vf_cli-v0.1.0"], ["tag", "--check", "extra"], ["tag", "-f"]] do
+        assert Main.run(argv, cwd(), @env) ==
+                 {2, "", "vf tag: creating tags is not built yet\n"},
+               inspect(argv)
+      end
     end
   end
 
