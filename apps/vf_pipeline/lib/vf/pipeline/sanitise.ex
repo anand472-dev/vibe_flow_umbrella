@@ -3,8 +3,8 @@ defmodule Vf.Pipeline.Sanitise do
   Makes an argument list safe to record (C06 PL-6 to PL-8, I5).
 
     * The value that follows a secret flag is replaced, and the flag is kept. The flags are `-m`,
-      `--message`, `-F`, `--file`, `--author`, `-c` and `--config-env`. The `--flag=value` form is
-      handled the same way.
+      `--message`, `-F`, `--file`, `--author`, `-c`, `--config-env` and `--data` (the JSON object of
+      `vf debug event`, which the `debug` event holds). The `--flag=value` form is handled the same way.
     * URL userinfo is stripped, so `https://user:secret@host/repo` becomes `https://host/repo`.
     * When `send_file_paths` is `"none"`, every argument that holds a `/` becomes `<path>`, so no path
       reaches the recorded data. Any other value keeps the paths.
@@ -12,7 +12,7 @@ defmodule Vf.Pipeline.Sanitise do
   A redacted value never appears in the result (I5).
   """
 
-  @secret_flags ~w(-m --message -F --file --author -c --config-env)
+  @secret_flags ~w(-m --message -F --file --author -c --config-env --data)
   @redacted "<redacted>"
   @path "<path>"
 

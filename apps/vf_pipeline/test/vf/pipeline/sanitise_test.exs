@@ -15,9 +15,17 @@ defmodule Vf.Pipeline.SanitiseTest do
     end
 
     test "every secret flag keeps its name and loses its value" do
-      for flag <- ~w(-m --message -F --file --author -c --config-env) do
+      for flag <- ~w(-m --message -F --file --author -c --config-env --data) do
         assert Sanitise.sanitise([flag, "secret"], "relative") == [flag, "<redacted>"]
       end
+    end
+
+    test "the --data object of vf debug event is redacted, and the rest of the argv is kept" do
+      assert Pipeline.sanitise(["debug", "event", "--data", ~s({"a":"b"})]) ==
+               ["debug", "event", "--data", "<redacted>"]
+
+      assert Pipeline.sanitise(["debug", "event", "--data=[1]"]) ==
+               ["debug", "event", "--data=<redacted>"]
     end
 
     test "the --flag=value form is redacted the same way" do

@@ -155,6 +155,150 @@ defmodule Vf.MainPipelineTest do
     end
   end
 
+  describe "add" do
+    test "stages the path, and records the run", %{repo: repo, env: env} do
+      File.write!(Path.join(repo, "new.txt"), "new\n")
+
+      assert %{code: 0, out: "", err: ""} = vf(["add", "new.txt"], repo, env)
+      assert staged(repo) == ["new.txt"]
+
+      assert [%{kind: :trace}, %{kind: :command, data: {:command, command}}] = recorded(env)
+      assert command.command == ["vf", "add", "new.txt"]
+      assert command.exit_code == 0
+    end
+
+    test "a path that git cannot stage exits 2, and the failed run is recorded", %{
+      repo: repo,
+      env: env
+    } do
+      assert %{code: 2, out: "", err: err} = vf(["add", "missing.txt"], repo, env)
+      assert err =~ "vf add: git could not stage the paths: exit 128: fatal: pathspec 'missing.txt'"
+      assert staged(repo) == []
+
+      assert [%{kind: :trace}, %{kind: :command, data: {:command, command}}] = recorded(env)
+      assert command.result == :error
+      assert command.exit_code == 2
+    end
+
+    test "no path is a usage error, and nothing is recorded", %{repo: repo, env: env} do
+      assert %{code: 2, out: "", err: "vf add: usage: add PATH...\n"} = vf(["add"], repo, env)
+      assert recorded(env) == []
+    end
+  end
+
+  describe "unstage" do
+    test "takes the path out of the index, keeps the file, and records the run", %{
+      repo: repo,
+      env: env
+    } do
+      File.write!(Path.join(repo, "new.txt"), "new\n")
+      TestRepo.git!(repo, ["add", "new.txt"])
+
+      assert %{code: 0, out: "", err: ""} = vf(["unstage", "new.txt"], repo, env)
+      assert staged(repo) == []
+      assert File.read!(Path.join(repo, "new.txt")) == "new\n"
+
+      assert [%{kind: :trace}, %{kind: :command, data: {:command, command}}] = recorded(env)
+      assert command.command == ["vf", "unstage", "new.txt"]
+    end
+
+    test "no path is a usage error, and nothing is recorded", %{repo: repo, env: env} do
+      assert %{code: 2, err: "vf unstage: usage: unstage PATH...\n"} = vf(["unstage"], repo, env)
+      assert recorded(env) == []
+    end
+  end
+
+  describe "debug event" do
+    test "records the debug event, then the command, and prints the run's id", %{
+      repo: repo,
+      env: env
+    } do
+      assert %{code: 0, out: out, err: ""} =
+               vf(["debug", "event", "--data", ~s({"step":"a"})], repo, env)
+
+      assert [
+               %{kind: :trace},
+               %{kind: :debug, data: {:debug, debug}},
+               %{kind: :command, id: id, data: {:command, command}}
+             ] = recorded(env)
+
+      assert debug.fields == %{"step" => "a"}
+      assert command.command == ["vf", "debug", "event", "--data", "<redacted>"]
+      assert out == id <> "\n"
+    end
+
+    test "runs outside a repository, and its command has no repository", %{
+      scratch: scratch,
+      env: env
+    } do
+      outside = Path.join(scratch, "outside")
+      File.mkdir_p!(outside)
+
+      assert %{code: 0} = vf(["debug", "event", "--data", "{}"], outside, env)
+
+      assert [%{kind: :trace}, %{kind: :debug}, %{kind: :command, repo: nil}] = recorded(env)
+    end
+
+    test "bad input is a usage error with exit 2, and nothing is recorded", %{
+      repo: repo,
+      env: env
+    } do
+      for argv <- [
+            ["debug", "event"],
+            ["debug", "event", "--data", "[1]"],
+            ["debug", "event", "--data", "not json"]
+          ] do
+        assert %{code: 2, out: "", err: "vf debug event: " <> _reason} = vf(argv, repo, env)
+      end
+
+      assert recorded(env) == []
+    end
+  end
+
+  describe "policy list and policy get" do
+    test "list prints each key with its value, and a read records a trace alone", %{
+      repo: repo,
+      env: env
+    } do
+      assert %{code: 0, out: out, err: ""} = vf(["policy", "list"], repo, env)
+      assert out =~ ~r/^commit\.max_lines +3000$/m
+
+      assert [%{kind: :trace}] = recorded(env)
+    end
+
+    test "get prints the value and the layer that set it, and a read records a trace alone", %{
+      repo: repo,
+      env: env
+    } do
+      assert %{code: 0, out: "3000 (default)\n", err: ""} =
+               vf(["policy", "get", "commit.max_lines"], repo, env)
+
+      assert [%{kind: :trace}] = recorded(env)
+    end
+
+    test "a key that is not a policy key is refused with exit 2, and nothing is recorded", %{
+      repo: repo,
+      env: env
+    } do
+      assert %{code: 2, out: "", err: "vf policy get: unknown key commit.bogus\n"} =
+               vf(["policy", "get", "commit.bogus"], repo, env)
+
+      assert recorded(env) == []
+    end
+
+    test "set, add and unset are refused as not built yet, and nothing is opened or recorded", %{
+      repo: repo,
+      env: env
+    } do
+      for verb <- ~w(set add unset) do
+        assert Main.run(["policy", verb, "commit.max_lines", "5"], repo, env) ==
+                 {2, "", "vf policy: #{verb}: not built yet\n"}
+      end
+
+      refute File.exists?(spool_dir(env))
+    end
+  end
+
   describe "a policy warning" do
     test "is printed on standard error by each pipeline command, and the exit code is unchanged",
          %{repo: repo, env: env} do
@@ -190,7 +334,12 @@ defmodule Vf.MainPipelineTest do
             ["rename", "feature/x", "feature/y"],
             ["promote"],
             ["worktree"],
-            ["completion", "bash"]
+            ["completion", "bash"],
+            ["add", "feature/x"],
+            ["unstage", "feature/x"],
+            ["debug", "event", "--data", "{}"],
+            ["policy", "list"],
+            ["policy", "get", "commit.max_lines"]
           ] do
         assert %{code: 75, out: "", err: err} = vf(argv, repo, env)
         assert err == "vf #{hd(argv)}: cannot open the spool at #{spool}: enotdir\n"
@@ -282,6 +431,10 @@ defmodule Vf.MainPipelineTest do
     repo
     |> TestRepo.git!(["for-each-ref", "--format=%(refname:short)", "refs/heads"])
     |> String.split("\n")
+  end
+
+  defp staged(repo) do
+    repo |> TestRepo.git!(["diff", "--cached", "--name-only"]) |> String.split("\n", trim: true)
   end
 
   defp spool_dir(env), do: Path.join(env["VF_STATE_DIR"], "spool")
