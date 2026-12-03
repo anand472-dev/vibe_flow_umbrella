@@ -25,6 +25,8 @@ defmodule Vf.Pipeline do
     * `:waka`: the waka builder (C20), `(command_envelope, policy) -> [Vf.Schema.Kinds.Waka.t()]`. It is
       called only when `waka.enabled` is true. Default: no heartbeats.
     * `:policy`: the resolved policy. Default: loaded for the repository (`Vf.Config.load/3`).
+    * `:warnings`: the config load warnings. Each one is printed on stderr as a `WARN` line before
+      the action runs. The exit code does not change. Default: none.
     * `:cwd` and `:env`: the directory and the environment. Defaults: the current directory and the
       process environment.
     * `:actor`: the `Vf.Schema.Actor` of the run. Default: unknown.
@@ -47,6 +49,7 @@ defmodule Vf.Pipeline do
   """
   @spec run(module(), [String.t()], keyword()) :: non_neg_integer()
   def run(action, argv, opts \\ []) do
+    Enum.each(Keyword.get(opts, :warnings, []), &IO.write(:stderr, "WARN #{&1}\n"))
     settings = settings(opts)
     {code, message} = attempt(action, argv, settings, Trace.start(action.name(), argv))
     IO.write(:stderr, message)
