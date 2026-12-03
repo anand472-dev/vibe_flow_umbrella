@@ -87,7 +87,7 @@ defmodule Vf.Pipeline do
   defp vf_version, do: to_string(Application.spec(:vf_pipeline, :vsn))
 
   defp attempt(action, argv, settings, trace) do
-    with {:ok, cx} <- resolve(action, settings),
+    with {:ok, cx} <- resolve(action, argv, settings),
          {:ok, cx} <- preflight(action, cx),
          :ok <- reconcile(action, cx, settings),
          :ok <- before_act(settings) do
@@ -98,7 +98,7 @@ defmodule Vf.Pipeline do
   end
 
   # Step 1: the repository the action needs, and the policy of that repository.
-  defp resolve(action, settings) do
+  defp resolve(action, argv, settings) do
     name = action.name()
     needs = action.needs()
     root = if needs == :no_repo, do: nil, else: Repo.discover(settings.cwd, settings.env)
@@ -112,7 +112,8 @@ defmodule Vf.Pipeline do
         repo: repo,
         policy: policy,
         actor: settings.actor,
-        env: settings.env
+        env: settings.env,
+        argv: argv
       }
 
       {:ok, cx}
