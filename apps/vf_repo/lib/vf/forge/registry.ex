@@ -39,11 +39,18 @@ defmodule Vf.Forge.Registry do
           {:ok, Forge.handle()} | {:error, Forge.forge_error()}
   def open(%__MODULE__{} = registry, remote_url, transport, secret_source) do
     with {:ok, forge_repo} <- Forge.parse_remote(remote_url),
-         {:ok, flavour} <- Forge.detect(remote_url, registry.hint) do
-      case Enum.find(registry.adapters, &(&1.flavour() == flavour)) do
-        nil -> {:error, {:unsupported, "no adapter is registered for #{describe(flavour)}"}}
-        adapter -> adapter.open(forge_repo, transport, secret_source)
-      end
+         {:ok, flavour} <- Forge.detect(remote_url, registry.hint),
+         {:ok, adapter} <- lookup(registry, flavour) do
+      adapter.open(forge_repo, transport, secret_source)
+    end
+  end
+
+  @doc "Returns the adapter registered for a flavour, or `{:error, {:unsupported, _}}` when there is none."
+  @spec lookup(t(), Forge.flavour()) :: {:ok, module()} | {:error, Forge.forge_error()}
+  def lookup(%__MODULE__{adapters: adapters}, flavour) do
+    case Enum.find(adapters, &(&1.flavour() == flavour)) do
+      nil -> {:error, {:unsupported, "no adapter is registered for #{describe(flavour)}"}}
+      adapter -> {:ok, adapter}
     end
   end
 

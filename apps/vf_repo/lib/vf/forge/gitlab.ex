@@ -4,5 +4,5 @@ defmodule Vf.Forge.GitLab do
   as not available, and vf_repo never reaches the forge through it.
   """
 
-  use Vf.Forge.Stub, flavour: :gitlab
+  use Vf.Forge.Stub, flavour: :gitlab, cli: {"glab", "1.0.0"}
 end

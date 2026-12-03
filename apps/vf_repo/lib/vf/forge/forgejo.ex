@@ -4,5 +4,5 @@ defmodule Vf.Forge.Forgejo do
   as not available, and vf_repo never reaches the forge through it.
   """
 
-  use Vf.Forge.Stub, flavour: :forgejo
+  use Vf.Forge.Stub, flavour: :forgejo, cli: {"tea", "0.16.0"}
 end

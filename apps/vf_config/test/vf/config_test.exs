@@ -183,6 +183,54 @@ defmodule Vf.ConfigTest do
     end
   end
 
+  describe "value/2" do
+    test "returns the tagged value of a key, nil when it is unset, and nil for a key not in the policy" do
+      root = TestRepo.new()
+      TestRepo.write!(root, ".vibeflow.json", JSON.encode!(%{"commit" => %{"max_lines" => 7}}))
+      policy = TestLoad.load!(root).policy
+
+      assert Config.value(policy, "commit.max_lines") == {:int, 7}
+      assert Config.value(policy, "commit.message.agent") == nil
+      assert Config.value(policy, "not.a.key") == nil
+    end
+  end
+
+  describe "transporter sinks need a command" do
+    test "a transporter sink with an argv command loads, and keeps the command" do
+      user =
+        TestRepo.user_file!(%{
+          "acme" => %{"sinks" => [%{"name" => "wakatime", "kind" => "transporter", "command" => ["waka-send", "--batch"]}]}
+        })
+
+      assert {:ok, %{sinks: [%{key: "acme.wakatime", raw: %{"command" => ["waka-send", "--batch"]}}]}} =
+               Config.sinks(user)
+    end
+
+    test "a transporter sink without a command is invalid" do
+      user = TestRepo.user_file!(%{"acme" => %{"sinks" => [%{"name" => "w", "kind" => "transporter"}]}})
+
+      assert {:error, {:invalid, "acme.w", reason}} = Config.sinks(user)
+      assert reason == "a transporter sink needs a command: a non-empty list of strings"
+    end
+
+    test "an empty command, a command with a non-string or an empty word, or a non-list is invalid" do
+      for command <- [[], ["ok", 1], ["ok", ""], "waka-send"] do
+        user =
+          TestRepo.user_file!(%{
+            "acme" => %{"sinks" => [%{"name" => "w", "kind" => "transporter", "command" => command}]}
+          })
+
+        assert {:error, {:invalid, "acme.w", _reason}} = Config.sinks(user), inspect(command)
+      end
+    end
+
+    test "an otlp sink needs no command" do
+      user = TestRepo.user_file!(%{"acme" => %{"sinks" => [%{"name" => "local", "kind" => "otlp"}]}})
+
+      assert {:ok, %{sinks: [%{key: "acme.local"}]}} = Config.sinks(user)
+    end
+  end
+
   describe "keys and sources" do
     test "keys_in returns the sorted keys of a policy" do
       policy = %Policy{values: %{"b" => nil, "a" => nil}, sources: %{}}
@@ -206,7 +254,7 @@ defmodule Vf.ConfigTest do
       user =
         TestRepo.user_file!(%{
           "acme" => %{"sinks" => [%{"name" => "local", "kind" => "otlp"}]},
-          "other" => %{"sinks" => [%{"name" => "local", "kind" => "transporter"}]}
+          "other" => %{"sinks" => [%{"name" => "local", "kind" => "transporter", "command" => ["waka-send"]}]}
         })
 
       assert {:ok, load} = Config.sinks(user)

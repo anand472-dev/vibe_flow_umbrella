@@ -10,10 +10,12 @@ defmodule Vf.Forge.Stub do
   """
 
   @doc """
-  Defines the stub adapter in the module that uses it. `flavour` is the flavour it serves.
+  Defines the stub adapter in the module that uses it. `flavour` is the flavour it serves, and
+  `cli` is the forge CLI it would use, as `{binary, minimum_version}`.
   """
   defmacro __using__(opts) do
     flavour = Keyword.fetch!(opts, :flavour)
+    cli = Keyword.fetch!(opts, :cli)
 
     quote do
       @behaviour Vf.Forge
@@ -23,6 +25,14 @@ defmodule Vf.Forge.Stub do
       @doc "Returns the flavour this adapter serves (the adapter's plain contract)."
       @spec flavour() :: Vf.Forge.flavour()
       def flavour, do: @flavour
+
+      @doc "Returns the forge CLI this adapter uses, and its minimum version (the adapter's plain contract)."
+      @spec cli() :: {String.t(), String.t()}
+      def cli, do: unquote(cli)
+
+      @doc "Refuses the auth probe: the adapter is a stub in this build."
+      @spec auth_probe(term(), String.t()) :: :ok | {:error, Vf.Forge.forge_error()}
+      def auth_probe(_state, _token), do: {:error, {:not_available, @message}}
 
       @doc "Refuses to open a handle: the adapter is a stub in this build."
       @spec open(Vf.Forge.ForgeRepo.t(), Vf.Forge.transport(), Vf.Forge.secret_source()) ::
