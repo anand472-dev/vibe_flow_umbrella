@@ -17,3 +17,5 @@ erl_crash.dump
 
 # Git worktrees for topic branches: worktrees/<branch>
 /worktrees/
+# The vf escript built by scripts/build_vf.sh
+/apps/vf/vf
