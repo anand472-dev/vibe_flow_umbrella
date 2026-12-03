@@ -58,6 +58,13 @@ defmodule Vf.Git.Backend do
               {:ok, String.t() | nil} | {:error, term()}
   @callback notes_add(handle :: handle(), notes_ref :: String.t(), commit :: String.t(), text :: String.t()) ::
               :ok | {:error, term()}
+  @callback init(handle :: handle(), branch :: String.t()) :: :ok | {:error, term()}
+  @callback add(handle :: handle(), paths :: [String.t()]) :: :ok | {:error, term()}
+  @callback unstage(handle :: handle(), paths :: [String.t()]) :: :ok | {:error, term()}
+  @callback commit(handle :: handle(), message :: String.t(), allow_empty :: boolean()) ::
+              {:ok, String.t()} | {:error, term()}
+  @callback detach(handle :: handle(), commit :: String.t()) :: :ok | {:error, term()}
+  @callback cherry_pick(handle :: handle(), commit :: String.t()) :: {:ok, String.t()} | {:error, term()}
 
   # The planned surface. `config_get` and `config_set` use the local config, as `config_list` does.
   @callback config_get(handle :: handle(), key :: String.t()) ::

@@ -158,6 +158,12 @@ Their meanings, the 11 built callbacks first and then the 12 planned ones:
 - `notes_list/2`: `{commit, blob}` pairs for the notes ref.
 - `patch_id/2`: the patch id of the commit's diff, or `nil` for an empty commit.
 - `notes_add/4`: replaces the note on a commit. It makes one commit on the notes ref, and it is not atomic with other refs.
+- `init/2`: creates the repository at the handle's path, on the initial branch `branch`. The directory is created first, and an error when it cannot be.
+- `add/2`: stages the paths. A path that does not exist is an error.
+- `unstage/2`: removes the paths from the index. The working tree is not changed.
+- `commit/3`: commits the index with `message`, and returns the commit id of the new HEAD. With nothing staged, it is an error unless `allow_empty` is true.
+- `detach/2`: detaches HEAD at the commit, so `head/1` reports `branch: nil`.
+- `cherry_pick/2`: applies the commit onto HEAD, and returns the commit id of the new HEAD. A conflict is an error, and the pick is left in progress.
 - `config_get/2` and `config_set/3`: the value of a key in the local config (nil when it is not set), and a write to the local config.
 - `refs/2`: each ref under the pattern, with the object it points to.
 - `reflog/3`: the entries of a reference, newest first. `since` is a date that git accepts; nil lists every entry.

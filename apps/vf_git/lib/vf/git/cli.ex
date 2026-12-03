@@ -52,6 +52,24 @@ defmodule Vf.Git.CLI do
   def notes_add(_handle, _notes_ref, _commit, _text), do: refuse()
 
   @impl true
+  def init(_handle, _branch), do: refuse()
+
+  @impl true
+  def add(_handle, _paths), do: refuse()
+
+  @impl true
+  def unstage(_handle, _paths), do: refuse()
+
+  @impl true
+  def commit(_handle, _message, _allow_empty), do: refuse()
+
+  @impl true
+  def detach(_handle, _commit), do: refuse()
+
+  @impl true
+  def cherry_pick(_handle, _commit), do: refuse()
+
+  @impl true
   def config_get(_handle, _key), do: refuse()
 
   @impl true
