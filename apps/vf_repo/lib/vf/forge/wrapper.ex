@@ -15,7 +15,12 @@ defmodule Vf.Forge.Wrapper do
 
   @notes_refspec "+refs/notes/vibeflow:refs/notes/vibeflow"
 
-  @type state :: %{path: Path.t(), remote: String.t(), hint: Forge.hint()}
+  @type state :: %{
+          required(:path) => Path.t(),
+          required(:remote) => String.t(),
+          required(:hint) => Forge.hint(),
+          optional(:env) => %{String.t() => String.t()}
+        }
 
   @doc "Returns the refspec that fetches the forge's notes (vf_interface §5.1)."
   @spec notes_fetch_refspec(state()) :: String.t()
@@ -23,10 +28,11 @@ defmodule Vf.Forge.Wrapper do
 
   @doc "Returns the URL of the remote, from its `remote.<name>.url` key."
   @spec remote_url(state()) :: {:ok, String.t()} | {:error, Forge.forge_error()}
-  def remote_url(%{path: path, remote: remote}) do
+  def remote_url(%{path: path, remote: remote} = state) do
     name = "remote.#{remote}.url"
+    handle = Vf.Git.Backend.handle(path, Map.get(state, :env, %{}))
 
-    case GitWrapper.config_list(path, "^" <> Regex.escape(name) <> "$") do
+    case GitWrapper.config_list(handle, "^" <> Regex.escape(name) <> "$") do
       {:ok, [{^name, url} | _]} -> {:ok, url}
       {:ok, _entries} -> {:error, {:usage, "no remote named #{remote} is configured"}}
       {:error, _reason} -> {:error, {:usage, "git config could not be read"}}

@@ -23,14 +23,15 @@ defmodule Vf.Git.Wrapper do
   @patch_id_script ~S(git show --no-color --format= "$VF_COMMIT" | git patch-id --stable)
 
   @impl true
-  def status(path), do: Git.status(config: config(path))
+  def status(handle), do: Git.status(config: config(handle))
 
   @impl true
-  def root(path), do: Git.rev_parse(show_toplevel: true, config: config(path))
+  def root(handle), do: Git.rev_parse(show_toplevel: true, config: config(handle))
 
   @impl true
-  def head(path) do
-    cfg = config(path)
+  def head(handle) do
+    path = handle.path
+    cfg = config(handle)
 
     with {:ok, raw_git_dir} <- Git.rev_parse(git_dir: true, config: cfg),
          {:ok, raw_common_dir} <- Git.rev_parse(git_common_dir: true, config: cfg),
@@ -50,22 +51,22 @@ defmodule Vf.Git.Wrapper do
   end
 
   @impl true
-  def ref_tip(path, ref), do: Git.rev_parse(verify: true, ref: ref <> "^{commit}", config: config(path))
+  def ref_tip(handle, ref), do: Git.rev_parse(verify: true, ref: ref <> "^{commit}", config: config(handle))
 
   @impl true
-  def config_list(path, pattern) do
+  def config_list(handle, pattern) do
     regex = Regex.compile!(pattern)
 
-    with {:ok, entries} <- Git.git_config(list: true, local: true, config: config(path)) do
+    with {:ok, entries} <- Git.git_config(list: true, local: true, config: config(handle)) do
       {:ok, Enum.filter(entries, fn {name, _value} -> Regex.match?(regex, name) end)}
     end
   end
 
   @impl true
-  def show_file(path, ref, file), do: Git.cat_file("#{ref}:#{file}", print: true, config: config(path))
+  def show_file(handle, ref, file), do: Git.cat_file("#{ref}:#{file}", print: true, config: config(handle))
 
   @impl true
-  def ref_tx(path), do: {:ok, %{path: path, ops: []}}
+  def ref_tx(handle), do: {:ok, %{handle: handle, ops: []}}
 
   @impl true
   def ref_update(%{ops: ops} = tx, reference, new, :absent) do
@@ -84,20 +85,20 @@ defmodule Vf.Git.Wrapper do
   @impl true
   def ref_commit(%{ops: []}, _message), do: :ok
 
-  def ref_commit(%{path: path, ops: ops}, message) do
-    env = [{"VF_TX", Enum.join(ops, "\n") <> "\n"}, {"VF_MESSAGE", message}]
+  def ref_commit(%{handle: handle, ops: ops}, message) do
+    env = [{"VF_TX", Enum.join(ops, "\n") <> "\n"}, {"VF_MESSAGE", message}] ++ path_env(handle)
 
-    with {:ok, {output, code}} <- Vf.Exec.run("/bin/sh", ["-c", @update_ref_script], cd: path, env: env, timeout: @timeout) do
+    with {:ok, {output, code}} <- Vf.Exec.run("/bin/sh", ["-c", @update_ref_script], cd: handle.path, env: env, timeout: @timeout) do
       if code == 0, do: :ok, else: transaction_error(output, code)
     end
   end
 
   @impl true
-  def notes_read(path, notes_ref, commit) do
+  def notes_read(handle, notes_ref, commit) do
     # git exits 1 both for a commit with no note and for a commit it cannot find, so the
     # commit is checked first.
-    with {:ok, _sha} <- ref_tip(path, commit) do
-      case Git.notes(show: commit, notes_ref: notes_ref, config: config(path)) do
+    with {:ok, _sha} <- ref_tip(handle, commit) do
+      case Git.notes(show: commit, notes_ref: notes_ref, config: config(handle)) do
         {:error, {_output, 1}} -> {:ok, nil}
         result -> result
       end
@@ -105,14 +106,14 @@ defmodule Vf.Git.Wrapper do
   end
 
   @impl true
-  def notes_list(path, notes_ref) do
-    with {:ok, entries} <- Git.notes(list: true, notes_ref: notes_ref, config: config(path)) do
+  def notes_list(handle, notes_ref) do
+    with {:ok, entries} <- Git.notes(list: true, notes_ref: notes_ref, config: config(handle)) do
       {:ok, Enum.map(entries, &{&1.commit_sha, &1.note_sha})}
     end
   end
 
   @impl true
-  def notes_add(path, notes_ref, commit, text) do
+  def notes_add(handle, notes_ref, commit, text) do
     with {:ok, :done} <-
            Git.notes(
              add: true,
@@ -120,25 +121,43 @@ defmodule Vf.Git.Wrapper do
              ref: commit,
              force: true,
              notes_ref: notes_ref,
-             config: config(path)
+             config: config(handle)
            ) do
       :ok
     end
   end
 
   @impl true
-  def patch_id(path, commit) do
-    env = [{"VF_COMMIT", commit}]
+  def patch_id(handle, commit) do
+    env = [{"VF_COMMIT", commit}] ++ path_env(handle)
 
-    with {:ok, _sha} <- ref_tip(path, commit),
-         {:ok, {output, code}} <- Vf.Exec.run("/bin/sh", ["-c", @patch_id_script], cd: path, env: env, timeout: @timeout) do
+    with {:ok, _sha} <- ref_tip(handle, commit),
+         {:ok, {output, code}} <- Vf.Exec.run("/bin/sh", ["-c", @patch_id_script], cd: handle.path, env: env, timeout: @timeout) do
       if code == 0, do: {:ok, first_id(output)}, else: {:error, {:failed, code, output}}
     end
   end
 
   defp first_id(output), do: output |> String.split() |> List.first()
 
-  defp config(path), do: Git.Config.new(working_dir: path, runner: Vf.Git.Runner, timeout: @timeout)
+  # The git binary is found on the PATH of the handle's environment (DR-I4). Without a PATH in it,
+  # the library finds git itself. When the PATH has no git, the name below does not exist, so the
+  # call fails with a spawn error.
+  defp config(%{path: path, env: env}) do
+    Git.Config.new([working_dir: path, runner: Vf.Git.Runner, timeout: @timeout] ++ binary_option(env))
+  end
+
+  defp binary_option(%{"PATH" => path}), do: [binary: find_git(path)]
+  defp binary_option(_env), do: []
+
+  defp find_git(path) do
+    case :os.find_executable(~c"git", String.to_charlist(path)) do
+      false -> "/nonexistent/git"
+      found -> List.to_string(found)
+    end
+  end
+
+  defp path_env(%{env: %{"PATH" => path}}), do: [{"PATH", path}]
+  defp path_env(_handle), do: []
 
   # A lock another process holds is :locked. A ref that is not at its expected value is
   # {:moved, ref}. Any other failure is a failed git call, with its output.
