@@ -33,8 +33,7 @@ defmodule Vf.Git.Wrapper do
     path = handle.path
     cfg = config(handle)
 
-    with {:ok, raw_git_dir} <- Git.rev_parse(git_dir: true, config: cfg),
-         {:ok, raw_common_dir} <- Git.rev_parse(git_common_dir: true, config: cfg),
+    with {:ok, %{git_dir: raw_git_dir, common_dir: raw_common_dir}} <- Vf.Git.GitDirs.read(cfg),
          {:ok, abbrev} <- Git.rev_parse(abbrev_ref: true, ref: "HEAD", config: cfg) do
       # git reports a relative directory from the top of the checkout, so expand both
       # against the same path before comparing or reading inside them.
