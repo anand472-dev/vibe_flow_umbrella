@@ -35,6 +35,7 @@ defmodule Vf.Git.CLITest do
       CLI.notes_add(handle, "refs/notes/vibeflow", "HEAD", "text"),
       CLI.init(handle, "main"),
       CLI.clone(handle, "https://example.invalid/repo.git", "not-a-clone"),
+      CLI.switch(handle, "dev"),
       CLI.add(handle, ["a.txt"]),
       CLI.unstage(handle, ["a.txt"]),
       CLI.commit(handle, "vf: message", false),

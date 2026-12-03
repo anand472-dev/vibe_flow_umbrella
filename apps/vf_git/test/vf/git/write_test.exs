@@ -30,6 +30,34 @@ defmodule Vf.Git.WriteTest do
     end
   end
 
+  describe "switch" do
+    test "makes an existing local branch the checked-out one" do
+      root = TestRepo.new()
+      TestRepo.git!(root, ["branch", "feature"])
+
+      assert :ok = Wrapper.switch(h(root), "feature")
+      assert {:ok, %{branch: "feature"}} = Wrapper.head(h(root))
+    end
+
+    test "creates the local branch of a remote-tracking branch, and tracks it" do
+      source = TestRepo.new()
+      TestRepo.git!(source, ["branch", "dev"])
+      dest = TestRepo.tmp_path("vf_git_switch")
+      on_exit(fn -> File.rm_rf!(dest) end)
+      assert {:ok, ^dest} = Wrapper.clone(h(Tmp.root()), source, dest)
+
+      assert :ok = Wrapper.switch(h(dest), "dev")
+      assert {:ok, %{branch: "dev"}} = Wrapper.head(h(dest))
+    end
+
+    test "a branch that does not exist is a failed git call" do
+      root = TestRepo.new()
+
+      assert {:error, {:failed, code, _output}} = Wrapper.switch(h(root), "absent")
+      assert code != 0
+    end
+  end
+
   describe "init" do
     test "creates a repository whose HEAD names the given branch" do
       root = TestRepo.tmp_path("vf_git_init")

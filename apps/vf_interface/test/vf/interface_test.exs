@@ -22,6 +22,7 @@ defmodule Vf.InterfaceTest do
       notes_add: 4,
       init: 2,
       clone: 3,
+      switch: 2,
       add: 2,
       unstage: 2,
       commit: 3,

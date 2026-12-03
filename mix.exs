@@ -11,9 +11,9 @@ defmodule VibeFlowUmbrella.MixProject do
       test_coverage: [tool: ExCoveralls],
       dialyzer: [plt_add_apps: [:ex_unit]],
       releases: [
-        vf_cli: [
-          applications: [vf_cli: :permanent],
-          include_executables_for: [:unix, :darwin, :windows],
+        vf: [
+          applications: [vf: :permanent],
+          include_executables_for: [:unix, :windows],
           steps: [:assemble, &trim_release/1]
         ]
       ]

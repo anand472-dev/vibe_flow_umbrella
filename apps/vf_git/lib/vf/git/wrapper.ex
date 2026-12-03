@@ -156,6 +156,9 @@ defmodule Vf.Git.Wrapper do
   end
 
   @impl true
+  def switch(handle, branch), do: git_done(handle, ["switch", "-q", branch])
+
+  @impl true
   def add(handle, paths), do: git_done(handle, ["add", "--" | paths])
 
   @impl true

@@ -7,7 +7,7 @@ The branch model and the git-flow verbs of `vf`: `init`, `clone`, `start`, `log`
 Each verb implements `name/0`, `needs/0`, `mutation/0`, `preflight/1` and `act/1`.
 
 - `Vf.Flow.Init`: `vf init`. Writes the branch model to the `gitflow.*` keys and creates `master` and `dev` where missing.
-- `Vf.Flow.Clone`: `vf clone URL DIR`. Clones on the backend the policy selects for `clone`, then runs `init`.
+- `Vf.Flow.Clone`: `vf clone URL DIR`. Clones on the backend the policy selects for `clone`, checks out `dev` when the remote has it, then runs `init`.
 - `Vf.Flow.Start`: `vf start`. Creates a topic branch and its worktree at `.wt/<branch>`.
 - `Vf.Flow.Log`: `vf log`. Lists the topic's commits that its base does not have, each marked by its attestation.
 - `Vf.Flow.Delete`: `vf delete`. Removes a topic branch, its worktree and its keys; an unmerged topic is refused unless forced.
