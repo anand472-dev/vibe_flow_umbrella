@@ -1,0 +1,19 @@
+{
+  "v": 1,
+  "id": "019ab0c0-1111-7222-8333-444455556666",
+  "ts": "2026-11-23T10:14:03.512Z",
+  "recorded_at": "2026-11-23T10:14:03.512Z",
+  "seq": 3,
+  "kind": "commit",
+  "machine": "sha256:0000000000000000",
+  "actor": {"kind": "human", "detected_by": ["tty"]},
+  "vf_version": "0.1.0",
+  "data": {
+    "result": "blocked",
+    "added": 0,
+    "deleted": 0,
+    "files": 0,
+    "exit_code": 1,
+    "duration_ms": 9
+  }
+}

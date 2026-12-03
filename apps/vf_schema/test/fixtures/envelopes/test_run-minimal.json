@@ -1,0 +1,25 @@
+{
+  "v": 1,
+  "id": "019ab0c0-1111-7222-8333-444455556666",
+  "ts": "2026-11-23T10:14:03.512Z",
+  "recorded_at": "2026-11-23T10:14:03.512Z",
+  "seq": 3,
+  "kind": "test_run",
+  "machine": "sha256:0000000000000000",
+  "actor": {"kind": "human", "detected_by": ["tty"]},
+  "vf_version": "0.1.0",
+  "data": {
+    "context": "test",
+    "recipe": "vf-test",
+    "index_tree": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+    "worktree_tree": "2222222222222222222222222222222222222222",
+    "fingerprint": {
+      "recipe": "sha256:0000000000000000",
+      "toolchain": "sha256:0000000000000000",
+      "env": "sha256:0000000000000000",
+      "policy": "sha256:0000000000000000"
+    },
+    "exit_code": 0,
+    "duration_ms": 2100
+  }
+}

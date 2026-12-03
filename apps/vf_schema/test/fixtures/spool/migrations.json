@@ -1,0 +1,6 @@
+[
+  ["events", [["mkdir", "segments"]]],
+  ["sink_state", []],
+  ["attested", []],
+  ["reconcile_state", []]
+]
