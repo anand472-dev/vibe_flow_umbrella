@@ -86,6 +86,9 @@ defmodule Vf.Schema.Spool do
   @doc """
   The schema version stored at `path`, without changing anything. A missing version file is 0.
   Read-only callers use it to see a spool's version before deciding anything.
+
+  It is public and part of this app's API. The frozen spec's list does not name it, and the
+  owner kept it public (decided 2026-12-03).
   """
   @spec stored_version(Path.t()) :: {:ok, non_neg_integer()} | {:error, schema_error()}
   def stored_version(path), do: read_version(path)
