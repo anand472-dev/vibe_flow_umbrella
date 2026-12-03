@@ -1,18 +1,17 @@
 defmodule Vf.LedgerTest do
   use ExUnit.Case, async: true
 
+  alias Vf.Git.{Backend, Wrapper}
   alias Vf.Ledger
-  alias Vf.Ledger.{Attestation, GateResult, Note, TestGit}
+  alias Vf.Ledger.{Attestation, GateResult, Note, TestRepo}
   alias Vf.Schema.Actor
 
   @moduletag :tmp_dir
 
-  defp git(dir, args), do: TestGit.git!(dir, args)
-
   # A repository with one commit. Returns its HEAD.
-  defp repo(dir), do: TestGit.init_repo(dir)
+  defp repo(dir), do: TestRepo.init(dir)
 
-  defp ledger(dir), do: %Ledger{root: dir, backend: TestGit}
+  defp ledger(dir), do: %Ledger{root: dir, backend: Wrapper}
 
   defp attestation(version) do
     %Attestation{
@@ -26,9 +25,9 @@ defmodule Vf.LedgerTest do
     }
   end
 
-  # Writes `text` as the note on `commit`, one line per `-m` (as git notes does).
+  # Writes `text` as the note on `commit`.
   defp note(dir, commit, text) do
-    git(dir, ["notes", "--ref", Ledger.notes_ref(), "add", "-f", "-m", text, commit])
+    :ok = Wrapper.notes_add(Backend.handle(dir), Ledger.notes_ref(), commit, text)
   end
 
   test "L-9: tip and list are nil and empty on a repository with no notes", %{tmp_dir: dir} do
@@ -49,19 +48,14 @@ defmodule Vf.LedgerTest do
     assert {:ok, [{^commit, _blob}]} = Ledger.list(ledger(dir))
   end
 
-  test "L-6: a note with two lines reads as two attestations", %{tmp_dir: dir} do
+  test "L-6: a note with two entries reads as two attestations", %{tmp_dir: dir} do
     commit = repo(dir)
-    note(dir, commit, Note.encode(attestation("0.1.0")))
-
-    git(dir, [
-      "notes",
-      "--ref",
-      Ledger.notes_ref(),
-      "append",
-      "-m",
-      Note.encode(attestation("0.2.0")),
-      commit
-    ])
+    # Two paragraphs, as `git notes append` writes them.
+    note(
+      dir,
+      commit,
+      Note.encode(attestation("0.1.0")) <> "\n\n" <> Note.encode(attestation("0.2.0"))
+    )
 
     assert {:ok, [first, second]} = Ledger.read(ledger(dir), commit)
     assert first.vf_version == "0.1.0"
@@ -71,10 +65,7 @@ defmodule Vf.LedgerTest do
   test "a commit with no note has no attestations", %{tmp_dir: dir} do
     commit = repo(dir)
     note(dir, commit, Note.encode(attestation("0.1.0")))
-    File.write!(Path.join(dir, "g.txt"), "b\n")
-    git(dir, ["add", "g.txt"])
-    git(dir, ["commit", "-q", "-m", "b"])
-    other = git(dir, ["rev-parse", "HEAD"])
+    other = TestRepo.commit_file(dir, "g.txt", "b\n", "b")
 
     assert {:ok, []} = Ledger.read(ledger(dir), other)
   end
@@ -140,19 +131,13 @@ defmodule Vf.LedgerTest do
 
   test "L-4: the patch id is the same after the commit moves onto a new parent", %{tmp_dir: dir} do
     commit = repo(dir)
-    File.write!(Path.join(dir, "g.txt"), "b\n")
-    git(dir, ["add", "g.txt"])
-    git(dir, ["commit", "-q", "-m", "b"])
-    change = git(dir, ["rev-parse", "HEAD"])
+    change = TestRepo.commit_file(dir, "g.txt", "b\n", "b")
     assert {:ok, before} = Ledger.patch_id(ledger(dir), change)
     assert is_binary(before)
 
-    git(dir, ["checkout", "-q", "--detach", commit])
-    File.write!(Path.join(dir, "h.txt"), "x\n")
-    git(dir, ["add", "h.txt"])
-    git(dir, ["commit", "-q", "-m", "x"])
-    git(dir, ["cherry-pick", change])
-    moved = git(dir, ["rev-parse", "HEAD"])
+    TestRepo.detach(dir, commit)
+    TestRepo.commit_file(dir, "h.txt", "x\n", "x")
+    moved = TestRepo.cherry_pick(dir, change)
 
     assert moved != change
     assert {:ok, ^before} = Ledger.patch_id(ledger(dir), moved)
@@ -160,8 +145,7 @@ defmodule Vf.LedgerTest do
 
   test "L-5: an empty commit has no patch id", %{tmp_dir: dir} do
     repo(dir)
-    git(dir, ["commit", "-q", "--allow-empty", "-m", "empty"])
-    empty = git(dir, ["rev-parse", "HEAD"])
+    empty = TestRepo.empty_commit(dir, "empty")
 
     assert {:ok, nil} = Ledger.patch_id(ledger(dir), empty)
   end

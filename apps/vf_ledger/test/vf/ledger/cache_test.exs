@@ -1,26 +1,22 @@
 defmodule Vf.Ledger.CacheTest do
   use ExUnit.Case, async: true
 
+  alias Vf.Git.{Backend, Wrapper}
   alias Vf.Ledger
-  alias Vf.Ledger.{Attestation, Cache, GateResult, Note, TestGit}
+  alias Vf.Ledger.{Attestation, Cache, GateResult, Note, TestRepo}
   alias Vf.Schema.Actor
 
   @moduletag :tmp_dir
 
-  defp git(dir, args), do: TestGit.git!(dir, args)
-
   # A repository with one commit. Returns its HEAD.
-  defp repo(dir), do: TestGit.init_repo(dir)
+  defp repo(dir), do: TestRepo.init(dir)
 
-  defp ledger(dir), do: %Ledger{root: dir, backend: TestGit}
+  defp ledger(dir), do: %Ledger{root: dir, backend: Wrapper}
 
-  defp empty_commit(dir, message) do
-    git(dir, ["commit", "-q", "--allow-empty", "-m", message])
-    git(dir, ["rev-parse", "HEAD"])
-  end
+  defp empty_commit(dir, message), do: TestRepo.empty_commit(dir, message)
 
   defp note(dir, commit, text) do
-    git(dir, ["notes", "--ref", Ledger.notes_ref(), "add", "-f", "-m", text, commit])
+    :ok = Wrapper.notes_add(Backend.handle(dir), Ledger.notes_ref(), commit, text)
   end
 
   defp attestation(commit, version, patch_id \\ nil) do
