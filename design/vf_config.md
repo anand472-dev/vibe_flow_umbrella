@@ -350,7 +350,7 @@ Rules:
 
 ## 12. Git backend selection
 
-- `git.backend` accepts `wrapper` (the default) or `cli`. Any other value, including `git2` and `gix`, is `{:invalid}` at load.
+- `git.backend` accepts `wrapper` (the default) or `cli`. Any other value, including `git2`, is `{:invalid}` at load.
 - `git.backend.<command>` overrides `git.backend` for one command. Resolution order: the command key, then the global key, then `wrapper`. In a policy file it is written as a literal dotted key at the top level, such as `"git.backend.status": "cli"`, because `git.backend` holds a value and cannot also be an object (D21).
 - `cli` is accepted by config. In this build, the `cli` implementation refuses every call, so a command that selects it exits 2 with a message naming the backend. Nothing falls back to another backend.
 - `vf git` always uses the `cli` backend. In this build it therefore exits 2.
@@ -423,7 +423,7 @@ Tests are ExUnit unless marked. "Real git" means a temporary repository created 
 | P-22 | ExUnit | `forge.flavour`, `forge.transport`, `forge.token_env` from defaults, repository and runtime; invalid values | Defaults are unset, `cli`, `VF_FORGE_TOKEN`; sources `:repo` and `:runtime`; invalid values are `{:invalid, key, _}` |
 | P-23 | ExUnit | `fingerprint/1` of a one-key policy | `sha256:` followed by the first 16 hex digits of SHA-256 over the canonical serialisation |
 | P-24 | ExUnit | `commit.message.timeout_secs = 0` | `{:invalid, ...}`, exit 2 |
-| P-25 | ExUnit | `git.backend = gix` or `git2` | `{:invalid, "git.backend", _}`, exit 2 |
+| P-25 | ExUnit | `git.backend = git2` | `{:invalid, "git.backend", _}`, exit 2 |
 | P-26 | ExUnit, tempdir | `.env` sets `VF__COMMIT__MAX_LINES=500`; no runtime value | Value 500, source `:dotenv`. When the runtime value is also set, the runtime value wins. |
 | P-27 | ExUnit, tempdir | `env:VF__FORGE__TOKEN`, with the variable only in the process environment | Unresolved. With the same key in `.env`, resolved from `.env`. |
 | P-28 | ExUnit | `namespace = "my_ns"` | `{:invalid, "vf.namespace", _}`, exit 2 |

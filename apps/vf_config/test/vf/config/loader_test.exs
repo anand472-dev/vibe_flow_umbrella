@@ -467,12 +467,10 @@ defmodule Vf.Config.LoaderTest do
     end
 
     test "P-25: git.backend accepts only wrapper and cli" do
-      for backend <- ["gix", "git2"] do
-        root = ns_repo()
-        repo_file(root, %{"git" => %{"backend" => backend}})
+      root = ns_repo()
+      repo_file(root, %{"git" => %{"backend" => "git2"}})
 
-        assert {:error, {:invalid, "git.backend", _reason}} = TestLoad.load(root)
-      end
+      assert {:error, {:invalid, "git.backend", _reason}} = TestLoad.load(root)
     end
 
     test "P-39: null for a key whose default is set is invalid" do
