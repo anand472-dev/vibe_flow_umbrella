@@ -1,0 +1,28 @@
+defmodule Vf.Telemetry.CollectorTest do
+  use ExUnit.Case, async: true
+
+  alias Vf.Telemetry.Collector
+
+  setup do
+    name = :"collector_#{System.unique_integer([:positive])}"
+    start_supervised!({Collector, name: name})
+
+    %{server: name}
+  end
+
+  test "events come back oldest first, with their kinds", %{server: server} do
+    Collector.record(server, :span, "run")
+    Collector.record(server, :log, "started")
+    Collector.record(server, :metric, {:duration_ms, 12})
+
+    assert Collector.events(server) == [span: "run", log: "started", metric: {:duration_ms, 12}]
+  end
+
+  test "a collector with no events returns none", %{server: server} do
+    assert Collector.events(server) == []
+  end
+
+  test "an unknown kind is refused", %{server: server} do
+    assert_raise FunctionClauseError, fn -> Collector.record(server, :trace, "x") end
+  end
+end
