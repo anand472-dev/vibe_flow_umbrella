@@ -87,6 +87,17 @@ defmodule Vf.Git.Backend do
   # A commit of the tree of the real index, on `parent` (nil for a root commit). It moves no ref.
   @callback commit_index(handle :: handle(), parent :: oid() | nil, message :: String.t()) ::
               {:ok, oid()} | {:error, error()}
+  # The same commit, made with the commit-tree signing arguments `flags`: `-S`, `-S<keyid>` or
+  # `--no-gpg-sign`, as `Vf.Sign.commit_tree_flag/3` gives them. It moves no ref.
+  @callback commit_index_signed(
+              handle :: handle(),
+              parent :: oid() | nil,
+              message :: String.t(),
+              flags :: [String.t()]
+            ) :: {:ok, oid()} | {:error, error()}
+  # The signature status of a commit, as git's `%G?` letter: G, B, U, X, Y, R, E or N.
+  @callback commit_signature(handle :: handle(), commit :: String.t()) ::
+              {:ok, String.t()} | {:error, error()}
   # The tree of the real index, as `git write-tree` records it.
   @callback index_tree(handle :: handle()) :: {:ok, oid()} | {:error, error()}
   # The tree of the working tree. `scratch` is the path of a scratch index file; the real index is not changed.

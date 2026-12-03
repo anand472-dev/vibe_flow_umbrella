@@ -264,6 +264,31 @@ defmodule Vf.Git.Wrapper do
   end
 
   @impl true
+  def commit_index_signed(handle, parent, message, flags) do
+    # LC_ALL=C keeps git's signing messages in English, which is how Vf.Sign reads a signer failure.
+    with {:ok, tree} <- index_tree(handle),
+         {:ok, stdout} <-
+           git_stdout(
+             handle,
+             ["commit-tree"] ++ parent_args(parent) ++ flags ++ ["-m", message, tree],
+             [{"LC_ALL", "C"}]
+           ) do
+      {:ok, String.trim(stdout)}
+    end
+  end
+
+  @impl true
+  def commit_signature(handle, commit) do
+    # `--no-show-signature` stops `log.showSignature` from printing the verification before the letter.
+    # ref_tip/2 returns git's own error tuple, so it is tagged here.
+    with {:ok, oid} <- tag_error(ref_tip(handle, commit)),
+         {:ok, stdout} <-
+           git_stdout(handle, ["log", "-1", "--no-show-signature", "--format=%G?", oid, "--"]) do
+      {:ok, String.trim(stdout)}
+    end
+  end
+
+  @impl true
   def index_tree(handle), do: tag_error(Git.write_tree(config: config(handle)))
 
   @impl true
@@ -332,6 +357,18 @@ defmodule Vf.Git.Wrapper do
   defp git_then_head(handle, args) do
     with :ok <- git_done(handle, args), do: ref_tip(handle, "HEAD")
   end
+
+  # The standard output of a git call that must succeed. A non-zero exit is `{:failed, code, output}`,
+  # where the output holds both streams. `env` adds environment pairs to the process.
+  defp git_stdout(handle, args, env \\ []) do
+    with {:ok, %{status: status, stdout: stdout, stderr: stderr}} <-
+           tag_error(Raw.run(handle, args, env)) do
+      if status == 0, do: {:ok, stdout}, else: {:error, Errors.from_git({stdout <> stderr, status})}
+    end
+  end
+
+  defp parent_args(nil), do: []
+  defp parent_args(parent), do: ["-p", parent]
 
   # Parses the output of a raw git call with the vendored parser, which takes the output and the exit code.
   defp parsed({:ok, {output, code}}, parse), do: tag_error(parse.(output, code))

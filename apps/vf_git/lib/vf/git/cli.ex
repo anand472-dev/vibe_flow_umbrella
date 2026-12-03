@@ -97,6 +97,12 @@ defmodule Vf.Git.CLI do
   def commit_index(_handle, _parent, _message), do: refuse()
 
   @impl true
+  def commit_index_signed(_handle, _parent, _message, _flags), do: refuse()
+
+  @impl true
+  def commit_signature(_handle, _commit), do: refuse()
+
+  @impl true
   def index_tree(_handle), do: refuse()
 
   @impl true
