@@ -145,6 +145,39 @@ defmodule Vf.Git.Wrapper do
   end
 
   @impl true
+  def init(handle, branch) do
+    with :ok <- File.mkdir_p(handle.path), do: git_done(handle, ["init", "-q", "--initial-branch", branch])
+  end
+
+  @impl true
+  def add(handle, paths), do: git_done(handle, ["add", "--" | paths])
+
+  @impl true
+  def unstage(handle, paths), do: git_done(handle, ["reset", "-q", "--" | paths])
+
+  @impl true
+  def commit(handle, message, allow_empty) do
+    empty = if allow_empty, do: ["--allow-empty"], else: []
+    git_then_head(handle, ["commit", "-q", "-m", message] ++ empty)
+  end
+
+  @impl true
+  def detach(handle, commit), do: git_done(handle, ["checkout", "-q", "--detach", commit])
+
+  @impl true
+  def cherry_pick(handle, commit) do
+    case git_done(handle, ["cherry-pick", commit]) do
+      :ok ->
+        ref_tip(handle, "HEAD")
+
+      {:error, _reason} = error ->
+        # A conflict leaves the pick in progress. Abort it, so the repository is as it was.
+        _aborted = run(handle, ["cherry-pick", "--abort"])
+        error
+    end
+  end
+
+  @impl true
   def config_get(handle, key) do
     case Git.git_config(get: key, local: true, config: config(handle)) do
       # git exits 1 with no output when the key is not set.
@@ -287,6 +320,18 @@ defmodule Vf.Git.Wrapper do
   # Maps the error of a vendored call to `Vf.Git.Error.t()`. Other results pass through.
   defp tag_error({:error, reason}), do: {:error, Errors.from_git(reason)}
   defp tag_error(result), do: result
+
+  # `run/2` returns a git call that exits non-zero as `{:ok, output}`, so the status is checked here.
+  defp git_done(handle, args) do
+    with {:ok, %{status: status, stdout: stdout, stderr: stderr}} <- run(handle, args) do
+      if status == 0, do: :ok, else: {:error, Errors.from_git({stdout <> stderr, status})}
+    end
+  end
+
+  # Runs git as `git_done/2` does, then returns the commit id of the new HEAD.
+  defp git_then_head(handle, args) do
+    with :ok <- git_done(handle, args), do: ref_tip(handle, "HEAD")
+  end
 
   # Parses the output of a raw git call with the vendored parser, which takes the output and the exit code.
   defp parsed({:ok, {output, code}}, parse), do: tag_error(parse.(output, code))
