@@ -147,6 +147,15 @@ defmodule Vf.ConfigTest do
       assert Config.git_backend(policy, "status") == :wrapper
     end
 
+    test "vf git ignores the git.backend keys and always uses cli" do
+      root = TestRepo.new()
+      TestRepo.write!(root, ".vibeflow.json", JSON.encode!(%{"git.backend" => "wrapper", "git.backend.git" => "wrapper"}))
+      policy = TestLoad.load!(root).policy
+
+      assert Config.git_backend(policy, "git") == :cli
+      assert Config.git_backend(policy, "log") == :wrapper
+    end
+
     test "git.backend set to cli applies to every command" do
       root = TestRepo.new()
       TestRepo.write!(root, ".vibeflow.json", JSON.encode!(%{"git" => %{"backend" => "cli"}}))

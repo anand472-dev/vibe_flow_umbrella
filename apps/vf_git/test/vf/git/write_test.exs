@@ -5,6 +5,30 @@ defmodule Vf.Git.WriteTest do
 
   alias Vf.Git.{Backend, TestRepo, Wrapper}
 
+  describe "clone" do
+    test "clones a local repository into the destination, which is returned" do
+      source = TestRepo.new()
+      dest = TestRepo.tmp_path("vf_git_clone")
+      on_exit(fn -> File.rm_rf!(dest) end)
+
+      assert {:ok, ^dest} = Wrapper.clone(h(System.tmp_dir!()), source, dest)
+      assert File.dir?(Path.join(dest, ".git"))
+      assert TestRepo.oid!(dest, "HEAD") == TestRepo.oid!(source, "HEAD")
+    end
+
+    test "a source that does not exist is a failed git call, and the destination is not made" do
+      dest = TestRepo.tmp_path("vf_git_clone_missing")
+      on_exit(fn -> File.rm_rf!(dest) end)
+
+      assert {:error, {:failed, code, output}} =
+               Wrapper.clone(h(System.tmp_dir!()), TestRepo.tmp_path("vf_git_absent"), dest)
+
+      assert code != 0
+      assert output =~ "fatal:"
+      refute File.exists?(dest)
+    end
+  end
+
   describe "init" do
     test "creates a repository whose HEAD names the given branch" do
       root = TestRepo.tmp_path("vf_git_init")

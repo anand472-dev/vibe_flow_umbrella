@@ -41,6 +41,108 @@ defmodule Vf.MainPipelineTest do
     end
   end
 
+  describe "clone" do
+    test "clones the repository into the directory, runs init in it, and records the run", %{
+      scratch: scratch,
+      repo: repo,
+      env: env
+    } do
+      assert %{code: 0, out: "", err: ""} = vf(["clone", repo, "cloned"], scratch, env)
+
+      assert branches(Path.join(scratch, "cloned")) == ["dev", "main", "master"]
+
+      assert [%{kind: :trace}, %{kind: :flow}, %{kind: :command, data: {:command, command}}] =
+               recorded(env)
+
+      assert command.command == ["vf", "clone", repo, "cloned"]
+      assert command.exit_code == 0
+    end
+
+    test "a directory that is not empty is refused with exit 2, and nothing is recorded", %{
+      scratch: scratch,
+      repo: repo,
+      env: env
+    } do
+      File.mkdir_p!(Path.join(scratch, "cloned"))
+      File.write!(Path.join([scratch, "cloned", "x.txt"]), "x\n")
+
+      assert %{code: 2, out: "", err: err} = vf(["clone", repo, "cloned"], scratch, env)
+      assert err == "vf clone: cloned is not an empty directory: clone needs one\n"
+      assert recorded(env) == []
+    end
+
+    test "a clone that git fails exits 1 with git's failure, and leaves nothing behind", %{
+      scratch: scratch,
+      env: env
+    } do
+      assert %{code: 1, out: "", err: err} =
+               vf(["clone", Path.join(scratch, "missing"), "cloned"], scratch, env)
+
+      assert err =~ "vf clone: git could not clone the repository: exit 128: "
+      assert err =~ "fatal:"
+      refute File.exists?(Path.join(scratch, "cloned"))
+
+      assert [%{kind: :trace}, %{kind: :command, data: {:command, command}}] = recorded(env)
+      assert command.result == :error
+      assert command.exit_code == 1
+    end
+
+    test "a missing URL or directory is a usage error, and nothing is recorded", %{
+      scratch: scratch,
+      repo: repo,
+      env: env
+    } do
+      for argv <- [["clone"], ["clone", repo]] do
+        assert %{code: 2, out: "", err: "vf clone: usage: clone URL DIR\n"} =
+                 vf(argv, scratch, env)
+      end
+
+      assert recorded(env) == []
+    end
+  end
+
+  describe "git" do
+    test "is refused by the cli backend in this build, with exit 2, and the run is recorded", %{
+      repo: repo,
+      env: env
+    } do
+      assert %{code: 2, out: "", err: err} = vf(["git", "status"], repo, env)
+      assert err == "vf git: the cli git backend is not built in this build\n"
+
+      assert [%{kind: :trace}, %{kind: :command, data: {:command, command}}] = recorded(env)
+      assert command.command == ["vf", "git", "status"]
+      assert command.exit_code == 2
+    end
+
+    test "a git.backend key for vf git is ignored, so it still uses the cli backend", %{
+      repo: repo,
+      env: env
+    } do
+      config = Vf.Config.user_file(env)
+      File.mkdir_p!(Path.dirname(config))
+      File.write!(config, ~s({"git.backend.git": "wrapper"}))
+
+      assert %{code: 2, err: "vf git: the cli git backend is not built in this build\n"} =
+               vf(["git", "status"], repo, env)
+    end
+
+    test "no argument is a usage error, and nothing is recorded", %{repo: repo, env: env} do
+      assert %{code: 2, out: "", err: "vf git: usage: git ARG...\n"} = vf(["git"], repo, env)
+      assert recorded(env) == []
+    end
+  end
+
+  describe "push and finish" do
+    test "are refused without opening the spool, and change nothing", %{repo: repo, env: env} do
+      for command <- ~w(push finish) do
+        assert Main.run([command], repo, env) == {2, "", "vf #{command}: not available yet\n"}
+      end
+
+      refute File.exists?(spool_dir(env))
+      assert branches(repo) == ["main"]
+    end
+  end
+
   describe "start" do
     test "creates the topic branch and its worktree", %{repo: repo, env: env} do
       init!(repo, env)
@@ -337,6 +439,8 @@ defmodule Vf.MainPipelineTest do
             ["completion", "bash"],
             ["add", "feature/x"],
             ["unstage", "feature/x"],
+            ["clone", "source", "cloned"],
+            ["git", "status"],
             ["debug", "event", "--data", "{}"],
             ["policy", "list"],
             ["policy", "get", "commit.max_lines"]

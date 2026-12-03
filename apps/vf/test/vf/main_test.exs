@@ -4,15 +4,17 @@ defmodule Vf.MainTest do
   alias Vf.CLI.{Commands, Doctor, Overview, ShellInit}
   alias Vf.Main
 
-  # The commands that are stubs in this build: the ADR-E11 list, with push and finish, less the
-  # pipeline commands that are routed (see the entry tests).
+  # The commands that are stubs in this build: the ADR-E11 list, less the pipeline commands that are
+  # routed (see the entry tests) and the two that are refused by design.
   # Doctor, help and version are not stubs.
-  @stub_commands ~w(clone commit test status sync integrate publish rebase update flush tag git push finish)
+  @stub_commands ~w(commit test status sync integrate publish rebase update flush tag)
 
-  @pipeline_commands ~w(init start log delete rename promote worktree completion add unstage debug policy)
+  @refused_commands ~w(push finish)
+
+  @pipeline_commands ~w(init clone start log delete rename promote worktree completion add unstage git debug policy)
 
   @built ["doctor", "help", "overview", "shell-init", "version" | @pipeline_commands]
-  @commands Enum.sort(@built ++ @stub_commands)
+  @commands Enum.sort(@built ++ @stub_commands ++ @refused_commands)
 
   # A PATH with no git: doctor stops at its first check, and nothing is probed.
   @env %{"PATH" => ""}
@@ -30,6 +32,20 @@ defmodule Vf.MainTest do
     test "the arguments after a stub command do not change its answer" do
       assert Main.run(["status", "--anything"], cwd(), @env) ==
                {2, "", "vf status: not available in this build\n"}
+    end
+  end
+
+  describe "push and finish" do
+    test "are refused with exit 2 and the ADR-E11 wording, through the entry and not the pipeline" do
+      for command <- @refused_commands do
+        assert Main.run([command], cwd(), @env) ==
+                 {2, "", "vf #{command}: not available yet\n"}
+      end
+    end
+
+    test "the arguments after them do not change the answer" do
+      assert Main.run(["push", "origin", "main"], cwd(), @env) ==
+               {2, "", "vf push: not available yet\n"}
     end
   end
 
@@ -81,6 +97,15 @@ defmodule Vf.MainTest do
                  lines,
                  &(String.starts_with?(&1, "  #{command} ") and
                      String.ends_with?(&1, "(not built yet)"))
+               ),
+               command
+      end
+
+      for command <- @refused_commands do
+        assert Enum.any?(
+                 lines,
+                 &(String.starts_with?(&1, "  #{command} ") and
+                     String.ends_with?(&1, "(not available yet)"))
                ),
                command
       end

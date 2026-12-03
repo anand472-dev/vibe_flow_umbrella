@@ -21,6 +21,7 @@ defmodule Vf.InterfaceTest do
       patch_id: 2,
       notes_add: 4,
       init: 2,
+      clone: 3,
       add: 2,
       unstage: 2,
       commit: 3,
@@ -72,7 +73,7 @@ defmodule Vf.InterfaceTest do
     Vf.Commit.Agent.FileFact => [:path, :added, :deleted, :status],
     Vf.Commit.Agent.CommandSpec => [:argv, :stdin, :output_file, :timeout],
     Vf.Commit.Agent.RawOutput => [:stdout, :stderr, :exit, :output_file],
-    Vf.Pipeline.Cx => [:event_id, :repo, :policy, :actor, :env, :argv, :output, :emitted],
+    Vf.Pipeline.Cx => [:event_id, :repo, :policy, :actor, :env, :cwd, :argv, :output, :emitted],
     Vf.Transport.Ack => [:id, :status, :reason]
   }
 
