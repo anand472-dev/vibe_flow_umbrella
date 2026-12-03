@@ -30,6 +30,10 @@ defmodule Vf.Interrupt do
   @spec interrupted?(GenServer.server()) :: boolean()
   def interrupted?(server \\ __MODULE__), do: GenServer.call(server, :interrupted?)
 
+  @doc "Returns how many interrupts have been recorded. The second one halts the VM."
+  @spec count(GenServer.server()) :: non_neg_integer()
+  def count(server \\ __MODULE__), do: GenServer.call(server, :count)
+
   @impl true
   def init(halt), do: {:ok, %{count: 0, halt: halt}}
 
@@ -46,4 +50,6 @@ defmodule Vf.Interrupt do
   def handle_call(:interrupted?, _from, state) do
     {:reply, state.count > 0, state}
   end
+
+  def handle_call(:count, _from, state), do: {:reply, state.count, state}
 end
