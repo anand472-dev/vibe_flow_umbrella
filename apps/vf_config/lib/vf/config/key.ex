@@ -76,6 +76,7 @@ defmodule Vf.Config.Key do
     {"privacy.identity", {:enum, ["hashed"]}, "hashed"},
     {"privacy.send_branch_names", :bool, true},
     {"privacy.send_file_paths", :str, "relative"},
+    {"waka.enabled", :bool, false},
     {"forge.flavour", {:enum, ["forgejo", "github", "gitlab", "gitea"]}, nil},
     {"forge.transport", {:enum, @transports}, "cli"},
     {"forge.token_env", {:match, "^[A-Za-z_][A-Za-z0-9_]*$"}, "VF_FORGE_TOKEN"}

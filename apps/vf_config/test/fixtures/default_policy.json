@@ -74,6 +74,9 @@
     "send_branch_names": true,
     "send_file_paths": "relative"
   },
+  "waka": {
+    "enabled": false
+  },
   "forge": {
     "flavour": null,
     "transport": "cli",
