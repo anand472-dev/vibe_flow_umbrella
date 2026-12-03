@@ -27,6 +27,17 @@ defmodule Vf.PipelineTest do
     assert stderr =~ "WARN unknown key foo.bar is ignored\n"
   end
 
+  test "the action sees the arguments it was run with, through its context", %{dir: dir} do
+    test = self()
+    FakeAction.put(name: "start", needs: :no_repo, mutation: :commit, act: fn cx ->
+      send(test, {:argv, cx.argv})
+      {:ok, :pass, cx}
+    end)
+
+    assert Pipeline.run(FakeAction, ["start", "feature/x"], base(dir)) == 0
+    assert_received {:argv, ["start", "feature/x"]}
+  end
+
   defp run(dir, opts \\ []) do
     Pipeline.run(FakeAction, ["commit"], Keyword.merge(base(dir), opts))
   end

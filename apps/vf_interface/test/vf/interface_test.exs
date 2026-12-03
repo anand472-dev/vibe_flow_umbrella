@@ -68,7 +68,7 @@ defmodule Vf.InterfaceTest do
     Vf.Commit.Agent.FileFact => [:path, :added, :deleted, :status],
     Vf.Commit.Agent.CommandSpec => [:argv, :stdin, :output_file, :timeout],
     Vf.Commit.Agent.RawOutput => [:stdout, :stderr, :exit, :output_file],
-    Vf.Pipeline.Cx => [:event_id, :repo, :policy, :actor, :env, :emitted],
+    Vf.Pipeline.Cx => [:event_id, :repo, :policy, :actor, :env, :argv, :emitted],
     Vf.Transport.Ack => [:id, :status, :reason]
   }
 
