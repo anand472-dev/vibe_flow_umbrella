@@ -28,8 +28,8 @@ defmodule Vf.Config do
   def load(repo_root, user_file, env), do: Loader.load(repo_root, user_file, env, Vf.Git.Wrapper)
 
   @doc "Returns the namespace of a repository, from `.git/config` or the repository policy file."
-  @spec namespace(Path.t()) :: {:ok, String.t() | nil} | {:error, config_error()}
-  def namespace(repo_root), do: Loader.namespace(repo_root, Vf.Git.Wrapper)
+  @spec namespace(Path.t(), %{String.t() => String.t()}) :: {:ok, String.t() | nil} | {:error, config_error()}
+  def namespace(repo_root, env \\ %{}), do: Loader.namespace(repo_root, env, Vf.Git.Wrapper)
 
   @doc """
   Returns the user file path (design A9). It is `$XDG_CONFIG_HOME/vibeflow.json` when

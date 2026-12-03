@@ -124,7 +124,9 @@ Status: built. The spawn method below was proposed by the implementing agent (20
 ## Acceptance (built subset)
 
 - [x] B-1 to B-8 pass, and `vf_git` is at 100% lines and functions (`mix coveralls`, enforced by the quality gate, NFR-E1).
-- [ ] GT-1 to GT-14 (the planned surface and its conformance suite): not built.
+- [x] Built 2026-12-03: B-6 (`Vf.Git.CLI` refuses every callback, `test/vf/git/cli_test.exs`), B-7 (`Vf.Git.impl/1`, `test/vf/git_test.exs`). B-1 to B-5 are covered by `test/vf/git/wrapper_test.exs`, under the names of its tests. B-8's parsing is inside `head/1`, because this build has no `GitDirs` module.
+- [x] I1's guard test (GT-11, app-wide, NFR-E4) is built as `test/vf/git/spawn_guard_test.exs`.
+- [ ] GT-1 to GT-14 (the planned surface and its conformance suite): not built, and out of scope for this build (see "Out of scope").
 - [ ] Callers can run their unit tests on a fake backend: not built.
 
 ## Out of scope (this build)

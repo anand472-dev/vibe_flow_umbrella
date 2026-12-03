@@ -65,7 +65,7 @@ defmodule Vf.CLI.Doctor do
   def describe({:unreadable, path}), do: "cannot read #{path}"
 
   defp checks(cwd, env, git, opts) do
-    {location, repo_checks} = repository(cwd)
+    {location, repo_checks} = repository(cwd, env)
     {policy_checks, loaded} = policy(location, env)
 
     Tools.git_check(git) ++
@@ -79,8 +79,8 @@ defmodule Vf.CLI.Doctor do
 
   # The repository root, nil outside a repository, or :broken when a `.git` is there but git
   # cannot read it. The policy is then not checked (DR-I5).
-  defp repository(cwd) do
-    case GitWrapper.root(cwd) do
+  defp repository(cwd, env) do
+    case GitWrapper.root(Vf.Git.Backend.handle(cwd, env)) do
       {:ok, root} -> {root, [{:pass, "repository #{root}"}]}
       {:error, _reason} -> unreadable_or_outside(cwd)
     end
@@ -107,21 +107,21 @@ defmodule Vf.CLI.Doctor do
 
   defp policy(location, env) do
     case Config.load(location, Config.user_file(env), env) do
-      {:ok, %Loaded{} = loaded} -> {policy_lines(location, loaded), loaded}
+      {:ok, %Loaded{} = loaded} -> {policy_lines(location, env, loaded), loaded}
       {:error, reason} -> {[{:fail, "policy: #{describe(reason)}"}], nil}
     end
   end
 
-  defp policy_lines(location, %Loaded{policy: policy, warnings: warnings}) do
-    namespace_lines(location) ++
+  defp policy_lines(location, env, %Loaded{policy: policy, warnings: warnings}) do
+    namespace_lines(location, env) ++
       [{:pass, "policy #{Config.fingerprint(policy)}"}] ++
       Enum.map(warnings, &{:warn, "policy: #{&1}"})
   end
 
   # A namespace is optional (vf_config §8). Reading it cannot fail here, because the policy
   # loaded from the same repository.
-  defp namespace_lines(location) when is_binary(location) do
-    case Config.namespace(location) do
+  defp namespace_lines(location, env) when is_binary(location) do
+    case Config.namespace(location, env) do
       {:ok, nil} ->
         [{:warn, "repository has no namespace; the user file and runtime variables are not read"}]
 
@@ -130,7 +130,7 @@ defmodule Vf.CLI.Doctor do
     end
   end
 
-  defp namespace_lines(_location), do: []
+  defp namespace_lines(_location, _env), do: []
 
   defp report(checks) do
     Enum.map_join(checks, fn {status, text} -> "#{label(status)} #{text}\n" end)

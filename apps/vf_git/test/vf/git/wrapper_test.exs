@@ -1,13 +1,17 @@
 defmodule Vf.Git.WrapperTest do
   use ExUnit.Case, async: true
 
+  import ExUnit.Callbacks, only: [on_exit: 1]
+
   alias Vf.Git.{TestRepo, Wrapper}
+
+  @notes "refs/notes/vibeflow"
 
   describe "root and head" do
     test "root is the top of the repository" do
       root = TestRepo.new()
 
-      assert {:ok, top} = Wrapper.root(root)
+      assert {:ok, top} = Wrapper.root(h(root))
       assert canonical(top) == canonical(root)
     end
 
@@ -15,14 +19,14 @@ defmodule Vf.Git.WrapperTest do
       root = TestRepo.new()
       TestRepo.git!(root, ["checkout", "-q", "-b", "feature/x"])
 
-      assert {:ok, %{branch: "feature/x", linked?: false, rebasing?: false}} = Wrapper.head(root)
+      assert {:ok, %{branch: "feature/x", linked?: false, rebasing?: false}} = Wrapper.head(h(root))
     end
 
     test "head of a detached checkout has no branch" do
       root = TestRepo.new()
       TestRepo.git!(root, ["checkout", "-q", "--detach"])
 
-      assert {:ok, %{branch: nil, linked?: false, rebasing?: false}} = Wrapper.head(root)
+      assert {:ok, %{branch: nil, linked?: false, rebasing?: false}} = Wrapper.head(h(root))
     end
 
     test "head of a linked worktree is linked" do
@@ -30,7 +34,7 @@ defmodule Vf.Git.WrapperTest do
       TestRepo.git!(root, ["branch", "feature/y"])
       worktree = TestRepo.worktree!(root, "feature/y")
 
-      assert {:ok, %{branch: "feature/y", linked?: true}} = Wrapper.head(worktree)
+      assert {:ok, %{branch: "feature/y", linked?: true}} = Wrapper.head(h(worktree))
     end
 
     test "head during a stopped rebase reads the branch from head-name" do
@@ -39,14 +43,14 @@ defmodule Vf.Git.WrapperTest do
       File.mkdir_p!(rebase)
       File.write!(Path.join(rebase, "head-name"), "refs/heads/feature/z\n")
 
-      assert {:ok, %{branch: "feature/z", rebasing?: true}} = Wrapper.head(root)
+      assert {:ok, %{branch: "feature/z", rebasing?: true}} = Wrapper.head(h(root))
     end
 
     test "a rebase directory without head-name falls back to the checked-out branch" do
       root = TestRepo.new()
       File.mkdir_p!(Path.join([root, ".git", "rebase-apply"]))
 
-      assert {:ok, %{branch: "master", rebasing?: true}} = Wrapper.head(root)
+      assert {:ok, %{branch: "master", rebasing?: true}} = Wrapper.head(h(root))
     end
 
     test "head outside a repository is an error" do
@@ -54,7 +58,7 @@ defmodule Vf.Git.WrapperTest do
       File.mkdir_p!(dir)
       on_exit(fn -> File.rm_rf!(dir) end)
 
-      assert {:error, _reason} = Wrapper.head(dir)
+      assert {:error, _reason} = Wrapper.head(h(dir))
     end
   end
 
@@ -67,14 +71,14 @@ defmodule Vf.Git.WrapperTest do
     test "ref_tip resolves an existing ref" do
       root = TestRepo.new()
 
-      assert {:ok, sha} = Wrapper.ref_tip(root, "refs/heads/master")
+      assert {:ok, sha} = Wrapper.ref_tip(h(root), "refs/heads/master")
       assert sha =~ ~r/^[0-9a-f]{40}$/
     end
 
     test "ref_tip of a missing ref is an error" do
       root = TestRepo.new()
 
-      assert {:error, _reason} = Wrapper.ref_tip(root, "refs/heads/missing")
+      assert {:error, _reason} = Wrapper.ref_tip(h(root), "refs/heads/missing")
     end
 
     test "config_list returns the local entries whose names match" do
@@ -82,14 +86,14 @@ defmodule Vf.Git.WrapperTest do
       TestRepo.git!(root, ["config", "--local", "vf.commit.max-lines", "7"])
       TestRepo.git!(root, ["config", "--local", "vf.namespace", "acme"])
 
-      assert {:ok, entries} = Wrapper.config_list(root, "^vf\\.commit\\.")
+      assert {:ok, entries} = Wrapper.config_list(h(root), "^vf\\.commit\\.")
       assert entries == [{"vf.commit.max-lines", "7"}]
     end
 
     test "config_list with no matching name is empty" do
       root = TestRepo.new()
 
-      assert {:ok, []} = Wrapper.config_list(root, "^nothing-here\\.")
+      assert {:ok, []} = Wrapper.config_list(h(root), "^nothing-here\\.")
     end
 
     test "config_list outside a repository is an error" do
@@ -97,7 +101,7 @@ defmodule Vf.Git.WrapperTest do
       File.mkdir_p!(dir)
       on_exit(fn -> File.rm_rf!(dir) end)
 
-      assert {:error, _reason} = Wrapper.config_list(dir, "^vf\\.")
+      assert {:error, _reason} = Wrapper.config_list(h(dir), "^vf\\.")
     end
 
     test "show_file reads a file at a ref, trimmed of surrounding whitespace" do
@@ -106,19 +110,19 @@ defmodule Vf.Git.WrapperTest do
       TestRepo.git!(root, ["add", "-A"])
       TestRepo.git!(root, ["commit", "-q", "-m", "policy"])
 
-      assert {:ok, ~s({"a": 1})} = Wrapper.show_file(root, "refs/heads/master", ".vibeflow.json")
+      assert {:ok, ~s({"a": 1})} = Wrapper.show_file(h(root), "refs/heads/master", ".vibeflow.json")
     end
 
     test "show_file of a missing file is an error" do
       root = TestRepo.new()
 
-      assert {:error, _reason} = Wrapper.show_file(root, "refs/heads/master", "nope.json")
+      assert {:error, _reason} = Wrapper.show_file(h(root), "refs/heads/master", "nope.json")
     end
 
     test "status reports the repository state" do
       root = TestRepo.new()
 
-      assert {:ok, _status} = Wrapper.status(root)
+      assert {:ok, _status} = Wrapper.status(h(root))
     end
   end
 
@@ -128,13 +132,13 @@ defmodule Vf.Git.WrapperTest do
       first = TestRepo.git!(root, ["rev-parse", "HEAD"]) |> String.trim()
       second = add_commit(root, "second")
 
-      {:ok, tx} = Wrapper.ref_tx(root)
+      {:ok, tx} = Wrapper.ref_tx(h(root))
       {:ok, tx} = Wrapper.ref_update(tx, "refs/vf/a", first, :absent)
       {:ok, tx} = Wrapper.ref_update(tx, "refs/vf/b", first, :absent)
       assert :ok = Wrapper.ref_commit(tx, "vf: create two")
       assert TestRepo.git!(root, ["rev-parse", "refs/vf/a"]) |> String.trim() == first
 
-      {:ok, tx} = Wrapper.ref_tx(root)
+      {:ok, tx} = Wrapper.ref_tx(h(root))
       {:ok, tx} = Wrapper.ref_update(tx, "refs/vf/a", second, first)
       {:ok, tx} = Wrapper.ref_delete(tx, "refs/vf/b", first)
       assert :ok = Wrapper.ref_commit(tx, "vf: move and delete")
@@ -144,7 +148,7 @@ defmodule Vf.Git.WrapperTest do
 
     test "an empty transaction is ok and writes nothing" do
       root = TestRepo.new()
-      {:ok, tx} = Wrapper.ref_tx(root)
+      {:ok, tx} = Wrapper.ref_tx(h(root))
 
       assert :ok = Wrapper.ref_commit(tx, "vf: nothing")
     end
@@ -155,7 +159,7 @@ defmodule Vf.Git.WrapperTest do
       second = add_commit(root, "second")
       TestRepo.git!(root, ["update-ref", "refs/vf/a", first])
 
-      {:ok, tx} = Wrapper.ref_tx(root)
+      {:ok, tx} = Wrapper.ref_tx(h(root))
       {:ok, tx} = Wrapper.ref_update(tx, "refs/vf/b", first, :absent)
       {:ok, tx} = Wrapper.ref_update(tx, "refs/vf/a", second, second)
 
@@ -168,7 +172,7 @@ defmodule Vf.Git.WrapperTest do
       first = TestRepo.git!(root, ["rev-parse", "HEAD"]) |> String.trim()
       TestRepo.git!(root, ["update-ref", "refs/vf/a", first])
 
-      {:ok, tx} = Wrapper.ref_tx(root)
+      {:ok, tx} = Wrapper.ref_tx(h(root))
       {:ok, tx} = Wrapper.ref_update(tx, "refs/vf/a", first, :absent)
 
       assert {:error, {:moved, "refs/vf/a"}} = Wrapper.ref_commit(tx, "vf: create")
@@ -180,7 +184,7 @@ defmodule Vf.Git.WrapperTest do
       second = add_commit(root, "second")
       TestRepo.git!(root, ["update-ref", "refs/vf/a", first])
 
-      {:ok, tx} = Wrapper.ref_tx(root)
+      {:ok, tx} = Wrapper.ref_tx(h(root))
       {:ok, tx} = Wrapper.ref_delete(tx, "refs/vf/a", second)
 
       assert {:error, {:moved, "refs/vf/a"}} = Wrapper.ref_commit(tx, "vf: delete")
@@ -192,7 +196,7 @@ defmodule Vf.Git.WrapperTest do
       File.mkdir_p!(Path.join([root, ".git", "refs", "vf"]))
       File.write!(Path.join([root, ".git", "refs", "vf", "a.lock"]), "")
 
-      {:ok, tx} = Wrapper.ref_tx(root)
+      {:ok, tx} = Wrapper.ref_tx(h(root))
       {:ok, tx} = Wrapper.ref_update(tx, "refs/vf/a", first, :absent)
 
       assert {:error, :locked} = Wrapper.ref_commit(tx, "vf: locked")
@@ -201,7 +205,7 @@ defmodule Vf.Git.WrapperTest do
     test "a value git cannot parse is a failed git call, with its output" do
       root = TestRepo.new()
 
-      {:ok, tx} = Wrapper.ref_tx(root)
+      {:ok, tx} = Wrapper.ref_tx(h(root))
       {:ok, tx} = Wrapper.ref_update(tx, "refs/vf/a", "not-a-sha", :absent)
 
       assert {:error, {:failed, code, output}} = Wrapper.ref_commit(tx, "vf: bad")
@@ -215,31 +219,31 @@ defmodule Vf.Git.WrapperTest do
       root = TestRepo.new()
       head = TestRepo.git!(root, ["rev-parse", "HEAD"]) |> String.trim()
 
-      assert :ok = Wrapper.notes_add(root, @notes, "HEAD", "hello")
-      assert {:ok, "hello"} = Wrapper.notes_read(root, @notes, "HEAD")
-      assert {:ok, [{^head, blob}]} = Wrapper.notes_list(root, @notes)
+      assert :ok = Wrapper.notes_add(h(root), @notes, "HEAD", "hello")
+      assert {:ok, "hello"} = Wrapper.notes_read(h(root), @notes, "HEAD")
+      assert {:ok, [{^head, blob}]} = Wrapper.notes_list(h(root), @notes)
       assert blob =~ ~r/^[0-9a-f]{40}$/
     end
 
     test "a second add replaces the note" do
       root = TestRepo.new()
 
-      :ok = Wrapper.notes_add(root, @notes, "HEAD", "first")
-      assert :ok = Wrapper.notes_add(root, @notes, "HEAD", "second")
-      assert {:ok, "second"} = Wrapper.notes_read(root, @notes, "HEAD")
+      :ok = Wrapper.notes_add(h(root), @notes, "HEAD", "first")
+      assert :ok = Wrapper.notes_add(h(root), @notes, "HEAD", "second")
+      assert {:ok, "second"} = Wrapper.notes_read(h(root), @notes, "HEAD")
     end
 
     test "a commit with no note reads as nil, even before the notes ref exists" do
       root = TestRepo.new()
 
-      assert {:ok, nil} = Wrapper.notes_read(root, @notes, "HEAD")
-      assert {:ok, []} = Wrapper.notes_list(root, @notes)
+      assert {:ok, nil} = Wrapper.notes_read(h(root), @notes, "HEAD")
+      assert {:ok, []} = Wrapper.notes_list(h(root), @notes)
     end
 
     test "reading a note of a commit that does not exist is an error" do
       root = TestRepo.new()
 
-      assert {:error, _reason} = Wrapper.notes_read(root, @notes, "0123456789abcdef0123456789abcdef01234567")
+      assert {:error, _reason} = Wrapper.notes_read(h(root), @notes, "0123456789abcdef0123456789abcdef01234567")
     end
   end
 
@@ -248,31 +252,76 @@ defmodule Vf.Git.WrapperTest do
       root = TestRepo.new()
       base = TestRepo.git!(root, ["rev-parse", "HEAD"]) |> String.trim()
       change = add_commit(root, "change")
-      {:ok, id} = Wrapper.patch_id(root, change)
+      {:ok, id} = Wrapper.patch_id(h(root), change)
       assert id =~ ~r/^[0-9a-f]{40}$/
 
       TestRepo.git!(root, ["checkout", "-q", "-b", "other", base])
       TestRepo.git!(root, ["cherry-pick", change])
       copy = TestRepo.git!(root, ["rev-parse", "HEAD"]) |> String.trim()
 
-      assert {:ok, ^id} = Wrapper.patch_id(root, copy)
+      assert {:ok, ^id} = Wrapper.patch_id(h(root), copy)
     end
 
     test "an empty commit has no patch id" do
       root = TestRepo.new()
       TestRepo.git!(root, ["commit", "-q", "--allow-empty", "-m", "empty"])
 
-      assert {:ok, nil} = Wrapper.patch_id(root, "HEAD")
+      assert {:ok, nil} = Wrapper.patch_id(h(root), "HEAD")
     end
 
     test "a commit that does not exist is an error" do
       root = TestRepo.new()
 
-      assert {:error, _reason} = Wrapper.patch_id(root, "no-such-commit")
+      assert {:error, _reason} = Wrapper.patch_id(h(root), "no-such-commit")
     end
   end
 
-  @notes "refs/notes/vibeflow"
+  describe "the environment's PATH finds git (DR-I4)" do
+    test "with a PATH that holds git, the calls run through it" do
+      root = TestRepo.new()
+      handle = Vf.Git.Backend.handle(root, %{"PATH" => git_only_path()})
+
+      assert {:ok, _top} = Wrapper.root(handle)
+      assert {:ok, _sha} = Wrapper.ref_tip(handle, "HEAD")
+    end
+
+    test "with a PATH that holds no git, the calls fail, even though git is on the VM's PATH" do
+      root = TestRepo.new()
+      handle = Vf.Git.Backend.handle(root, %{"PATH" => empty_path()})
+
+      assert {:error, _reason} = Wrapper.root(handle)
+      assert {:error, _reason} = Wrapper.ref_tip(handle, "HEAD")
+    end
+
+    test "a transaction and a patch id run git through the given PATH" do
+      root = TestRepo.new()
+      handle = Vf.Git.Backend.handle(root, %{"PATH" => git_only_path()})
+      head = TestRepo.git!(root, ["rev-parse", "HEAD"]) |> String.trim()
+
+      {:ok, tx} = Wrapper.ref_tx(handle)
+      {:ok, tx} = Wrapper.ref_update(tx, "refs/vf/path", head, :absent)
+      assert :ok = Wrapper.ref_commit(tx, "vf: through the given PATH")
+      assert {:ok, _id} = Wrapper.patch_id(handle, "HEAD")
+    end
+  end
+
+  # A directory whose only program is a link to the git on the VM's PATH.
+  defp git_only_path do
+    dir = Path.join(System.tmp_dir!(), "vf_git_path_#{System.unique_integer([:positive])}")
+    File.mkdir_p!(dir)
+    File.ln_s!(System.find_executable("git"), Path.join(dir, "git"))
+    on_exit(fn -> File.rm_rf!(dir) end)
+    dir
+  end
+
+  defp empty_path do
+    dir = Path.join(System.tmp_dir!(), "vf_git_empty_#{System.unique_integer([:positive])}")
+    File.mkdir_p!(dir)
+    on_exit(fn -> File.rm_rf!(dir) end)
+    dir
+  end
+
+  defp h(path), do: Vf.Git.Backend.handle(path)
 
   # Writes a file in a new commit on the current branch, and returns the commit id.
   defp add_commit(root, name) do

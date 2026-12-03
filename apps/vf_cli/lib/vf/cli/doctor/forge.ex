@@ -16,7 +16,7 @@ defmodule Vf.CLI.Doctor.Forge do
   def checks(location, %Loaded{policy: policy}, env, opts) when is_binary(location) do
     hint = hint(policy)
 
-    with {:ok, url} <- Wrapper.remote_url(%{path: location, remote: "origin", hint: hint}),
+    with {:ok, url} <- Wrapper.remote_url(%{path: location, remote: "origin", hint: hint, env: env}),
          {:ok, flavour} when is_atom(flavour) <- Forge.detect(url, hint),
          {:ok, repo} <- Forge.parse_remote(url) do
       forge_lines(repo, flavour, policy, env, opts)

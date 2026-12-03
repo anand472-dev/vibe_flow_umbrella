@@ -96,7 +96,7 @@ Nothing is printed after the last check. The exit code is decided by §4.
 - DR-I1: doctor writes nothing. It creates no file, removes no lock, and changes no configuration.
 - DR-I2: doctor makes a network request only with `--probe`, and only for the auth probe.
 - DR-I3: no token value appears in any line, in an error, or in a log (F-I3, R4).
-- DR-I4: every tool runs through `Vf.Exec`, with the cleared environment, and PATH is searched in the environment doctor was given, not in the process's own PATH. Tests control PATH through that environment.
+- DR-I4: every tool runs through `Vf.Exec`, with the cleared environment, and PATH is searched in the environment doctor was given, not in the process's own PATH. Tests control PATH through that environment. The git calls of the repository and policy reads get that PATH through the backend handle (vf_interface §4.2): `Vf.Git.Backend.handle(path, env)`. Only `PATH` reaches git, so the tokens in the environment never reach a git process.
 - DR-I5: a failed check does not stop the others. The two exceptions are a missing git (§4), and an unreadable repository, which skips the policy checks (§5.2).
 - DR-I6: WARN lines never change the exit code.
 

@@ -14,17 +14,17 @@ defmodule Vf.Config.GitSource do
   alias Vf.Config.Files
 
   @doc "Returns the namespace set in `.git/config` (`vf.namespace`), or `nil`."
-  @spec namespace_setting(module(), Path.t()) :: {:ok, String.t() | nil} | {:error, term()}
-  def namespace_setting(backend, root) do
-    with {:ok, entries} <- config(backend, root, "^vf\\.namespace$") do
+  @spec namespace_setting(module(), Vf.Git.Backend.handle()) :: {:ok, String.t() | nil} | {:error, term()}
+  def namespace_setting(backend, handle) do
+    with {:ok, entries} <- config(backend, handle, "^vf\\.namespace$") do
       {:ok, last_value(entries, "vf.namespace")}
     end
   end
 
   @doc "Returns the `{key, value}` pairs of the local `vf.*` keys, except the namespace."
-  @spec local_pairs(module(), Path.t()) :: {:ok, [{String.t(), String.t()}]} | {:error, term()}
-  def local_pairs(backend, root) do
-    with {:ok, entries} <- config(backend, root, "^vf\\.") do
+  @spec local_pairs(module(), Vf.Git.Backend.handle()) :: {:ok, [{String.t(), String.t()}]} | {:error, term()}
+  def local_pairs(backend, handle) do
+    with {:ok, entries} <- config(backend, handle, "^vf\\.") do
       pairs =
         for {"vf." <> name, value} <- entries,
             name != "namespace",
@@ -39,58 +39,58 @@ defmodule Vf.Config.GitSource do
   decoded `json`. The base-tip rule applies when the working copy is a linked
   worktree or a stopped rebase, and its branch has a base.
   """
-  @spec repo_policy(module(), Path.t()) :: {:ok, nil | %{json: map()}} | {:error, term()}
-  def repo_policy(backend, root) do
-    with {:ok, head} <- head(backend, root),
-         {:ok, base} <- tip_base(backend, root, head) do
+  @spec repo_policy(module(), Vf.Git.Backend.handle()) :: {:ok, nil | %{json: map()}} | {:error, term()}
+  def repo_policy(backend, handle) do
+    with {:ok, head} <- head(backend, handle),
+         {:ok, base} <- tip_base(backend, handle, head) do
       case base do
-        nil -> Files.read_working(root)
-        base -> read_tip(backend, root, base)
+        nil -> Files.read_working(handle.path)
+        base -> read_tip(backend, handle, base)
       end
     end
   end
 
   defp policy_name(name), do: name |> String.replace("-", "_")
 
-  defp config(backend, root, pattern) do
-    case backend.config_list(root, pattern) do
+  defp config(backend, handle, pattern) do
+    case backend.config_list(handle, pattern) do
       {:ok, entries} -> {:ok, entries}
       {:error, reason} -> {:error, {:precondition, "git config could not be read: #{inspect(reason)}"}}
     end
   end
 
-  defp head(backend, root) do
-    case backend.head(root) do
+  defp head(backend, handle) do
+    case backend.head(handle) do
       {:ok, head} -> {:ok, head}
       {:error, reason} -> {:error, {:precondition, "git state could not be read: #{inspect(reason)}"}}
     end
   end
 
-  defp tip_base(backend, root, %{branch: branch, linked?: linked?, rebasing?: rebasing?}) do
+  defp tip_base(backend, handle, %{branch: branch, linked?: linked?, rebasing?: rebasing?}) do
     if is_binary(branch) and (linked? or rebasing?),
-      do: base_of(backend, root, branch),
+      do: base_of(backend, handle, branch),
       else: {:ok, nil}
   end
 
-  defp base_of(backend, root, branch) do
-    with {:ok, entries} <- config(backend, root, "^gitflow\\.branch\\.") do
+  defp base_of(backend, handle, branch) do
+    with {:ok, entries} <- config(backend, handle, "^gitflow\\.branch\\.") do
       {:ok, last_value(entries, "gitflow.branch.#{branch}.base")}
     end
   end
 
-  defp read_tip(backend, root, base) do
+  defp read_tip(backend, handle, base) do
     ref = "refs/heads/" <> base
 
-    case backend.ref_tip(root, ref) do
-      {:ok, _commit} -> read_tip_files(backend, root, ref)
+    case backend.ref_tip(handle, ref) do
+      {:ok, _commit} -> read_tip_files(backend, handle, ref)
       {:error, _reason} -> {:error, {:precondition, "base branch #{base} does not exist"}}
     end
   end
 
-  defp read_tip_files(backend, root, ref) do
+  defp read_tip_files(backend, handle, ref) do
     texts =
       for name <- Files.candidates(),
-          {:ok, text} <- [backend.show_file(root, ref, name)],
+          {:ok, text} <- [backend.show_file(handle, ref, name)],
           into: %{},
           do: {name, text}
 

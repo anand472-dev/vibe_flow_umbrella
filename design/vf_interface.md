@@ -126,7 +126,7 @@ end
 
 That is 11 callbacks. Their meanings:
 
-- `path` is the working directory of the repository, and the backend handle is that path.
+- The handle is `Vf.Git.Backend.handle(path, env)`: the working directory, and the environment whose `PATH` finds git (DR-I4, 2026-12-03). Only `PATH` reaches git. The rest of the environment does not, so tokens in it never reach a git process.
 - `status/1`: the repository status, as the implementation reports it.
 - `root/1`: the top-level directory of the repository that contains `path`. Outside a repository it is an error.
 - `head/1`: the checked-out branch. `branch` is `nil` when HEAD is detached with no rebase. During a stopped rebase, `branch` is read from the rebase's head name. `linked?` is true when the git directory differs from the common directory (a linked worktree). `rebasing?` is true while a rebase is stopped. It works on a repository with no commits.
@@ -145,8 +145,8 @@ That is 11 callbacks. Their meanings:
 ### 4.2 Implementations and selection
 
 - `wrapper`: the working backend. Every git process it starts goes through the process runner.
-- `cli`: a stub. Every callback returns `{:error, {:not_available, message}}`. Exit 2 (R2).
-- `impl/1` is a plain function: `:wrapper` maps to the wrapper module, `:cli` to the stub.
+- `cli`: a stub, `Vf.Git.CLI` in vf_git, built (2026-12-03). Every callback returns `{:error, {:not_available, message}}`. Exit 2 (R2).
+- `impl/1` is a plain function: `:wrapper` maps to the wrapper module, `:cli` to the stub. It lives in vf_git as `Vf.Git.impl/1`, because this app depends on no app (D-impl-home, 2026-12-03).
 
 Any other value of `git.backend` is invalid at load (R1).
 

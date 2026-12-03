@@ -46,7 +46,7 @@ The rules, in order:
 
 ## 4. The wrapper transport
 
-The state of a wrapper call is `%{path: path, remote: remote, hint: hint}`, where `path` is the repository, `remote` is the remote name (`"origin"` by default), and `hint` is the flavour named by `forge.flavour`, or `nil`.
+The state of a wrapper call is `%{path: path, remote: remote, hint: hint}`, where `path` is the repository, `remote` is the remote name (`"origin"` by default), and `hint` is the flavour named by `forge.flavour`, or `nil`. It may also carry `env`, the environment whose `PATH` finds git (DR-I4, 2026-12-03). Without it, git is found on the VM's PATH.
 
 - `notes_fetch_refspec/1` returns `"+refs/notes/vibeflow:refs/notes/vibeflow"`.
 - `remote_url/1` reads `remote.<remote>.url` through `Vf.Git.Wrapper.config_list/2`. Without that key, the result is `{:error, {:usage, "no remote named <remote> is configured"}}`.

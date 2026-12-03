@@ -14,9 +14,9 @@ defmodule Vf.Config.Loader do
   @spec load(Path.t() | nil, Path.t(), %{String.t() => String.t()}, module()) ::
           {:ok, Loaded.t()} | {:error, Vf.Config.config_error()}
   def load(repo_root, user_file, env, backend) do
-    with {:ok, namespace, repo} <- namespace_and_repo(repo_root, backend),
+    with {:ok, namespace, repo} <- namespace_and_repo(repo_root, env, backend),
          {:ok, user} <- user_pairs(user_file, namespace),
-         {:ok, local} <- local_pairs(repo_root, backend),
+         {:ok, local} <- local_pairs(repo_root, env, backend),
          {:ok, dotenv} <- dotenv_vars(repo_root),
          {:ok, locked} <- locked_keys(repo) do
       sources = [
@@ -35,9 +35,9 @@ defmodule Vf.Config.Loader do
   Returns the namespace of a repository (design §4): `vf.namespace` in `.git/config`,
   or the `namespace` key of the repository policy file. `nil` when neither sets it.
   """
-  @spec namespace(Path.t(), module()) :: {:ok, String.t() | nil} | {:error, Vf.Config.config_error()}
-  def namespace(repo_root, backend) do
-    with {:ok, namespace, _repo} <- namespace_and_repo(repo_root, backend) do
+  @spec namespace(Path.t(), map(), module()) :: {:ok, String.t() | nil} | {:error, Vf.Config.config_error()}
+  def namespace(repo_root, env, backend) do
+    with {:ok, namespace, _repo} <- namespace_and_repo(repo_root, env, backend) do
       {:ok, namespace}
     end
   end
@@ -137,11 +137,13 @@ defmodule Vf.Config.Loader do
   defp describe(:repo), do: "repository policy file"
   defp describe(:local), do: "git config"
 
-  defp namespace_and_repo(nil, _backend), do: {:ok, nil, nil}
+  defp namespace_and_repo(nil, _env, _backend), do: {:ok, nil, nil}
 
-  defp namespace_and_repo(root, backend) do
-    with {:ok, git_namespace} <- GitSource.namespace_setting(backend, root),
-         {:ok, repo} <- GitSource.repo_policy(backend, root),
+  defp namespace_and_repo(root, env, backend) do
+    handle = Vf.Git.Backend.handle(root, env)
+
+    with {:ok, git_namespace} <- GitSource.namespace_setting(backend, handle),
+         {:ok, repo} <- GitSource.repo_policy(backend, handle),
          {:ok, namespace} <- resolve_namespace(git_namespace, repo) do
       {:ok, namespace, repo}
     end
@@ -190,8 +192,8 @@ defmodule Vf.Config.Loader do
     end
   end
 
-  defp local_pairs(nil, _backend), do: {:ok, []}
-  defp local_pairs(root, backend), do: GitSource.local_pairs(backend, root)
+  defp local_pairs(nil, _env, _backend), do: {:ok, []}
+  defp local_pairs(root, env, backend), do: GitSource.local_pairs(backend, Vf.Git.Backend.handle(root, env))
 
   defp dotenv_vars(nil), do: {:ok, %{}}
   defp dotenv_vars(root), do: Dotenv.load(root)
