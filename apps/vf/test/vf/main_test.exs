@@ -1,16 +1,14 @@
 defmodule Vf.MainTest do
   use ExUnit.Case, async: true
 
-  alias Vf.CLI.Doctor
+  alias Vf.CLI.{Doctor, Overview, ShellInit}
   alias Vf.Main
 
   # The commands that are stubs in this build: the ADR-E11 list, with push and finish.
   # Doctor, help and version are not stubs.
-  @stub_commands ~w(init clone start add unstage commit test status log sync promote delete
-                    integrate overview publish rebase rename update worktree debug flush
-                    shell-init completion policy tag git push finish)
+  @stub_commands ~w(init clone start add unstage commit test status log sync promote delete integrate publish rebase rename update worktree debug flush completion policy tag git push finish)
 
-  @commands Enum.sort(["doctor", "help", "version" | @stub_commands])
+  @commands Enum.sort(["doctor", "help", "overview", "shell-init", "version" | @stub_commands])
 
   # A PATH with no git: doctor stops at its first check, and nothing is probed.
   @env %{"PATH" => ""}
@@ -76,6 +74,21 @@ defmodule Vf.MainTest do
       assert Main.run(["--help"], cwd(), @env) == {0, help_out, ""}
       assert Main.run(["-h"], cwd(), @env) == {0, help_out, ""}
       assert Main.run(["help", "doctor"], cwd(), @env) == {0, help_out, ""}
+    end
+  end
+
+  describe "overview and shell-init" do
+    test "shell-init is delegated to Vf.CLI.ShellInit, with the same code and output" do
+      for args <- [["bash"], ["-h"], []] do
+        assert Main.run(["shell-init" | args], cwd(), @env) == ShellInit.run(args)
+      end
+    end
+
+    test "overview is delegated to Vf.CLI.Overview, with the same code and output" do
+      outside = Path.join(System.tmp_dir!(), "vf_main_overview_#{System.unique_integer([:positive])}")
+      File.mkdir_p!(outside)
+
+      assert Main.run(["overview"], outside, @env) == Overview.run([], outside, @env)
     end
   end
 

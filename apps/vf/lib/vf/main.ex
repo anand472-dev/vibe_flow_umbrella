@@ -11,13 +11,12 @@ defmodule Vf.Main do
   its app is built, and `help` marks it "(not built yet)".
   """
 
-  alias Vf.CLI.Doctor
+  alias Vf.CLI.{Doctor, Overview, ShellInit}
 
   @usage "usage: vf <command> [arguments]\n"
 
   @stubs ~w(init clone start add unstage commit test status log sync promote delete integrate
-            overview publish rebase rename update worktree debug flush shell-init completion
-            policy tag git push finish)
+            publish rebase rename update worktree debug flush completion policy tag git push finish)
 
   @descriptions %{
     "doctor" => "check the tools, the repository, the policy, the delivery and the forge",
@@ -36,7 +35,7 @@ defmodule Vf.Main do
     "promote" => "promote a change to the next long-running branch",
     "delete" => "delete a topic branch and its worktree",
     "integrate" => "integrate a topic branch into its target",
-    "overview" => "show the branches and their state",
+    "overview" => "show the base and topic branches, with their parents and worktrees",
     "publish" => "publish a release",
     "rebase" => "rebase a topic branch onto its base",
     "rename" => "rename a topic branch",
@@ -44,7 +43,7 @@ defmodule Vf.Main do
     "worktree" => "manage worktrees",
     "debug" => "show diagnostic information",
     "flush" => "deliver the queued heartbeats",
-    "shell-init" => "print the shell setup code",
+    "shell-init" => "print a shell function that moves the shell into new worktrees",
     "completion" => "print the shell completion script",
     "policy" => "show the resolved policy",
     "tag" => "tag a release",
@@ -64,6 +63,8 @@ defmodule Vf.Main do
           {0 | 1 | 2 | 127, String.t(), String.t()}
   def run([], _cwd, _env), do: {2, "", help()}
   def run(["doctor" | args], cwd, env), do: Doctor.main(args, cwd, env)
+  def run(["overview" | args], cwd, env), do: Overview.run(args, cwd, env)
+  def run(["shell-init" | args], _cwd, _env), do: ShellInit.run(args)
   def run(["help" | _args], _cwd, _env), do: {0, help(), ""}
   def run(["--help" | _args], _cwd, _env), do: {0, help(), ""}
   def run(["-h" | _args], _cwd, _env), do: {0, help(), ""}
