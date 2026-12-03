@@ -145,6 +145,6 @@ The server, its database, HTTP, auth, the Wakapi/WakaTime API surface, plugin he
 - Dependency edges: `Vf.Transport.Exec` spawns through `Vf.Exec`, which lives in vf_git. ARCHITECTURE §1 has no vf_waka → vf_git edge, and ARCHITECTURE §2 gives vf_waka "none" as its runtime processes, although spawned children are Exec tasks.
 - Waiver (2026-11-28, reference echo transporter): its stated reason is that this crate may not depend on the config app. In the Elixir build transport sits in vf_waka, which depends on vf_config (C20), so the stated reason no longer holds. Owner to decide whether the waiver stands.
 - `Vf.TestSupport.FakeTransporter` is test-only, but ARCHITECTURE §2's vf_testsupport row does not list it. Architect to confirm the placement.
-- Acceptance lists T-1..T-12; T-13 and T-14 are not in it. Kept as in the original; owner to confirm.
+- Owner decision (2026-12-03): T-13 and T-14 are acceptance tests, as the Acceptance section already states (T-1..T-14).
 - Machine id: ADR-E04 says machine ids take the `sha256:` prefix, and the Rust `m:` prefix is replaced by `sha256:` (owner, 2026-11-30). The `machine` field carries the value vf_schema emits.
 - The handover Done-when asks for 100% line coverage; NFR-E1 and ADR-E09 require lines and functions. This spec states lines and functions.

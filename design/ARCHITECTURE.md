@@ -124,3 +124,15 @@ These supersede the sections above where they differ. They are not applied to th
 - §6: the pipeline's preflight checks the git-flow rules for every state-changing action. Only the integrate action moves a long-running branch. Its steps are: preflight, the quality gate on the exact commit, the review request and its approval, the local rebase or fast-forward and push, cleanup, and the changelog and bump record.
 - §6: the publish recipe is named `publish`, the default of `just.publish_recipe`. A failed publish step, including a failed upload, fails loudly with `publish-failed`.
 - §3 and §6: the forge adapters, the commit-agent adapters and the transporter's live adapter are stubs in this build.
+
+## Changes adopted (2026-12-03)
+
+These supersede the sections above where they differ. They are not applied to the text.
+
+- §1 and §4: the app that defines `Vf.Application` is `vf`, not `vf_cli`. `vf` is the escript entry point (ADR-E08, ADR-E16), starts `Vf.Application` for every invocation, and depends on `vf_cli`. `vf_cli` is a library. The `vf_cli` escript edge in §1 and the "started by vf_cli" line in §4 are superseded.
+- §2: add `vf` (the entry point and `Vf.Application`), `vf_changelog` and `vf_test_mock`.
+- §2, `vf_changelog`: a new app with code in `lib`. It writes each change's changelog entry and bump type to `CHANGELOG.md` at the repo root, and it owns the semver computation. A change records its bump, and the topic's `defaultVersionBump` applies when it does not. A release applies the highest bump among its changes once, to the latest `vX.Y.Z` tag on master. The bump is not counted per change.
+- §2, `vf_test_mock`: a new test-only app. It holds the transporter fake, `Vf.TestMock.FakeTransporter`, and any other test mock. Each test app that needs a mock depends on it.
+- §3, `Forge`: the behaviour is in `vf_interface`, as the 2026-12-02 changes say. The implementations are in `vf_repo`: the Gitea, Forgejo, GitHub and GitLab adapters (stubs in this build), the api and wrapper transports (built), and `Vf.Forge.Registry`. No `ForgeFactory` is built or planned. The registry does its job.
+- §6 and the changelog: each change writes its changelog entry in its own PR, before merge. This supersedes the order of spec process items h and i.
+- Backlog: CI that runs the quality gates on every PR. The gates run on the developer's machine until it is built.
