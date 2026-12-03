@@ -1,0 +1,33 @@
+# vf_flow
+
+The branch model and the git-flow verbs of `vf`: `init`, `clone`, `start`, `log`, `delete`, `rename` and `promote`. Each verb is a `Vf.Pipeline.Action`. Git is read and written through `Vf.Git.Backend`, the policy comes from `vf_config`, and `log` reads the attestation of each commit through `Vf.Ledger.read/2`. The app starts no process. Version 0.1.0. Status: built for the seven verbs. `Vf.Flow.Status` is built, but no route reaches it: `vf status` is a stub in `vf`.
+
+## Public entry points
+
+Each verb implements `name/0`, `needs/0`, `mutation/0`, `preflight/1` and `act/1`.
+
+- `Vf.Flow.Init`: `vf init`. Writes the branch model to the `gitflow.*` keys and creates `master` and `dev` where missing.
+- `Vf.Flow.Clone`: `vf clone URL DIR`. Clones on the backend the policy selects for `clone`, then runs `init`.
+- `Vf.Flow.Start`: `vf start`. Creates a topic branch and its worktree at `.wt/<branch>`.
+- `Vf.Flow.Log`: `vf log`. Lists the topic's commits that its base does not have, each marked by its attestation.
+- `Vf.Flow.Delete`: `vf delete`. Removes a topic branch, its worktree and its keys; an unmerged topic is refused unless forced.
+- `Vf.Flow.Rename`: `vf rename`. Moves a topic branch, its worktree and its keys to a new name of the same type.
+- `Vf.Flow.Promote`: `vf promote`. Fast-forwards the parent of the base branch to the base branch.
+- `Vf.Flow.Status`: `vf status`. Read only; built, but not routed by `vf`.
+
+## Depends on
+
+- `vf_interface`, `vf_git`, `vf_pipeline`, `vf_ledger`, `vf_schema`, `vf_config`
+- Test only: `vf_testrepo`
+
+## Used by
+
+- `vf`
+
+## Tests
+
+`cd apps/vf_flow && mix test` (129 `test` declarations). Minimum coverage: 100 (`coveralls.json`, which skips `test/support/`).
+
+## Design
+
+No design document covers `vf_flow`. The nearest is [design/vf_config.md](../../design/vf_config.md), §11.3, which holds the branch-flow keys that these verbs read.
