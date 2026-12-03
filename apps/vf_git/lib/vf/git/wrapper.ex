@@ -16,6 +16,7 @@ defmodule Vf.Git.Wrapper do
   """
 
   @behaviour Vf.Git.Backend
+  alias Vf.Git.GitDirs
 
   @timeout 30_000
   @rebase_dirs ["rebase-merge", "rebase-apply"]
@@ -33,7 +34,7 @@ defmodule Vf.Git.Wrapper do
     path = handle.path
     cfg = config(handle)
 
-    with {:ok, %{git_dir: raw_git_dir, common_dir: raw_common_dir}} <- Vf.Git.GitDirs.read(cfg),
+    with {:ok, %{git_dir: raw_git_dir, common_dir: raw_common_dir}} <- GitDirs.read(cfg),
          {:ok, abbrev} <- Git.rev_parse(abbrev_ref: true, ref: "HEAD", config: cfg) do
       # git reports a relative directory from the top of the checkout, so expand both
       # against the same path before comparing or reading inside them.

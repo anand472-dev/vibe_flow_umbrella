@@ -11,6 +11,7 @@ defmodule Vf.Forge.Wrapper do
 
   alias Vf.Forge
   alias Vf.Forge.Capabilities
+  alias Vf.Git.Backend
   alias Vf.Git.Wrapper, as: GitWrapper
 
   @notes_refspec "+refs/notes/vibeflow:refs/notes/vibeflow"
@@ -30,7 +31,7 @@ defmodule Vf.Forge.Wrapper do
   @spec remote_url(state()) :: {:ok, String.t()} | {:error, Forge.forge_error()}
   def remote_url(%{path: path, remote: remote} = state) do
     name = "remote.#{remote}.url"
-    handle = Vf.Git.Backend.handle(path, Map.get(state, :env, %{}))
+    handle = Backend.handle(path, Map.get(state, :env, %{}))
 
     case GitWrapper.config_list(handle, "^" <> Regex.escape(name) <> "$") do
       {:ok, [{^name, url} | _]} -> {:ok, url}
