@@ -53,7 +53,7 @@ defmodule Vf.Git.Raw do
   end
 
   defp temp_path do
-    Path.join(System.tmp_dir!(), "vf_git_stderr_#{System.unique_integer([:positive])}_#{System.os_time()}")
+    Path.join(System.tmp_dir!(), "vf_git_stderr_#{Base.url_encode64(:crypto.strong_rand_bytes(9), padding: false)}_#{System.os_time()}")
   end
 
   defp read_and_remove(path) do

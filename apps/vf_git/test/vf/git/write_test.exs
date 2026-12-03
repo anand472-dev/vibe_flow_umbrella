@@ -1,5 +1,6 @@
 defmodule Vf.Git.WriteTest do
   use ExUnit.Case, async: true
+  alias Vf.TestRepo.Tmp
 
   import ExUnit.Callbacks, only: [on_exit: 1]
 
@@ -11,7 +12,7 @@ defmodule Vf.Git.WriteTest do
       dest = TestRepo.tmp_path("vf_git_clone")
       on_exit(fn -> File.rm_rf!(dest) end)
 
-      assert {:ok, ^dest} = Wrapper.clone(h(System.tmp_dir!()), source, dest)
+      assert {:ok, ^dest} = Wrapper.clone(h(Tmp.root()), source, dest)
       assert File.dir?(Path.join(dest, ".git"))
       assert TestRepo.oid!(dest, "HEAD") == TestRepo.oid!(source, "HEAD")
     end
@@ -21,7 +22,7 @@ defmodule Vf.Git.WriteTest do
       on_exit(fn -> File.rm_rf!(dest) end)
 
       assert {:error, {:failed, code, output}} =
-               Wrapper.clone(h(System.tmp_dir!()), TestRepo.tmp_path("vf_git_absent"), dest)
+               Wrapper.clone(h(Tmp.root()), TestRepo.tmp_path("vf_git_absent"), dest)
 
       assert code != 0
       assert output =~ "fatal:"

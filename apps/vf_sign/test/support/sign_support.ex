@@ -1,4 +1,6 @@
 defmodule Vf.Sign.Support do
+  alias Vf.TestRepo.Tmp
+
   @moduledoc """
   Test helpers for the signing tests: temporary directories and repositories that are removed when
   the test exits, and ssh key pairs made by `ssh-keygen`, with no passphrase.
@@ -10,10 +12,7 @@ defmodule Vf.Sign.Support do
   @spec tmp_dir(String.t()) :: Path.t()
   def tmp_dir(name) do
     dir =
-      Path.join(
-        System.tmp_dir!(),
-        "#{name}_#{System.unique_integer([:positive])}_#{System.os_time()}"
-      )
+      Tmp.dir("#{name}_")
 
     File.mkdir_p!(dir)
     on_exit(fn -> File.rm_rf!(dir) end)

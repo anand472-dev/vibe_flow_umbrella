@@ -1,6 +1,7 @@
 defmodule Vf.PipelineTest do
   # async: false, because capture_io(:stderr) swaps the standard error device for the whole VM.
   use ExUnit.Case, async: false
+  alias Vf.TestRepo.Tmp
 
   import ExUnit.CaptureIO
 
@@ -11,7 +12,7 @@ defmodule Vf.PipelineTest do
 
   # A directory outside every repository, so no test reads the repository this umbrella lives in.
   setup do
-    dir = Path.join(System.tmp_dir!(), "vf_pipeline_#{System.unique_integer([:positive])}")
+    dir = Tmp.dir("vf_pipeline_")
     File.mkdir_p!(dir)
     on_exit(fn -> File.rm_rf!(dir) end)
     %{dir: dir}

@@ -26,6 +26,7 @@ defmodule VfSpool.MixProject do
   # Test tooling only. The property test is a seeded in-test loop, so no stream_data.
   defp deps do
     [
+      {:vf_testrepo, in_umbrella: true, only: :test},
       {:vf_schema, in_umbrella: true},
       {:excoveralls, "~> 0.18", only: [:dev, :test], runtime: false}
     ]

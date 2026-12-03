@@ -1,5 +1,6 @@
 defmodule Vf.MainTest do
   use ExUnit.Case, async: true
+  alias Vf.TestRepo.Tmp
 
   alias Vf.CLI.{Commands, Doctor, Overview, ShellInit}
   alias Vf.Main
@@ -138,7 +139,7 @@ defmodule Vf.MainTest do
 
     test "overview is delegated to Vf.CLI.Overview, with the same code and output" do
       outside =
-        Path.join(System.tmp_dir!(), "vf_main_overview_#{System.unique_integer([:positive])}")
+        Tmp.dir("vf_main_overview_")
 
       File.mkdir_p!(outside)
 

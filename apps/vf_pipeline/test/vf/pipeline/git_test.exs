@@ -1,5 +1,6 @@
 defmodule Vf.Pipeline.GitTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case, async: false
+  alias Vf.TestRepo.Tmp
 
   import ExUnit.CaptureIO
 
@@ -13,7 +14,7 @@ defmodule Vf.Pipeline.GitTest do
 
   # Each test gets its own copy of the template repository, in the system temp directory.
   setup do
-    dir = Path.join(System.tmp_dir!(), "vf_pipeline_repo_#{System.unique_integer([:positive])}")
+    dir = Tmp.dir("vf_pipeline_repo_")
     on_exit(fn -> File.rm_rf!(dir) end)
     %{dir: TestRepo.copy(dir)}
   end

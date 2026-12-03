@@ -7,6 +7,8 @@ defmodule Vf.TestRepo do
   The module uses only the standard library and the git CLI, so every app's tests can use it.
   """
 
+  alias Vf.TestRepo.Tmp
+
   @key {__MODULE__, :template}
   @lock {__MODULE__, :build}
 
@@ -51,10 +53,7 @@ defmodule Vf.TestRepo do
 
   defp make do
     dir =
-      Path.join(
-        System.tmp_dir!(),
-        "vf_template_#{System.unique_integer([:positive])}_#{System.os_time()}"
-      )
+      Tmp.dir("vf_template_")
 
     File.mkdir_p!(dir)
     git!(dir, ["init", "-q", "-b", "main"])

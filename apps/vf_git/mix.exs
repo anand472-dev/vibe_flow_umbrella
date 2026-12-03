@@ -25,6 +25,7 @@ defmodule VfGit.MixProject do
   # starts runs through Vf.Exec. The app starts no process of its own (ADR-E16).
   defp deps do
     [
+      {:vf_testrepo, in_umbrella: true, only: :test},
       {:vf_interface, in_umbrella: true},
       {:git, path: "../../vendor/git_wrapper_ex"},
       {:excoveralls, "~> 0.18", only: [:dev, :test], runtime: false}

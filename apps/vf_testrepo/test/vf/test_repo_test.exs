@@ -1,7 +1,13 @@
 defmodule Vf.TestRepoTest do
   use ExUnit.Case, async: true
+  alias Vf.TestRepo.Tmp
 
-  @moduletag :tmp_dir
+  # Each test gets its own directory under the run's root, removed when the VM stops.
+  setup context do
+    dir = Tmp.dir(context.test)
+    File.mkdir_p!(dir)
+    %{tmp_dir: dir}
+  end
 
   test "the template is one repository on main, with one commit", _context do
     template = Vf.TestRepo.template()

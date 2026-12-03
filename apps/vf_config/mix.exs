@@ -24,6 +24,7 @@ defmodule VfConfig.MixProject do
   # Policy resolution. Reads files and git through Vf.Git.Backend; starts no processes.
   defp deps do
     [
+      {:vf_testrepo, in_umbrella: true, only: :test},
       {:vf_interface, in_umbrella: true},
       {:vf_git, in_umbrella: true},
       {:excoveralls, "~> 0.18", only: [:dev, :test], runtime: false}

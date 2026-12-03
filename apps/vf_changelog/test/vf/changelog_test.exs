@@ -1,5 +1,6 @@
 defmodule Vf.ChangelogTest do
   use ExUnit.Case, async: true
+  alias Vf.TestRepo.Tmp
 
   alias Vf.Changelog
   alias Vf.Changelog.Entry
@@ -114,7 +115,7 @@ defmodule Vf.ChangelogTest do
 
   describe "record/2" do
     setup do
-      dir = Path.join(System.tmp_dir!(), "vf_changelog_#{System.unique_integer([:positive])}")
+      dir = Tmp.dir("vf_changelog_")
       File.mkdir_p!(dir)
       on_exit(fn -> File.rm_rf!(dir) end)
       %{dir: dir}

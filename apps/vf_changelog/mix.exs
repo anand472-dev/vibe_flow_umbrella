@@ -19,6 +19,7 @@ defmodule VfChangelog.MixProject do
   # A library. It owns changelog entries and the semver computation, and starts no process.
   defp deps do
     [
+      {:vf_testrepo, in_umbrella: true, only: :test},
       {:excoveralls, "~> 0.18", only: [:dev, :test], runtime: false}
     ]
   end

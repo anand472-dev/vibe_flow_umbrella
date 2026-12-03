@@ -1,12 +1,18 @@
 defmodule Vf.LedgerTest do
   use ExUnit.Case, async: true
+  alias Vf.TestRepo.Tmp
 
   alias Vf.Git.{Backend, Wrapper}
   alias Vf.Ledger
   alias Vf.Ledger.{Attestation, GateResult, Note, TestRepo}
   alias Vf.Schema.Actor
 
-  @moduletag :tmp_dir
+  # Each test gets its own directory under the run's root, removed when the VM stops.
+  setup context do
+    dir = Tmp.dir(context.test)
+    File.mkdir_p!(dir)
+    %{tmp_dir: dir}
+  end
 
   # A repository with one commit. Returns its HEAD.
   defp repo(dir), do: TestRepo.init(dir)

@@ -1,6 +1,7 @@
 defmodule Vf.MainActionTest do
   # async: false, because capture_io(:stderr) swaps the standard error device for the whole VM.
   use ExUnit.Case, async: false
+  alias Vf.TestRepo.Tmp
 
   import ExUnit.CaptureIO
 
@@ -42,13 +43,13 @@ defmodule Vf.MainActionTest do
   end
 
   setup do
-    name = :"interrupt_#{System.unique_integer([:positive])}"
+    name = :"interrupt_#{Base.url_encode64(:crypto.strong_rand_bytes(9), padding: false)}"
     {:ok, name: name}
   end
 
   defp opts(name) do
     [
-      cwd: System.tmp_dir!(),
+      cwd: Tmp.root(),
       env: %{},
       spool: {Spool, self()},
       policy: %Policy{values: %{}, sources: %{}},
