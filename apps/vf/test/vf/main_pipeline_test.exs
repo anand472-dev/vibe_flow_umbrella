@@ -26,6 +26,35 @@ defmodule Vf.MainPipelineTest do
     %{scratch: scratch, env: env, repo: TestRepo.copy(Path.join(scratch, "repo"))}
   end
 
+  # A state-changing action that receives two interrupts while it acts, as two Ctrl-C presses would.
+  # It reports whether the writer lock is held when it starts. The injected halt returns, so the
+  # run goes on to its end.
+  defmodule Interrupting do
+    @moduledoc false
+    @behaviour Vf.Pipeline.Action
+
+    @impl true
+    def name, do: "interrupt"
+
+    @impl true
+    def needs, do: :repo
+
+    @impl true
+    def mutation, do: :interrupt
+
+    @impl true
+    def preflight(cx), do: {:ok, cx}
+
+    @impl true
+    def act(cx) do
+      %{server: server, lock: lock} = Process.get(__MODULE__)
+      send(self(), {:held, File.exists?(lock)})
+      :interrupted = Vf.Interrupt.interrupt(server)
+      :halted = Vf.Interrupt.interrupt(server)
+      {:ok, :pass, cx}
+    end
+  end
+
   describe "init" do
     test "sets up the flow, records the run, and releases the spool", %{repo: repo, env: env} do
       assert %{code: 0, out: "", err: ""} = vf(["init"], repo, env)
@@ -167,15 +196,15 @@ defmodule Vf.MainPipelineTest do
       assert out =~ "add x\n"
     end
 
-    test "is a read-only command, and it still records its trace", %{repo: repo, env: env} do
+    test "is a read-only command, and it writes no batch", %{repo: repo, env: env} do
       init!(repo, env)
       start!(repo, env)
 
       assert %{code: 0} = vf(["log"], Path.join(repo, ".wt/feature/x"), env)
 
-      # init and start each write a trace, a flow event and a command; log writes its trace alone (D2).
+      # init and start each write a trace, a flow event and a command; log writes no batch (D2).
       kinds = env |> recorded() |> Enum.map(& &1.kind)
-      assert kinds == [:trace, :flow, :command, :trace, :flow, :command, :trace]
+      assert kinds == [:trace, :flow, :command, :trace, :flow, :command]
     end
   end
 
@@ -274,7 +303,10 @@ defmodule Vf.MainPipelineTest do
       env: env
     } do
       assert %{code: 2, out: "", err: err} = vf(["add", "missing.txt"], repo, env)
-      assert err =~ "vf add: git could not stage the paths: exit 128: fatal: pathspec 'missing.txt'"
+
+      assert err =~
+               "vf add: git could not stage the paths: exit 128: fatal: pathspec 'missing.txt'"
+
       assert staged(repo) == []
 
       assert [%{kind: :trace}, %{kind: :command, data: {:command, command}}] = recorded(env)
@@ -358,24 +390,24 @@ defmodule Vf.MainPipelineTest do
   end
 
   describe "policy list and policy get" do
-    test "list prints each key with its value, and a read records a trace alone", %{
+    test "list prints each key with its value, and a read writes no batch", %{
       repo: repo,
       env: env
     } do
       assert %{code: 0, out: out, err: ""} = vf(["policy", "list"], repo, env)
       assert out =~ ~r/^commit\.max_lines +3000$/m
 
-      assert [%{kind: :trace}] = recorded(env)
+      assert recorded(env) == []
     end
 
-    test "get prints the value and the layer that set it, and a read records a trace alone", %{
+    test "get prints the value and the layer that set it, and a read writes no batch", %{
       repo: repo,
       env: env
     } do
       assert %{code: 0, out: "3000 (default)\n", err: ""} =
                vf(["policy", "get", "commit.max_lines"], repo, env)
 
-      assert [%{kind: :trace}] = recorded(env)
+      assert recorded(env) == []
     end
 
     test "a key that is not a policy key is refused with exit 2, and nothing is recorded", %{
@@ -417,7 +449,7 @@ defmodule Vf.MainPipelineTest do
   end
 
   describe "a spool that cannot be opened" do
-    test "exits 75 before the action runs, and the message names the spool", %{
+    test "a state-changing action exits 75 before it runs, and the message names the spool", %{
       scratch: scratch,
       env: env,
       repo: repo
@@ -431,25 +463,44 @@ defmodule Vf.MainPipelineTest do
       for argv <- [
             ["init"],
             ["start", "feature/x"],
-            ["log"],
             ["delete", "feature/x"],
             ["rename", "feature/x", "feature/y"],
             ["promote"],
-            ["worktree"],
-            ["completion", "bash"],
             ["add", "feature/x"],
             ["unstage", "feature/x"],
             ["clone", "source", "cloned"],
             ["git", "status"],
-            ["debug", "event", "--data", "{}"],
-            ["policy", "list"],
-            ["policy", "get", "commit.max_lines"]
+            ["debug", "event", "--data", "{}"]
           ] do
         assert %{code: 75, out: "", err: err} = vf(argv, repo, env)
         assert err == "vf #{hd(argv)}: cannot open the spool at #{spool}: enotdir\n"
       end
 
       assert branches(repo) == ["main"]
+    end
+
+    test "a read-only action runs even when the state directory cannot be opened", %{
+      scratch: scratch,
+      env: env,
+      repo: repo
+    } do
+      File.write!(Path.join(scratch, "blocked"), "")
+      env = %{env | "VF_STATE_DIR" => Path.join([scratch, "blocked", "state"])}
+
+      assert %{code: 0, out: "3000 (default)\n", err: ""} =
+               vf(["policy", "get", "commit.max_lines"], repo, env)
+
+      assert %{code: 0, err: ""} = vf(["policy", "list"], repo, env)
+      assert %{code: 0, out: out, err: ""} = vf(["worktree"], repo, env)
+      assert out =~ "main"
+      assert %{code: 0, err: ""} = vf(["completion", "bash"], repo, env)
+    end
+
+    test "a read-only action exits 0 with no state directory set", %{repo: repo} do
+      assert %{code: 0, out: "3000 (default)\n", err: ""} =
+               vf(["policy", "get", "commit.max_lines"], repo, %{})
+
+      assert %{code: 0, err: ""} = vf(["completion", "bash"], repo, %{})
     end
 
     test "a writer lock held by another writer exits 75, and the message names the lock", %{
@@ -506,6 +557,27 @@ defmodule Vf.MainPipelineTest do
     end
   end
 
+  describe "an interrupt during a state-changing action" do
+    test "a second interrupt releases the writer lock before the VM halts", %{
+      env: env,
+      repo: repo
+    } do
+      test = self()
+      name = :"interrupt_#{System.unique_integer([:positive])}"
+      halt = fn status -> send(test, {:halt, status}) end
+      start_supervised!({Vf.Interrupt, name: name, halt: halt})
+      lock = Path.join(spool_dir(env), "writer.lock")
+      Process.put(Interrupting, %{server: name, lock: lock})
+
+      assert Main.run_pipeline(Interrupting, ["interrupt"], repo, env, interrupt: name) == 130
+
+      assert_received {:held, true}
+      assert_received {:halt, 130}
+      refute File.exists?(lock)
+      assert recorded(env) == []
+    end
+  end
+
   # Runs `vf` through the entry, and returns the exit code with what it printed on each stream.
   # The pipeline writes its output itself, so the streams are captured here.
   defp vf(argv, cwd, env) do
@@ -543,10 +615,15 @@ defmodule Vf.MainPipelineTest do
 
   defp spool_dir(env), do: Path.join(env["VF_STATE_DIR"], "spool")
 
-  # The events the spool holds, read back through vf_spool.
+  # The events the spool holds, read back through vf_spool. A spool that was never created holds none.
   defp recorded(env) do
-    {:ok, handle} = Spool.open_spool_read_only(%PathEnv{vf_state_dir: env["VF_STATE_DIR"]})
-    {:ok, events} = Spool.read_events(handle)
-    events
+    case Spool.open_spool_read_only(%PathEnv{vf_state_dir: env["VF_STATE_DIR"]}) do
+      {:ok, nil} ->
+        []
+
+      {:ok, handle} ->
+        {:ok, events} = Spool.read_events(handle)
+        events
+    end
   end
 end

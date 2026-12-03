@@ -1,5 +1,6 @@
 defmodule Vf.PipelineTest do
-  use ExUnit.Case, async: true
+  # async: false, because capture_io(:stderr) swaps the standard error device for the whole VM.
+  use ExUnit.Case, async: false
 
   import ExUnit.CaptureIO
 
@@ -16,7 +17,8 @@ defmodule Vf.PipelineTest do
     %{dir: dir}
   end
 
-  test "config warnings are printed on stderr before the action, and the exit code is unchanged", %{dir: dir} do
+  test "config warnings are printed on stderr before the action, and the exit code is unchanged",
+       %{dir: dir} do
     stderr =
       capture_io(:stderr, fn ->
         FakeAction.put(name: "status", needs: :no_repo, mutation: nil)
@@ -27,14 +29,17 @@ defmodule Vf.PipelineTest do
     assert stderr =~ "WARN unknown key foo.bar is ignored\n"
   end
 
-  test "a run that loads its own policy prints the warnings of that load", %{dir: dir} do
+  test "a run that loads its own policy prints the warnings of that load, and not the caller's",
+       %{
+         dir: dir
+       } do
     repo = Vf.TestRepo.copy(Path.join(dir, "repo"))
     Vf.TestRepo.git!(repo, ["config", "--local", "vf.nosuch", "1"])
     FakeAction.put(name: "status", needs: :repo_optional, mutation: nil)
 
     stderr =
       capture_io(:stderr, fn ->
-        opts = Keyword.put(base(repo), :policy, nil)
+        opts = Keyword.merge(base(repo), policy: nil, warnings: ["from the caller"])
         assert Pipeline.run(FakeAction, ["status"], opts) == 0
       end)
 
@@ -43,35 +48,120 @@ defmodule Vf.PipelineTest do
 
   test "the action sees the arguments it was run with, through its context", %{dir: dir} do
     test = self()
-    FakeAction.put(name: "start", needs: :no_repo, mutation: :commit, act: fn cx ->
-      send(test, {:argv, cx.argv})
-      {:ok, :pass, cx}
-    end)
+
+    FakeAction.put(
+      name: "start",
+      needs: :no_repo,
+      mutation: :commit,
+      act: fn cx ->
+        send(test, {:argv, cx.argv})
+        {:ok, :pass, cx}
+      end
+    )
 
     assert Pipeline.run(FakeAction, ["start", "feature/x"], base(dir)) == 0
     assert_received {:argv, ["start", "feature/x"]}
   end
 
   test "the output the action says is printed on standard output when the run passes", %{dir: dir} do
-    FakeAction.put(name: "status", needs: :no_repo, mutation: nil, act: fn cx ->
-      {:ok, :pass, Cx.say(cx, "branch main\n")}
-    end)
+    FakeAction.put(
+      name: "status",
+      needs: :no_repo,
+      mutation: nil,
+      act: fn cx ->
+        {:ok, :pass, Cx.say(cx, "branch main\n")}
+      end
+    )
 
     stdout = capture_io(fn -> assert Pipeline.run(FakeAction, ["status"], base(dir)) == 0 end)
     assert stdout == "branch main\n"
   end
 
-  test "the output of a run that does not pass is not printed", %{dir: dir} do
-    FakeAction.put(name: "status", needs: :no_repo, mutation: nil, act: fn cx ->
-      {:ok, {:blocked, "dirty"}, Cx.say(cx, "branch main\n")}
-    end)
+  test "a blocked run prints the output the action said, and exits with its code", %{dir: dir} do
+    FakeAction.put(
+      name: "status",
+      needs: :no_repo,
+      mutation: nil,
+      act: fn cx ->
+        {:ok, {:blocked, "dirty"}, Cx.say(cx, "branch main\n")}
+      end
+    )
 
     stdout =
       capture_io(fn ->
         capture_io(:stderr, fn -> assert Pipeline.run(FakeAction, ["status"], base(dir)) == 1 end)
       end)
 
+    assert stdout == "branch main\n"
+  end
+
+  test "a run stopped before act prints nothing", %{dir: dir} do
+    FakeAction.put(
+      name: "status",
+      needs: :no_repo,
+      mutation: nil,
+      preflight: fn _cx -> {:error, {:bad_input, "no message"}} end
+    )
+
+    stdout =
+      capture_io(fn ->
+        capture_io(:stderr, fn -> assert Pipeline.run(FakeAction, ["status"], base(dir)) == 2 end)
+      end)
+
     assert stdout == ""
+
+    FakeAction.put(
+      name: "status",
+      needs: :no_repo,
+      mutation: nil,
+      act: fn cx ->
+        {:ok, :pass, Cx.say(cx, "branch main\n")}
+      end
+    )
+
+    stdout =
+      capture_io(fn ->
+        capture_io(:stderr, fn ->
+          opts = Keyword.put(base(dir), :interrupts, fn -> 1 end)
+          assert Pipeline.run(FakeAction, ["status"], opts) == 130
+        end)
+      end)
+
+    assert stdout == ""
+  end
+
+  test "a second interrupt during act still prints the output the action said", %{dir: dir} do
+    FakeAction.put(
+      needs: :no_repo,
+      act: fn cx ->
+        Process.put(:interrupts, 2)
+        {:ok, :pass, Cx.say(cx, "branch main\n")}
+      end
+    )
+
+    stdout =
+      capture_io(fn ->
+        capture_io(:stderr, fn ->
+          assert Pipeline.run(
+                   FakeAction,
+                   ["commit"],
+                   Keyword.put(base(dir), :interrupts, counter())
+                 ) ==
+                   130
+        end)
+      end)
+
+    assert stdout == "branch main\n"
+    refute_received {:batch, _}
+  end
+
+  test "a caller policy's warnings are printed once", %{dir: dir} do
+    FakeAction.put(name: "status", needs: :no_repo, mutation: nil)
+    opts = Keyword.put(base(dir), :warnings, ["unknown key foo.bar is ignored"])
+
+    stderr = capture_io(:stderr, fn -> assert Pipeline.run(FakeAction, ["status"], opts) == 0 end)
+
+    assert stderr == "WARN unknown key foo.bar is ignored\n"
   end
 
   defp run(dir, opts \\ []) do
@@ -163,15 +253,11 @@ defmodule Vf.PipelineTest do
       assert Reflog.message("commit", id) == "vf: commit #{id}"
     end
 
-    test "PL-19: a read-only action writes its trace alone, with the run's span and metric", %{
-      dir: dir
-    } do
+    test "PL-19: a read-only action writes no batch, so the spool receives nothing", %{dir: dir} do
       FakeAction.put(name: "status", needs: :repo_optional, mutation: nil)
 
       assert run(dir) == 0
-      assert [%Envelope{kind: :trace, data: {:trace, trace}}] = batch!()
-      assert [%{"scopeSpans" => [%{"spans" => [_span]}]}] = trace.traces["resourceSpans"]
-      assert [%{"scopeMetrics" => [%{"metrics" => [_metric]}]}] = trace.metrics["resourceMetrics"]
+      refute_received {:batch, _}
     end
 
     test "PL-11: a policy write records no trace", %{dir: dir} do

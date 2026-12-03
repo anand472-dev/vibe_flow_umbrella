@@ -11,9 +11,9 @@ defmodule Vf.Main do
       `{exit, stdout, stderr}`.
     * The pipeline commands `init`, `clone`, `start`, `log`, `delete`, `rename`, `promote`, `worktree`,
       `completion`, `add`, `unstage`, `git`, `debug event`, `policy list` and `policy get` return the exit
-      code alone. The pipeline prints its own output: the output of the action on standard output when the
-      run passes, and the failures and the config warnings on standard error. A test captures them with
-      `ExUnit.CaptureIO`. `main/1` adds nothing to that output.
+      code alone. The pipeline prints its own output: the output of the action on standard output
+      whenever the action ran, and the failures and the config warnings on standard error. A test
+      captures them with `ExUnit.CaptureIO`. `main/1` adds nothing to that output.
 
   `doctor` is `Vf.CLI.Doctor`. `help` (also `--help` and `-h`) and `version` are answered here.
   `policy set`, `policy add` and `policy unset` are refused as not built yet, through `Vf.CLI.Policy`,
@@ -143,23 +143,49 @@ defmodule Vf.Main do
   Runs a pipeline action (`Vf.Pipeline.Action`) in the directory `cwd` with the environment `env`,
   and returns its exit code. This is the one place where a pipeline action meets the spool.
 
-  It builds the spool's path environment from `env`, opens the writable spool (ADR-E03), runs the
-  action with `run_action/3`, and closes the spool. Every pipeline action opens the writable spool,
-  read-only ones too, because each run records its trace (D2). The spool reads no environment (C04).
+  A state-changing action (its mutation is not nil) opens the writable spool (ADR-E03). It builds the
+  spool's path environment from `env`, runs the action with `run_action/3`, and closes the spool. A
+  read-only action opens no spool and passes none, because it records nothing (D2). So it runs even
+  when the state directory cannot be opened. The spool reads no environment (C04).
 
   A spool that cannot be opened exits 75. The message on standard error names the spool directory,
   and it names the cause. With no state directory in `env` (`VF_STATE_DIR`, `XDG_STATE_HOME` or
   `HOME`), there is no spool to name, so the message says which variables to set.
+
+  The options are those of `run_action/3`. The interrupt flag is `:interrupt` (default
+  `Vf.Interrupt`). Once the spool is open, a cleanup that closes it is registered with that flag, so
+  a second interrupt releases the writer lock before it halts.
   """
-  @spec run_pipeline(module(), [String.t(), ...], Path.t(), %{String.t() => String.t()}) ::
+  @spec run_pipeline(
+          module(),
+          [String.t(), ...],
+          Path.t(),
+          %{String.t() => String.t()},
+          keyword()
+        ) ::
           non_neg_integer()
-  def run_pipeline(action, [name | _] = argv, cwd, env) do
+  def run_pipeline(action, [name | _] = argv, cwd, env, opts \\ []) do
+    opts = Keyword.merge([cwd: cwd, env: env], opts)
+
+    if action.mutation() == nil do
+      run_action(action, argv, opts)
+    else
+      run_writable(action, argv, name, env, opts)
+    end
+  end
+
+  defp run_writable(action, argv, name, env, opts) do
     case open_spool(path_env(env)) do
       {:ok, handle} ->
+        interrupt = Keyword.get(opts, :interrupt, Vf.Interrupt)
+        cleanup = Vf.Interrupt.register_cleanup(interrupt, fn -> Spool.close(handle) end)
+
         try do
-          run_action(action, argv, cwd: cwd, env: env, spool: {Spool, handle})
+          run_action(action, argv, Keyword.put(opts, :spool, {Spool, handle}))
         after
-          Spool.close(handle)
+          # A second interrupt runs the cleanup, which closes the spool, and then halts. Otherwise this
+          # closes it, so the spool closes once either way.
+          if Vf.Interrupt.unregister_cleanup(interrupt, cleanup), do: Spool.close(handle)
         end
 
       {:error, detail} ->
@@ -172,7 +198,8 @@ defmodule Vf.Main do
   Runs a pipeline action (`Vf.Pipeline.Action`) and returns its exit code. The entry supplies the
   real interrupt count, read from the interrupt flag `:interrupt` (default `Vf.Interrupt`). The
   caller supplies `:cwd`, `:env`, `:spool` and the other `Vf.Pipeline.run/3` options. Without a
-  `:spool` a record is refused, so the run exits 75.
+  `:spool` a state-changing run is refused, so it exits 75. A read-only run writes nothing, so it
+  needs no spool.
 
   The pipeline prints its own messages on standard error, so this returns the exit code. The
   commands reach it through `run_pipeline/4`, which opens the spool.
@@ -239,7 +266,10 @@ defmodule Vf.Main do
   end
 
   defp describe(command) when command in @stubs, do: @descriptions[command] <> " (not built yet)"
-  defp describe(command) when command in @refused, do: @descriptions[command] <> " (not available yet)"
+
+  defp describe(command) when command in @refused,
+    do: @descriptions[command] <> " (not available yet)"
+
   defp describe(command), do: @descriptions[command]
 
   defp version do

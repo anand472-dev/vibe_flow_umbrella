@@ -35,4 +35,37 @@ defmodule Vf.InterruptTest do
     assert Interrupt.interrupt(server) == :halted
     assert_received {:halt, 130}
   end
+
+  test "a registered cleanup runs before the halt on the second interrupt", %{server: server} do
+    test = self()
+    Interrupt.register_cleanup(server, fn -> send(test, :cleanup) end)
+
+    assert Interrupt.interrupt(server) == :interrupted
+    refute_received :cleanup
+
+    assert Interrupt.interrupt(server) == :halted
+    assert {:messages, [:cleanup, {:halt, 130}]} = Process.info(self(), :messages)
+  end
+
+  test "a cleanup registered and never run on a first interrupt does not run", %{server: server} do
+    test = self()
+    Interrupt.register_cleanup(server, fn -> send(test, :cleanup) end)
+
+    assert Interrupt.interrupt(server) == :interrupted
+    refute_received :cleanup
+    refute_received {:halt, _status}
+  end
+
+  test "a cleanup that is unregistered does not run on the second interrupt", %{server: server} do
+    test = self()
+    ref = Interrupt.register_cleanup(server, fn -> send(test, :cleanup) end)
+
+    assert Interrupt.unregister_cleanup(server, ref)
+    refute Interrupt.unregister_cleanup(server, ref)
+
+    Interrupt.interrupt(server)
+    assert Interrupt.interrupt(server) == :halted
+    refute_received :cleanup
+    assert_received {:halt, 130}
+  end
 end
