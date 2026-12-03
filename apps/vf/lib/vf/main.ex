@@ -9,18 +9,19 @@ defmodule Vf.Main do
 
     * `doctor`, `overview`, `shell-init`, `help`, `version`, and the usage errors return
       `{exit, stdout, stderr}`.
-    * The pipeline commands `init`, `start`, `log` and `delete` return the exit code alone. The
-      pipeline prints its own output: the output of the action on standard output when the run
-      passes, and the failures and the config warnings on standard error. A test captures them with
-      `ExUnit.CaptureIO`. `main/1` adds nothing to that output.
+    * The pipeline commands `init`, `start`, `log`, `delete`, `rename`, `promote`, `worktree` and
+      `completion` return the exit code alone. The pipeline prints its own output: the output of the
+      action on standard output when the run passes, and the failures and the config warnings on
+      standard error. A test captures them with `ExUnit.CaptureIO`. `main/1` adds nothing to that
+      output.
 
   `doctor` is `Vf.CLI.Doctor`. `help` (also `--help` and `-h`) and `version` are answered here.
   Every other command of ADR-E11 is a stub that exits 2 with "not available in this build" until
   its app is built, and `help` marks it "(not built yet)".
   """
 
-  alias Vf.CLI.{Doctor, Overview, ShellInit}
-  alias Vf.Flow.{Delete, Init, Log, Start}
+  alias Vf.CLI.{Completion, Doctor, Overview, ShellInit, Worktree}
+  alias Vf.Flow.{Delete, Init, Log, Promote, Rename, Start}
   alias Vf.Spool
   alias Vf.Spool.PathEnv
 
@@ -29,8 +30,8 @@ defmodule Vf.Main do
   # A spool that cannot be opened exits 75, and the message names its path (C04 I4).
   @spool_failed 75
 
-  @stubs ~w(clone add unstage commit test status sync promote integrate
-            publish rebase rename update worktree debug flush completion policy tag git push finish)
+  @stubs ~w(clone add unstage commit test status sync integrate
+            publish rebase update debug flush policy tag git push finish)
 
   @descriptions %{
     "doctor" => "check the tools, the repository, the policy, the delivery and the forge",
@@ -54,7 +55,7 @@ defmodule Vf.Main do
     "rebase" => "rebase a topic branch onto its base",
     "rename" => "rename a topic branch",
     "update" => "update a topic branch from its base",
-    "worktree" => "manage worktrees",
+    "worktree" => "list the worktrees and the branch each has checked out",
     "debug" => "show diagnostic information",
     "flush" => "deliver the queued heartbeats",
     "shell-init" => "print a shell function that moves the shell into new worktrees",
@@ -73,7 +74,7 @@ defmodule Vf.Main do
 
   For a command that is not a pipeline command, it returns `{exit, stdout, stderr}`. The codes are
   those of `vf doctor`: 0 ok, 1 a failed check, 2 a usage error or a refusal, 127 a missing tool.
-  For `init`, `start`, `log` and `delete` it returns the exit code only (see the moduledoc).
+  For the pipeline commands it returns the exit code only (see the moduledoc).
   """
   @spec run([String.t()], Path.t(), %{String.t() => String.t()}) ::
           {0 | 1 | 2 | 127, String.t(), String.t()} | non_neg_integer()
@@ -89,6 +90,10 @@ defmodule Vf.Main do
   def run(["start" | _] = argv, cwd, env), do: run_pipeline(Start, argv, cwd, env)
   def run(["log" | _] = argv, cwd, env), do: run_pipeline(Log, argv, cwd, env)
   def run(["delete" | _] = argv, cwd, env), do: run_pipeline(Delete, argv, cwd, env)
+  def run(["rename" | _] = argv, cwd, env), do: run_pipeline(Rename, argv, cwd, env)
+  def run(["promote" | _] = argv, cwd, env), do: run_pipeline(Promote, argv, cwd, env)
+  def run(["worktree" | _] = argv, cwd, env), do: run_pipeline(Worktree, argv, cwd, env)
+  def run(["completion" | _] = argv, cwd, env), do: run_pipeline(Completion, argv, cwd, env)
 
   def run([command | _args], _cwd, _env) when command in @stubs,
     do: {2, "", "vf #{command}: not available in this build\n"}

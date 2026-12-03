@@ -29,6 +29,8 @@ defmodule VfCli.MixProject do
       {:vf_git, in_umbrella: true},
       {:vf_repo, in_umbrella: true},
       {:vf_commit, in_umbrella: true},
+      {:vf_pipeline, in_umbrella: true, only: :test},
+      {:vf_testrepo, in_umbrella: true, only: :test},
       {:excoveralls, "~> 0.18", only: [:dev, :test], runtime: false}
     ]
   end
