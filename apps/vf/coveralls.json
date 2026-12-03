@@ -7,6 +7,7 @@
     "file_column_width": 60
   },
   "skip_files": [
-    "test/support/"
+    "test/support/",
+    "lib/vf/application.ex"
   ]
 }
