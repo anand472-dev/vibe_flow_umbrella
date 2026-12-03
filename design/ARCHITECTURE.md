@@ -136,4 +136,5 @@ These supersede the sections above where they differ. They are not applied to th
 - §3, `Forge`: the behaviour is in `vf_interface`, as the 2026-12-02 changes say. The implementations are in `vf_repo`: the Gitea, Forgejo, GitHub and GitLab adapters (stubs in this build), the api and wrapper transports (built), and `Vf.Forge.Registry`. No `ForgeFactory` is built or planned. The registry does its job.
 - §6 and the changelog: each change writes its changelog entry in its own PR, before merge. This supersedes the order of spec process items h and i.
 - §2: `vf_semver` (added 2026-12-01) is not an app. Its semver computation is in `vf_changelog`, which owns the changelog entries and the release bump (2026-12-03).
+- §1: `vf_ledger` depends on `vf_interface`, and reaches git through the `Vf.Git.Backend` behaviour, as `vf_config` does. It does not depend on `vf_git` (2026-12-03).
 - Backlog: CI that runs the quality gates on every PR. The gates run on the developer's machine until it is built.
