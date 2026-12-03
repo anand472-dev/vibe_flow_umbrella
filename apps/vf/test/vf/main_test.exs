@@ -4,11 +4,15 @@ defmodule Vf.MainTest do
   alias Vf.CLI.{Doctor, Overview, ShellInit}
   alias Vf.Main
 
-  # The commands that are stubs in this build: the ADR-E11 list, with push and finish.
+  # The commands that are stubs in this build: the ADR-E11 list, with push and finish, less the
+  # pipeline commands that are routed (init, start, log, delete; see the entry tests).
   # Doctor, help and version are not stubs.
-  @stub_commands ~w(init clone start add unstage commit test status log sync promote delete integrate publish rebase rename update worktree debug flush completion policy tag git push finish)
+  @stub_commands ~w(clone add unstage commit test status sync promote integrate publish rebase rename update worktree debug flush completion policy tag git push finish)
 
-  @commands Enum.sort(["doctor", "help", "overview", "shell-init", "version" | @stub_commands])
+  @pipeline_commands ~w(init start log delete)
+
+  @built ["doctor", "help", "overview", "shell-init", "version" | @pipeline_commands]
+  @commands Enum.sort(@built ++ @stub_commands)
 
   # A PATH with no git: doctor stops at its first check, and nothing is probed.
   @env %{"PATH" => ""}
@@ -24,8 +28,8 @@ defmodule Vf.MainTest do
     end
 
     test "the arguments after a stub command do not change its answer" do
-      assert Main.run(["init", "--anything"], cwd(), @env) ==
-               {2, "", "vf init: not available in this build\n"}
+      assert Main.run(["status", "--anything"], cwd(), @env) ==
+               {2, "", "vf status: not available in this build\n"}
     end
   end
 
@@ -62,7 +66,7 @@ defmodule Vf.MainTest do
                command
       end
 
-      for command <- ["doctor", "help", "version"] do
+      for command <- ["doctor", "help", "version" | @pipeline_commands] do
         assert Enum.any?(lines, &(String.starts_with?(&1, "  #{command} ") and not String.ends_with?(&1, "(not built yet)"))),
                command
       end

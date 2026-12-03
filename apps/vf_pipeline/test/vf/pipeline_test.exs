@@ -27,6 +27,20 @@ defmodule Vf.PipelineTest do
     assert stderr =~ "WARN unknown key foo.bar is ignored\n"
   end
 
+  test "a run that loads its own policy prints the warnings of that load", %{dir: dir} do
+    repo = Vf.TestRepo.copy(Path.join(dir, "repo"))
+    Vf.TestRepo.git!(repo, ["config", "--local", "vf.nosuch", "1"])
+    FakeAction.put(name: "status", needs: :repo_optional, mutation: nil)
+
+    stderr =
+      capture_io(:stderr, fn ->
+        opts = Keyword.put(base(repo), :policy, nil)
+        assert Pipeline.run(FakeAction, ["status"], opts) == 0
+      end)
+
+    assert stderr == "WARN unknown key nosuch in the git config is ignored\n"
+  end
+
   test "the action sees the arguments it was run with, through its context", %{dir: dir} do
     test = self()
     FakeAction.put(name: "start", needs: :no_repo, mutation: :commit, act: fn cx ->
