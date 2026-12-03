@@ -7,7 +7,7 @@ Relevant to `vf_config` and `vf_interface`: ADR-E01, E02, E04, E05, E09, E11, E1
 
 **Context.** The Rust build splits 43 crates, each with its own version and test target. An Elixir project per crate would add 43 `../mix.exs` files and 43 compile units with no runtime benefit.
 
-**Decision.** One umbrella, `vibe_flow_ex`, with 19 apps grouped by layer (ARCHITECTURE §2; the four apps for C10 to C13 were added on 2026-11-30, and `vf_semver` on 2026-12-01 as its own app, not folded into `vf_schema`). An app is the boundary that a Rust crate was. The Rust crate names stay in the mapping table.
+**Decision.** One umbrella, `vibe_flow_ex`, with 19 apps grouped by layer (ARCHITECTURE §2; the four apps for C10 to C13 were added on 2026-11-30, and `vf_semver` on 2026-12-01 as its own app, not folded into `vf_schema`; on 2026-12-03 `vf_semver` was superseded: its semver computation is in `vf_changelog`). An app is the boundary that a Rust crate was. The Rust crate names stay in the mapping table.
 
 **Consequence.** Boundaries are enforced by `mix xref graph --format cycles` (no cycles) and by the test-only dependency on `vf_testsupport`, not by Cargo. Apps are tagged `<app>-v<version>` with the same `vf tag` rule as the Rust crates.
 
