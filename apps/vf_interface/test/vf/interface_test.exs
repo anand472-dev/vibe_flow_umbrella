@@ -35,6 +35,8 @@ defmodule Vf.InterfaceTest do
       is_ancestor: 3,
       worktrees: 1,
       commit_index: 3,
+      commit_index_signed: 4,
+      commit_signature: 2,
       index_tree: 1,
       worktree_tree: 2,
       run: 2

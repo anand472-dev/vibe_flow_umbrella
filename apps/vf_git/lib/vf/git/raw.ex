@@ -24,11 +24,12 @@ defmodule Vf.Git.Raw do
   @doc """
   Runs git and returns its exit status, its standard output and its standard error, apart.
   A non-zero status is still `{:ok, _}`. `{:error, reason}` means that git did not finish.
+  `env` adds environment pairs to the git process.
   """
-  @spec run(Backend.handle(), [String.t()]) :: {:ok, Backend.output()} | {:error, term()}
-  def run(handle, args) do
+  @spec run(Backend.handle(), [String.t()], [{String.t(), String.t()}]) :: {:ok, Backend.output()} | {:error, term()}
+  def run(handle, args, env \\ []) do
     stderr_path = temp_path()
-    result = exec(handle, ["-c", @run_script, "git" | args], [{"VF_STDERR", stderr_path}])
+    result = exec(handle, ["-c", @run_script, "git" | args], [{"VF_STDERR", stderr_path} | env])
     stderr = read_and_remove(stderr_path)
 
     with {:ok, {stdout, status}} <- result do

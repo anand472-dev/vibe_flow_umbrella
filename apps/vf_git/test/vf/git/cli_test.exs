@@ -47,6 +47,8 @@ defmodule Vf.Git.CLITest do
       CLI.is_ancestor(handle, "HEAD", "HEAD"),
       CLI.worktrees(handle),
       CLI.commit_index(handle, nil, "vf: message"),
+      CLI.commit_index_signed(handle, nil, "vf: message", ["--no-gpg-sign"]),
+      CLI.commit_signature(handle, "HEAD"),
       CLI.index_tree(handle),
       CLI.worktree_tree(handle, "/tmp/scratch-index"),
       CLI.run(handle, ["status"])
