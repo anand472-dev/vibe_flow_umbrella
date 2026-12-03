@@ -1,0 +1,61 @@
+{
+  "v": 1,
+  "id": "019ab0c0-1111-7222-8333-444455556666",
+  "ts": "2026-11-23T10:14:03.512Z",
+  "recorded_at": "2026-11-23T10:14:03.512Z",
+  "seq": 42,
+  "kind": "command",
+  "machine": "sha256:0000000000000000",
+  "actor": {
+    "kind": "agent",
+    "human": "user:0000000000000000",
+    "agent": "claude-code",
+    "agent_session": "s-1",
+    "interactive": false,
+    "detected_by": ["flag", "env:CLAUDECODE"]
+  },
+  "repo": {"id": "r:0000000000000000"},
+  "branch": "feature/x",
+  "branch_instance": "019ab0c0-0000-7000-8000-000000000001",
+  "worktree": ".wt/feature/x",
+  "vf_version": "0.1.0",
+  "backend": {"git": "cli"},
+  "data": {
+    "command": ["vf", "push"],
+    "result": "pass",
+    "exit_code": 0,
+    "duration_ms": 950,
+    "steps": [
+      {
+        "name": "topic",
+        "command": ["git", "rebase", "--continue"],
+        "exit_code": 0,
+        "duration_ms": 80,
+        "backend": {"git": "cli"}
+      }
+    ],
+    "escape": true,
+    "findings": 2,
+    "refs": [
+      {"ref": "refs/heads/master", "before": "1111111111111111111111111111111111111111", "after": "2222222222222222222222222222222222222222", "mode": "ff"},
+      {"ref": "refs/notes/vibeflow", "after": "2222222222222222222222222222222222222222", "mode": "new"}
+    ],
+    "tags": ["1.4.0"],
+    "notes": {"fetched": "2222222222222222222222222222222222222222", "merged": true, "conflicts": ["1111111111111111111111111111111111111111"]},
+    "composite": {
+      "id": "019ab0c0-0000-7000-8000-000000000001",
+      "resumes": "019ab0c0-0000-7000-8000-000000000001",
+      "moved": ["feature/x"],
+      "remap": {"mapped": 2, "dropped": ["1111111111111111111111111111111111111111"], "content_changed": ["2222222222222222222222222222222222222222"], "by_patch_id": 1},
+      "override_msg": "reason"
+    },
+    "release": {
+      "version": "1.4.0",
+      "tag": "v1.4.0",
+      "previous_tag": "v1.3.2",
+      "commit": "2222222222222222222222222222222222222222",
+      "recipes": [{"name": "vf-release", "step": "release", "exit_code": 0, "duration_ms": 120}],
+      "published": true
+    }
+  }
+}

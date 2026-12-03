@@ -1,0 +1,60 @@
+{
+  "v": 1,
+  "id": "019ab0c0-1111-7222-8333-444455556666",
+  "ts": "2026-11-23T10:14:03.512Z",
+  "recorded_at": "2026-11-23T10:14:03.512Z",
+  "seq": 42,
+  "kind": "flow",
+  "machine": "sha256:0000000000000000",
+  "actor": {
+    "kind": "agent",
+    "human": "user:0000000000000000",
+    "agent": "claude-code",
+    "agent_session": "s-1",
+    "interactive": false,
+    "detected_by": ["flag", "env:CLAUDECODE"]
+  },
+  "repo": {"id": "r:0000000000000000"},
+  "branch": "feature/x",
+  "branch_instance": "019ab0c0-0000-7000-8000-000000000001",
+  "worktree": ".wt/feature/x",
+  "vf_version": "0.1.0",
+  "backend": {"git": "cli"},
+  "data": {
+    "op": "finish",
+    "command": "vf feature finish x",
+    "exit_code": 0,
+    "result": "pass",
+    "sha_before": "1111111111111111111111111111111111111111",
+    "sha_after": "2222222222222222222222222222222222222222",
+    "refs_changed": [
+      {"ref": "refs/heads/dev", "old": "1111111111111111111111111111111111111111", "new": "2222222222222222222222222222222222222222"},
+      {"ref": "refs/heads/feature/x", "old": "2222222222222222222222222222222222222222"}
+    ],
+    "finished": true,
+    "settings_changed": ["gitflow.worktreePath"],
+    "url": "https://example.com/team/app.git",
+    "step": "worktree-move",
+    "lifecycle": {
+      "started_at": "2026-11-23T09:00:00Z",
+      "started_at_source": "vf-start",
+      "first_commit_at": "2026-11-23T09:10:00Z",
+      "finished_at": "2026-11-23T10:00:00Z",
+      "tat_s": 3600,
+      "stage_times": {"first_commit": 1795000000, "last_commit": 1795000600, "finish_started": 1795003000, "landed": 1795003300, "pushed": 1795003400},
+      "commits": 3,
+      "branch_added": 40,
+      "branch_deleted": 2,
+      "branch_files": 2,
+      "blocked": 0,
+      "overrides": 0,
+      "bypasses": 0,
+      "rewrites": 1
+    },
+    "attested": {
+      "merges": [{"sha": "2222222222222222222222222222222222222222", "resolved_by_hand": false, "parents_attested": true, "attested": true}],
+      "remap": {"mapped": 1}
+    },
+    "release": {"version": "1.4.0", "tag": "v1.4.0", "published": false}
+  }
+}

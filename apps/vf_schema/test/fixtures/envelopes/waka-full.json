@@ -1,0 +1,43 @@
+{
+  "v": 1,
+  "id": "019ab0c0-1111-7222-8333-444455556666",
+  "ts": "2026-11-23T10:14:03.512Z",
+  "recorded_at": "2026-11-23T10:14:03.512Z",
+  "seq": 42,
+  "kind": "waka",
+  "machine": "sha256:0000000000000000",
+  "actor": {
+    "kind": "human",
+    "human": "user:0000000000000000",
+    "interactive": true,
+    "detected_by": ["tty"]
+  },
+  "repo": {"id": "r:0000000000000000"},
+  "branch": "feature/x",
+  "branch_instance": "019ab0c0-0000-7000-8000-000000000001",
+  "worktree": ".wt/feature/x",
+  "vf_version": "0.1.0",
+  "backend": {"git": "cli"},
+  "data": {
+    "entity": "src/a.rs",
+    "type": "file",
+    "time": 1795000000.25,
+    "category": "running tests",
+    "project": "vf",
+    "branch": "feature/x",
+    "language": "Elixir",
+    "is_write": true,
+    "lines": 120,
+    "lineno": 10,
+    "cursorpos": 3,
+    "dependencies": ["jason"],
+    "human_line_changes": 134,
+    "plugin": "vibeflow/0.1.0",
+    "vf": {
+      "event_id": "019ab0c0-1111-7222-8333-444455556666",
+      "kind": "command",
+      "actor": "human",
+      "repo_id": "r:0000000000000000"
+    }
+  }
+}
