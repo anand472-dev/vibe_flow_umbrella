@@ -132,28 +132,81 @@ defmodule Vf.MainPipelineTest do
   end
 
   describe "git" do
-    test "is refused by the cli backend in this build, with exit 2, and the run is recorded", %{
+    test "runs git through the wrapper, prints its output, and records the run", %{
       repo: repo,
       env: env
     } do
-      assert %{code: 2, out: "", err: err} = vf(["git", "status"], repo, env)
-      assert err == "vf git: the cli git backend is not built in this build\n"
+      assert %{code: 0, out: out, err: ""} = vf(["git", "status"], repo, env)
+      assert out =~ "On branch"
 
       assert [%{kind: :trace}, %{kind: :command, data: {:command, command}}] = recorded(env)
       assert command.command == ["vf", "git", "status"]
-      assert command.exit_code == 2
+      assert command.exit_code == 0
     end
 
-    test "a git.backend key for vf git is ignored, so it still uses the cli backend", %{
+    test "a git.backend key for vf git is ignored, so it still uses the wrapper", %{
       repo: repo,
       env: env
     } do
       config = Vf.Config.user_file(env)
       File.mkdir_p!(Path.dirname(config))
-      File.write!(config, ~s({"git.backend.git": "wrapper"}))
+      File.write!(config, ~s({"git.backend": "cli", "git.backend.git": "cli"}))
 
-      assert %{code: 2, err: "vf git: the cli git backend is not built in this build\n"} =
-               vf(["git", "status"], repo, env)
+      assert %{code: 0, out: out, err: ""} = vf(["git", "status"], repo, env)
+      assert out =~ "On branch"
+    end
+
+    test "a git call that exits non-zero exits 2 with git's output, and the failed run is recorded",
+         %{repo: repo, env: env} do
+      assert %{code: 2, out: "", err: err} =
+               vf(["git", "rev-parse", "--verify", "no-such-ref"], repo, env)
+
+      assert err =~ "vf git: git exited with 128: "
+
+      assert [%{kind: :trace}, %{kind: :command, data: {:command, command}}] = recorded(env)
+      assert command.command == ["vf", "git", "rev-parse", "--verify", "no-such-ref"]
+      assert command.result == :error
+      assert command.exit_code == 2
+    end
+
+    test "push is refused before the spool opens, so nothing runs and nothing is recorded", %{
+      repo: repo,
+      env: env
+    } do
+      assert Main.run(["git", "push", "origin", "main"], repo, env) ==
+               {2, "", "vf git: not available yet\n"}
+
+      refute File.exists?(spool_dir(env))
+      assert recorded(env) == []
+    end
+
+    test "push behind a global option is refused before the spool opens, and nothing runs", %{
+      repo: repo,
+      env: env
+    } do
+      globals = [["-C", repo], ["-c", "user.name=vf"], ["--git-dir=#{repo}/.git"], ["--no-pager"]]
+
+      for global <- globals do
+        assert Main.run(["git" | global] ++ ["push", "origin", "main"], repo, env) ==
+                 {2, "", "vf git: not available yet\n"}
+      end
+
+      refute File.exists?(spool_dir(env))
+      assert recorded(env) == []
+    end
+
+    test "status still runs behind a global option, and each run is recorded", %{
+      repo: repo,
+      env: env
+    } do
+      globals = [["-C", repo], ["-c", "user.name=vf"], ["--no-pager"]]
+
+      for global <- globals do
+        assert %{code: 0, out: out, err: ""} = vf(["git" | global] ++ ["status"], repo, env)
+        assert out =~ "On branch"
+      end
+
+      assert Enum.count(recorded(env), &(&1.kind == :command)) == length(globals)
     end
 
     test "no argument is a usage error, and nothing is recorded", %{repo: repo, env: env} do

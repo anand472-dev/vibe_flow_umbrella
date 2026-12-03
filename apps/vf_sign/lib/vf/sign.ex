@@ -33,8 +33,9 @@ defmodule Vf.Sign do
   `gpg.ssh.allowedSignersFile`, git reads a signed `ssh` commit as `N`, with an error on stderr, not
   as `E`. So a signed commit reads `:none` until that file is set.
 
-  The backend's `config_get/2` reads the repository's local configuration only. So an unset flag does
-  not see a `commit.gpgsign` or `user.signingkey` that is set in the global configuration.
+  The backend's `config_get/2` reads the effective configuration, the local value and then the global
+  one, as git does. So an unset flag sees a `commit.gpgsign` or `user.signingkey` that is set only in
+  the global configuration, and signs the commit when git would.
   """
 
   alias Vf.Git.Backend

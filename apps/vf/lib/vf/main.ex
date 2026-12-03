@@ -18,8 +18,13 @@ defmodule Vf.Main do
   `doctor` is `Vf.CLI.Doctor`. `help` (also `--help` and `-h`) and `version` are answered here.
   `policy set`, `policy add` and `policy unset` are refused as not built yet, through `Vf.CLI.Policy`,
   without the pipeline. `push` and `finish` are refused by design, as "not available yet" (ADR-E11), and
-  they open no spool and touch no git. Every other command of ADR-E11 is a stub that exits 2 with "not
+  they open no spool and touch no git. `vf git push` is refused the same way, before the pipeline, by
+  `Vf.CLI.Git.refusal/1`. Every other command of ADR-E11 is a stub that exits 2 with "not
   available in this build" until its app is built, and `help` marks it "(not built yet)".
+
+  `-h` or `--help` after a command name prints that command's usage (`@usages`) to standard output, with
+  exit 0. It is answered before the command is dispatched, so nothing runs, no spool opens and nothing is
+  recorded.
   """
 
   alias Vf.CLI.{Add, Completion, Doctor, Git, Overview, Policy, ShellInit, Unstage, Worktree}
@@ -75,47 +80,123 @@ defmodule Vf.Main do
 
   @commands @descriptions |> Map.keys() |> Enum.sort()
 
+  @help_flags ~w(-h --help)
+  @policy_verbs ~w(list get set add unset)
+
+  # The usage of each command, by the name `usage_name/1` gives it: a usage line, then one line of
+  # purpose. `debug` answers for its one form, so `debug event` is the name. The stubs and the refused
+  # commands are answered with their usage too, and their purpose line says they are not built.
+  @stub_usages for name <- @stubs,
+                   into: %{},
+                   do: {name, "usage: vf #{name}\n  #{@descriptions[name]} (not built yet)\n"}
+
+  @refused_usages for name <- @refused,
+                      into: %{},
+                      do:
+                        {name,
+                         "usage: vf #{name}\n  #{@descriptions[name]} (not available yet)\n"}
+
+  @built_usages %{
+    "doctor" =>
+      "usage: vf doctor [--probe]\n  check the tools, the repository, the policy, the delivery and the forge\n",
+    "help" => "usage: vf help\n  show the commands that vf has\n",
+    "version" => "usage: vf version\n  show the version, and the Elixir and OTP versions\n",
+    "overview" =>
+      "usage: vf overview\n  show the base and topic branches, with their parents and worktrees\n",
+    "shell-init" =>
+      "usage: vf shell-init <bash|zsh|fish>\n  print a shell function that moves the shell into new worktrees\n",
+    "init" => "usage: vf init [--namespace NAME]\n  set up the flow in this repository\n",
+    "clone" =>
+      "usage: vf clone URL DIR\n  clone a repository into DIR, and set up the flow in it\n",
+    "start" =>
+      "usage: vf start TOPIC [--carry]\n  start a topic branch and its worktree; --carry moves the uncommitted tracked changes into it\n",
+    "add" => "usage: vf add <path>...\n  stage paths in the index\n",
+    "unstage" => "usage: vf unstage <path>...\n  unstage paths, and keep their changes\n",
+    "log" => "usage: vf log\n  show the commits that the topic has and its base does not\n",
+    "promote" => "usage: vf promote\n  promote a change to the next long-running branch\n",
+    "delete" =>
+      "usage: vf delete TOPIC [-f]\n  delete a topic branch and its worktree; -f abandons it\n",
+    "rename" =>
+      "usage: vf rename TOPIC NEW-NAME\n  rename a topic branch and move its worktree\n",
+    "worktree" =>
+      "usage: vf worktree\n  list the worktrees and the branch each has checked out\n",
+    "debug event" =>
+      "usage: vf debug event --data <json-object>\n  record a debug event, given as a JSON object\n",
+    "completion" => "usage: vf completion <bash|zsh|fish>\n  print the shell completion script\n",
+    "policy" =>
+      "usage: vf policy list | get <key>\n  list and get the resolved policy (set, add and unset are not built yet)\n",
+    "policy list" => "usage: vf policy list\n  list the resolved policy\n",
+    "policy get" => "usage: vf policy get <key>\n  get one value of the resolved policy\n",
+    "policy set" => "usage: vf policy set <key> <value>\n  set a policy value (not built yet)\n",
+    "policy add" => "usage: vf policy add <key> <value>\n  add a policy value (not built yet)\n",
+    "policy unset" => "usage: vf policy unset <key>\n  unset a policy value (not built yet)\n",
+    "git" =>
+      "usage: vf git <args>...\n  run git through vf, and record the call; push is not available yet\n"
+  }
+
+  @usages Map.merge(@built_usages, Map.merge(@stub_usages, @refused_usages))
+
   @doc """
   Runs `vf` with the arguments `argv` in the directory `cwd` and the environment `env`.
 
   For a command that is not a pipeline command, it returns `{exit, stdout, stderr}`. The codes are
   those of `vf doctor`: 0 ok, 1 a failed check, 2 a usage error or a refusal, 127 a missing tool.
-  For the pipeline commands it returns the exit code only (see the moduledoc).
+  For the pipeline commands it returns the exit code only (see the moduledoc). `-h` or `--help` after a
+  command name returns that command's usage with exit 0, for every command, and runs nothing.
   """
   @spec run([String.t()], Path.t(), %{String.t() => String.t()}) ::
           {0 | 1 | 2 | 127, String.t(), String.t()} | non_neg_integer()
-  def run([], _cwd, _env), do: {2, "", help()}
-  def run(["doctor" | args], cwd, env), do: Doctor.main(args, cwd, env)
-  def run(["overview" | args], cwd, env), do: Overview.run(args, cwd, env)
-  def run(["shell-init" | args], _cwd, _env), do: ShellInit.run(args)
-  def run(["help" | _args], _cwd, _env), do: {0, help(), ""}
-  def run(["--help" | _args], _cwd, _env), do: {0, help(), ""}
-  def run(["-h" | _args], _cwd, _env), do: {0, help(), ""}
-  def run(["version" | _args], _cwd, _env), do: {0, version(), ""}
-  def run(["init" | _] = argv, cwd, env), do: run_pipeline(Init, argv, cwd, env)
-  def run(["clone" | _] = argv, cwd, env), do: run_pipeline(Clone, argv, cwd, env)
-  def run(["start" | _] = argv, cwd, env), do: run_pipeline(Start, argv, cwd, env)
-  def run(["log" | _] = argv, cwd, env), do: run_pipeline(Log, argv, cwd, env)
-  def run(["delete" | _] = argv, cwd, env), do: run_pipeline(Delete, argv, cwd, env)
-  def run(["rename" | _] = argv, cwd, env), do: run_pipeline(Rename, argv, cwd, env)
-  def run(["promote" | _] = argv, cwd, env), do: run_pipeline(Promote, argv, cwd, env)
-  def run(["worktree" | _] = argv, cwd, env), do: run_pipeline(Worktree, argv, cwd, env)
-  def run(["completion" | _] = argv, cwd, env), do: run_pipeline(Completion, argv, cwd, env)
-  def run(["add" | _] = argv, cwd, env), do: run_pipeline(Add, argv, cwd, env)
-  def run(["unstage" | _] = argv, cwd, env), do: run_pipeline(Unstage, argv, cwd, env)
-  def run(["git" | _] = argv, cwd, env), do: run_pipeline(Git, argv, cwd, env)
-  def run(["debug" | _] = argv, cwd, env), do: run_pipeline(DebugEvent, argv, cwd, env)
-  def run(["policy", "list" | _] = argv, cwd, env), do: run_pipeline(Policy.List, argv, cwd, env)
-  def run(["policy", "get" | _] = argv, cwd, env), do: run_pipeline(Policy.Get, argv, cwd, env)
-  def run(["policy" | _] = argv, _cwd, _env), do: Policy.refuse(argv)
+  def run(argv, cwd, env) do
+    case usage(argv) do
+      {:ok, text} -> {0, text, ""}
+      :error -> dispatch(argv, cwd, env)
+    end
+  end
 
-  def run([command | _args], _cwd, _env) when command in @stubs,
+  defp dispatch([], _cwd, _env), do: {2, "", help()}
+  defp dispatch(["doctor" | args], cwd, env), do: Doctor.main(args, cwd, env)
+  defp dispatch(["overview" | args], cwd, env), do: Overview.run(args, cwd, env)
+  defp dispatch(["shell-init" | args], _cwd, _env), do: ShellInit.run(args)
+  defp dispatch(["help" | _args], _cwd, _env), do: {0, help(), ""}
+  defp dispatch(["--help" | _args], _cwd, _env), do: {0, help(), ""}
+  defp dispatch(["-h" | _args], _cwd, _env), do: {0, help(), ""}
+  defp dispatch(["version" | _args], _cwd, _env), do: {0, version(), ""}
+  defp dispatch(["init" | _] = argv, cwd, env), do: run_pipeline(Init, argv, cwd, env)
+  defp dispatch(["clone" | _] = argv, cwd, env), do: run_pipeline(Clone, argv, cwd, env)
+  defp dispatch(["start" | _] = argv, cwd, env), do: run_pipeline(Start, argv, cwd, env)
+  defp dispatch(["log" | _] = argv, cwd, env), do: run_pipeline(Log, argv, cwd, env)
+  defp dispatch(["delete" | _] = argv, cwd, env), do: run_pipeline(Delete, argv, cwd, env)
+  defp dispatch(["rename" | _] = argv, cwd, env), do: run_pipeline(Rename, argv, cwd, env)
+  defp dispatch(["promote" | _] = argv, cwd, env), do: run_pipeline(Promote, argv, cwd, env)
+  defp dispatch(["worktree" | _] = argv, cwd, env), do: run_pipeline(Worktree, argv, cwd, env)
+  defp dispatch(["completion" | _] = argv, cwd, env), do: run_pipeline(Completion, argv, cwd, env)
+  defp dispatch(["add" | _] = argv, cwd, env), do: run_pipeline(Add, argv, cwd, env)
+  defp dispatch(["unstage" | _] = argv, cwd, env), do: run_pipeline(Unstage, argv, cwd, env)
+
+  defp dispatch(["git" | _] = argv, cwd, env) do
+    case Git.refusal(argv) do
+      nil -> run_pipeline(Git, argv, cwd, env)
+      refusal -> {2, "", refusal}
+    end
+  end
+
+  defp dispatch(["debug" | _] = argv, cwd, env), do: run_pipeline(DebugEvent, argv, cwd, env)
+
+  defp dispatch(["policy", "list" | _] = argv, cwd, env),
+    do: run_pipeline(Policy.List, argv, cwd, env)
+
+  defp dispatch(["policy", "get" | _] = argv, cwd, env),
+    do: run_pipeline(Policy.Get, argv, cwd, env)
+
+  defp dispatch(["policy" | _] = argv, _cwd, _env), do: Policy.refuse(argv)
+
+  defp dispatch([command | _args], _cwd, _env) when command in @stubs,
     do: {2, "", "vf #{command}: not available in this build\n"}
 
-  def run([command | _args], _cwd, _env) when command in @refused,
+  defp dispatch([command | _args], _cwd, _env) when command in @refused,
     do: {2, "", "vf #{command}: not available yet\n"}
 
-  def run([command | _args], _cwd, _env),
+  defp dispatch([command | _args], _cwd, _env),
     do: {2, "", "vf: unknown command #{command}\n" <> @usage}
 
   # coveralls-ignore-start
@@ -253,6 +334,20 @@ defmodule Vf.Main do
 
   # The OS picks between the XDG and the LOCALAPPDATA inputs, as Vf.Spool does.
   defp os, do: if(match?({:win32, _}, :os.type()), do: :windows, else: :unix)
+
+  # The usage of a command, when `-h` or `--help` follows its name. An unknown name has no usage, so it
+  # falls through to dispatch, which names it as unknown.
+  defp usage([_command | args] = argv) do
+    if Enum.any?(args, &(&1 in @help_flags)),
+      do: Map.fetch(@usages, usage_name(argv)),
+      else: :error
+  end
+
+  defp usage(_argv), do: :error
+
+  defp usage_name(["policy", verb | _rest]) when verb in @policy_verbs, do: "policy " <> verb
+  defp usage_name(["debug" | _rest]), do: "debug event"
+  defp usage_name([command | _rest]), do: command
 
   defp help do
     width = @commands |> Enum.map(&String.length/1) |> Enum.max()

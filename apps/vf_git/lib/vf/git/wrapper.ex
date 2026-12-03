@@ -15,8 +15,9 @@ defmodule Vf.Git.Wrapper do
   wrapper trims the output of `cat-file -p`.
 
   The planned callbacks, from `config_get/2` to `run/2`, return `Vf.Git.Error.t()` errors
-  (see `Vf.Git.Errors`). `config_get/2` and `config_set/3` use the local config, as
-  `config_list/2` does.
+  (see `Vf.Git.Errors`). `config_get/2` reads the effective config: the local value when there is
+  one, then the global one, as git itself reads it. `config_set/3` and `config_list/2` use the
+  local config.
   """
 
   @behaviour Vf.Git.Backend
@@ -184,7 +185,8 @@ defmodule Vf.Git.Wrapper do
 
   @impl true
   def config_get(handle, key) do
-    case Git.git_config(get: key, local: true, config: config(handle)) do
+    # No scope flag: git reads the local value, then the global one, as it does for any command.
+    case Git.git_config(get: key, config: config(handle)) do
       # git exits 1 with no output when the key is not set.
       {:error, {"", 1}} -> {:ok, nil}
       result -> tag_error(result)

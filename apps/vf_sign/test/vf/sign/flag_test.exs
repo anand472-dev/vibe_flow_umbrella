@@ -18,7 +18,7 @@ defmodule Vf.Sign.FlagTest do
     end
   end
 
-  describe "unset reads commit.gpgsign and user.signingkey from the repository" do
+  describe "unset reads commit.gpgsign and user.signingkey from the configuration" do
     setup do
       root = Support.repo()
 

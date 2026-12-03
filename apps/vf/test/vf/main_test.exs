@@ -17,6 +17,36 @@ defmodule Vf.MainTest do
   @built ["doctor", "help", "overview", "shell-init", "version" | @pipeline_commands]
   @commands Enum.sort(@built ++ @stub_commands ++ @refused_commands)
 
+  # Every routed command, by the arguments that name it: the pipeline commands with their subcommands, and
+  # the stubs and the refused commands.
+  @routed [
+    ["doctor"],
+    ["help"],
+    ["version"],
+    ["overview"],
+    ["shell-init"],
+    ["init"],
+    ["clone"],
+    ["start"],
+    ["add"],
+    ["unstage"],
+    ["log"],
+    ["promote"],
+    ["delete"],
+    ["rename"],
+    ["worktree"],
+    ["completion"],
+    ["git"],
+    ["debug"],
+    ["debug", "event"],
+    ["policy"],
+    ["policy", "list"],
+    ["policy", "get"],
+    ["policy", "set"],
+    ["policy", "add"],
+    ["policy", "unset"]
+  ] ++ Enum.map(@stub_commands ++ @refused_commands, &[&1])
+
   # A PATH with no git: doctor stops at its first check, and nothing is probed.
   @env %{"PATH" => ""}
 
@@ -132,7 +162,8 @@ defmodule Vf.MainTest do
 
   describe "overview and shell-init" do
     test "shell-init is delegated to Vf.CLI.ShellInit, with the same code and output" do
-      for args <- [["bash"], ["-h"], []] do
+      # -h is answered by the entry with the usage of shell-init (see "-h and --help" below).
+      for args <- [["bash"], []] do
         assert Main.run(["shell-init" | args], cwd(), @env) == ShellInit.run(args)
       end
     end
@@ -178,6 +209,37 @@ defmodule Vf.MainTest do
     test "prints its name and the usage to stderr and exits 2" do
       assert Main.run(["frobnicate"], cwd(), @env) ==
                {2, "", "vf: unknown command frobnicate\nusage: vf <command> [arguments]\n"}
+    end
+
+    test "is still unknown with -h, since it has no usage of its own" do
+      assert {2, "", "vf: unknown command frobnicate\n" <> _usage} =
+               Main.run(["frobnicate", "-h"], cwd(), @env)
+    end
+  end
+
+  describe "-h and --help after a command" do
+    # Every routed command, by the arguments that name it. Each one is run with -h and with --help.
+    for argv <- @routed, flag <- ~w(-h --help) do
+      test "vf #{Enum.join(argv, " ")} #{flag} prints its usage, exits 0, and touches nothing" do
+        # A directory that is not a repository, and a state directory that does not exist yet.
+        cwd = Tmp.dir("vf_main_help_cwd_")
+        File.mkdir_p!(cwd)
+        state = Path.join(Tmp.dir("vf_main_help_state_"), "state")
+        env = %{"PATH" => "", "VF_STATE_DIR" => state, "HOME" => cwd, "XDG_CONFIG_HOME" => cwd}
+
+        assert {0, out, ""} = Main.run(unquote(argv) ++ [unquote(flag)], cwd, env)
+        assert String.starts_with?(out, "usage: vf #{unquote(Enum.join(argv, " "))}")
+        assert length(String.split(out, "\n", trim: true)) == 2
+
+        refute File.exists?(state)
+        assert File.ls!(cwd) == []
+      end
+    end
+
+    test "the arguments before the flag do not change the usage, and the flag may come last" do
+      assert {0, out, ""} = Main.run(["add", "a.txt", "-h"], cwd(), @env)
+      assert out == Main.run(["add", "-h"], cwd(), @env) |> elem(1)
+      assert out =~ "usage: vf add <path>..."
     end
   end
 end

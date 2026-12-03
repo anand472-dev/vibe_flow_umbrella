@@ -24,10 +24,10 @@ defmodule Vf.Git.Conformance.ConfigTest do
       assert output =~ "does not contain a section"
     end
 
-    test "outside a repository the local config cannot be read" do
+    test "outside a repository, a key that no config sets is nil" do
       dir = TestRepo.not_a_repo!()
 
-      assert {:error, {:failed, 128, _output}} = Wrapper.config_get(TestRepo.handle(dir), "vf.x")
+      assert {:ok, nil} = Wrapper.config_get(TestRepo.handle(dir), "vf.x")
     end
   end
 
