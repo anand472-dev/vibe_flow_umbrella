@@ -51,5 +51,41 @@ defmodule Vf.Git.CLI do
   @impl true
   def notes_add(_handle, _notes_ref, _commit, _text), do: refuse()
 
+  @impl true
+  def config_get(_handle, _key), do: refuse()
+
+  @impl true
+  def config_set(_handle, _key, _value), do: refuse()
+
+  @impl true
+  def refs(_handle, _pattern), do: refuse()
+
+  @impl true
+  def reflog(_handle, _reference, _since), do: refuse()
+
+  @impl true
+  def log_range(_handle, _include, _exclude), do: refuse()
+
+  @impl true
+  def numstat(_handle, _range), do: refuse()
+
+  @impl true
+  def is_ancestor(_handle, _ancestor, _descendant), do: refuse()
+
+  @impl true
+  def worktrees(_handle), do: refuse()
+
+  @impl true
+  def commit_index(_handle, _parent, _message), do: refuse()
+
+  @impl true
+  def index_tree(_handle), do: refuse()
+
+  @impl true
+  def worktree_tree(_handle, _scratch), do: refuse()
+
+  @impl true
+  def run(_handle, _args), do: refuse()
+
   defp refuse, do: {:error, {:not_available, @message}}
 end

@@ -17,7 +17,19 @@ defmodule Vf.InterfaceTest do
       notes_read: 3,
       notes_list: 2,
       patch_id: 2,
-      notes_add: 4
+      notes_add: 4,
+      config_get: 2,
+      config_set: 3,
+      refs: 2,
+      reflog: 3,
+      log_range: 3,
+      numstat: 2,
+      is_ancestor: 3,
+      worktrees: 1,
+      commit_index: 3,
+      index_tree: 1,
+      worktree_tree: 2,
+      run: 2
     ],
     Vf.Forge => [
       flavour: 1,
@@ -40,6 +52,10 @@ defmodule Vf.InterfaceTest do
 
   # IF-3: each struct has exactly these fields.
   @fields %{
+    Vf.Git.RefInfo => [:name, :oid],
+    Vf.Git.ReflogEntry => [:oid, :selector, :message],
+    Vf.Git.CommitInfo => [:oid, :subject],
+    Vf.Git.NumstatRow => [:path, :added, :deleted],
     Vf.Forge.ForgeRepo => [:host, :port, :owner, :name],
     Vf.Forge.Capabilities => [:releases, :assets, :protected_branches],
     Vf.Commit.Agent.Prompt => [:subject_max, :body_wrap, :style, :files, :diff],

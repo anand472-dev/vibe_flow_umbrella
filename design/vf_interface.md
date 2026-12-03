@@ -124,7 +124,24 @@ defmodule Vf.Git.Backend do
 end
 ```
 
-That is 11 callbacks. Their meanings:
+The planned callbacks of C15 are added below. They are built in `Vf.Git.Wrapper` (vf_git), and return `Vf.Git.Error.t()` errors (D-git-error). Their structs are in this app (`Vf.Git.RefInfo`, `Vf.Git.ReflogEntry`, `Vf.Git.CommitInfo`, `Vf.Git.NumstatRow`, `Vf.Git.Error`).
+
+```elixir
+  @callback config_get(handle :: handle(), key :: String.t()) :: {:ok, String.t() | nil} | {:error, Vf.Git.Error.t()}
+  @callback config_set(handle :: handle(), key :: String.t(), value :: String.t()) :: :ok | {:error, Vf.Git.Error.t()}
+  @callback refs(handle :: handle(), pattern :: String.t()) :: {:ok, [Vf.Git.RefInfo.t()]} | {:error, Vf.Git.Error.t()}
+  @callback reflog(handle :: handle(), reference :: String.t(), since :: String.t() | nil) :: {:ok, [Vf.Git.ReflogEntry.t()]} | {:error, Vf.Git.Error.t()}
+  @callback log_range(handle :: handle(), include :: [oid()], exclude :: [oid()]) :: {:ok, [Vf.Git.CommitInfo.t()]} | {:error, Vf.Git.Error.t()}
+  @callback numstat(handle :: handle(), range :: range()) :: {:ok, [Vf.Git.NumstatRow.t()]} | {:error, Vf.Git.Error.t()}
+  @callback is_ancestor(handle :: handle(), ancestor :: oid(), descendant :: oid()) :: {:ok, boolean()} | {:error, Vf.Git.Error.t()}
+  @callback worktrees(handle :: handle()) :: {:ok, [path()]} | {:error, Vf.Git.Error.t()}
+  @callback commit_index(handle :: handle(), parent :: oid() | nil, message :: String.t()) :: {:ok, oid()} | {:error, Vf.Git.Error.t()}
+  @callback index_tree(handle :: handle()) :: {:ok, oid()} | {:error, Vf.Git.Error.t()}
+  @callback worktree_tree(handle :: handle(), scratch :: path()) :: {:ok, oid()} | {:error, Vf.Git.Error.t()}
+  @callback run(handle :: handle(), args :: [String.t()]) :: {:ok, output()} | {:error, Vf.Git.Error.t()}
+```
+
+Their meanings, the 11 built callbacks first and then the 12 planned ones:
 
 - The handle is `Vf.Git.Backend.handle(path, env)`: the working directory, and the environment whose `PATH` finds git (DR-I4, 2026-12-03). Only `PATH` reaches git. The rest of the environment does not, so tokens in it never reach a git process.
 - `status/1`: the repository status, as the implementation reports it.
@@ -141,6 +158,17 @@ That is 11 callbacks. Their meanings:
 - `notes_list/2`: `{commit, blob}` pairs for the notes ref.
 - `patch_id/2`: the patch id of the commit's diff, or `nil` for an empty commit.
 - `notes_add/4`: replaces the note on a commit. It makes one commit on the notes ref, and it is not atomic with other refs.
+- `config_get/2` and `config_set/3`: the value of a key in the local config (nil when it is not set), and a write to the local config.
+- `refs/2`: each ref under the pattern, with the object it points to.
+- `reflog/3`: the entries of a reference, newest first. `since` is a date that git accepts; nil lists every entry.
+- `log_range/3`: the commits reachable from `include` and not from `exclude`. An empty `include` lists nothing.
+- `numstat/2`: the added and deleted lines of each path in a range. A binary file has nil counts.
+- `is_ancestor/3`: whether the first commit is an ancestor of the second.
+- `worktrees/1`: the path of each worktree of the repository, the main one included.
+- `commit_index/3`: one commit whose tree is the index's tree, on `parent` (nil for a root commit). No ref moves.
+- `index_tree/1`: the tree of the index, as `git write-tree` records it.
+- `worktree_tree/2`: the tree of the working tree, built in a scratch index file. The real index is not changed.
+- `run/2`: runs git with the arguments. The result has git's exit status and its stdout and stderr apart. A non-zero status is still `{:ok, _}`.
 
 ### 4.2 Implementations and selection
 
@@ -158,7 +186,7 @@ Any other value of `git.backend` is invalid at load (R1).
 
 ### 4.4 Out of this design
 
-The repository-based callbacks that a later build plans are not part of this design. Callers use the callbacks above.
+The planned callbacks that C15 answers with a built callback (`root`, `head_branch`, `rev_parse`, `ref_tx` and `notes_read`) are not repeated here. Callers use the callbacks above and in §4.1.
 
 ## 5. Forge
 
@@ -713,7 +741,7 @@ Plugin traffic never reaches vf. Editor plugins talk to the transporter.
 - The forge adapters, the commit-agent adapters and the transporter's live adapter are stubs in this build. Each exits 2 with not-available.
 - `forge.sshAlias` is not supported.
 - The spelling `codes` for a commit agent is not accepted. The value is `codex` (D-codex).
-- The planned git callbacks, the keychain token source, and the live transporter are not part of this design. Each is refused with exit 2 until it is built (R2).
+- The keychain token source and the live transporter are not part of this design. Each is refused with exit 2 until it is built (R2). The planned git callbacks of §4.1 are built in vf_git (C15).
 
 ## 12. Decisions
 
@@ -731,6 +759,11 @@ Decisions made in this document. Each is dated 2026-12-02.
 | D-ref-stdin | The transaction is written to `git update-ref --stdin` through `/bin/sh`, with the text in an environment variable, because `Vf.Exec` refuses stdin. This is the spawn method C15 names. | The text is data in the environment, never interpolated into the script. |
 | D-ref-message | One reflog message per commit, not per update, because `update-ref` takes one `-m` per transaction. | `ref_commit/2` takes the message. |
 | D-notes-missing | `notes_read/3` reads a commit with no note as `nil`. Git also exits 1 for a commit it cannot find, so the commit is checked first and an unknown commit is an error. | Callers can tell a missing note from a missing commit. |
+| D-git-error | the planned git callbacks return `Vf.Git.Error.t()`: `{:spawn, message}` (git could not start, or a file it needs could not be written), `{:failed, code, output}` (git exited non-zero), `:interrupted` (the timeout stopped git) and `{:parse, output}`. The `cli` stub refuses with `{:not_available, message}` (R2), which is not a git failure. The built callbacks keep their shapes. | Decided 2026-12-03. C15 gives these shapes. |
+| D-git-config-scope | `config_get/2` and `config_set/3` use the local config, as `config_list/2` does. | Decided 2026-12-03. The `vf.*` layer is local (C15). |
+| D-git-numstat | `numstat/2` runs `git diff --numstat --no-renames -z`. A rename is a delete and an add, and paths are not quoted. | Decided 2026-12-03. The vendored diff has no `-z` and cannot turn rename detection off. |
+| D-git-run | `run/2` returns the exit status with the two streams apart. A non-zero status is `{:ok, output}`, and the caller decides what the status means. | Decided 2026-12-03. The escape hatch reports what git did. |
+| D-git-timeout | a git call that reaches its 30-second timeout is `:interrupted`. | Decided 2026-12-03. It is the nearest shape C15 gives to a stopped call. |
 | D-envelope | the batch elements of the sink are maps. | The event schema is owned by its app, and this interface needs only a map. |
 | D-mutation | `mutation` is an atom, `rule` is a string, `step` is an atom, and `error` is `{tag, message}`. | These types are used in callbacks, and their shapes are needed to implement them. |
 | D-cx | the context's `repo` and `policy` are opaque terms. | The repository and policy types are owned by their apps. |

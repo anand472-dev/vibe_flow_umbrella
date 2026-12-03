@@ -2,7 +2,7 @@
 
 Migrated from C15-vibe_git.md (Rust build). Elixir app(s): vf_git, behaviour `Vf.Git.Backend`.
 
-App: `vf_git`. Group: C15. Kind: behaviour (`Vf.Git.Backend`). Status: built in part, amended (owner, 2026-12-01). This build implements the read callbacks in the Public API below. The Rust surface is listed under "Planned surface (not built)" and is not in this build.
+App: `vf_git`. Group: C15. Kind: behaviour (`Vf.Git.Backend`). Status: built in part, amended (owner, 2026-12-01), and extended (2026-12-03). This build implements the read callbacks in the Public API below, and the planned callbacks under "Planned surface" that are not answered by a built callback. The rest of the Rust surface is not in this build.
 
 ## Purpose
 
@@ -40,9 +40,9 @@ end
 - `head/1` reports the checked-out branch, or the branch of a stopped rebase (read from its `head-name`). `branch` is nil when HEAD is detached with no rebase. `linked?` is true when the git dir differs from the common dir (a linked worktree). `rebasing?` is true while a rebase is stopped. It works on a repository with no commits.
 - `root/1` is the top-level directory of the repository containing `path`. Outside a repository it is an error.
 
-## Planned surface (not built)
+## Planned surface (partly built)
 
-The Rust surface below is kept as the target. None of it is in this build. Callers that need it must wait for it or use the built callbacks.
+The Rust surface below is kept as the target. The callbacks under "Mapped, not built" are answered by built callbacks. The other planned callbacks are built in `Vf.Git.Wrapper` (see "Built for the planned surface"). The rest is not built.
 
 ```elixir
 defmodule Vf.Git.Backend do
@@ -77,6 +77,26 @@ end
 #               commit(t()) :: :ok | {:error, {:moved, reference :: String.t()} | :locked | {:git, Vf.Git.Error.t()}}   # atomic; {:moved, ref} on CAS failure
 # Process seam (GitRunner): Vf.Exec, used by Vf.Git.Wrapper only.
 ```
+
+### Mapped, not built
+
+These planned callbacks are answered by a built callback with the same meaning and another shape. The built callback is the only one, so no second callback answers the same question.
+
+| Planned | Built | Difference |
+| --- | --- | --- |
+| `root(repo)` | `root/1` | returns `{:ok, path}` and an error outside a repository |
+| `head_branch(repo)` | `head/1`, field `branch` | `head/1` also gives `linked?` and `rebasing?`; `branch` is nil when HEAD is detached |
+| `rev_parse(repo, rev)` | `ref_tip/2` | the rev is peeled to a commit (`^{commit}`); a missing rev is an error, not `{:ok, nil}` |
+| `ref_tx(repo)`, `Vf.Git.RefTx` | `ref_tx/1`, `ref_update/4`, `ref_delete/3`, `ref_commit/2` | the transaction is an opaque term of the wrapper (D-ref). The `Vf.Git.RefTx` module is not built, and its errors are the built ones (`{:moved, ref}`, `:locked`, `{:failed, code, output}`) |
+| `notes_read(repo, notes_ref, commit)` | `notes_read/3` | the same |
+
+### Built for the planned surface
+
+These are built in `Vf.Git.Wrapper` and return `Vf.Git.Error.t()` errors. The structs `Vf.Git.RefInfo`, `Vf.Git.ReflogEntry`, `Vf.Git.CommitInfo` and `Vf.Git.NumstatRow` are in vf_interface. Their fields are the ones the callback needs, because the spec gives none.
+
+- Vendored library: `config_get/2`, `config_set/3` (local config, as `config_list/2`), `refs/2`, `is_ancestor/3`, `worktrees/1`, `index_tree/1`, `commit_index/3` (`commit-tree` on the index tree), and `worktree_tree/2` (the real index copied to the scratch file, `git add -A` and `git write-tree` with `GIT_INDEX_FILE`).
+- Raw git through `Vf.Git.Raw`, because the library lacks the option: `reflog/3` (its `--since`, with the library's arguments and parser), `log_range/3` (several revisions, with the library's parser), `numstat/2` (`--no-renames` and `-z`), and `run/2` (stdout and stderr returned apart).
+- `Vf.Git.Errors` maps the error terms: a non-zero exit is `{:failed, code, output}`, a process that could not start is `{:spawn, message}`, a timeout is `:interrupted`, an unreadable output is `{:parse, output}`.
 
 ## Design
 
@@ -116,6 +136,26 @@ Status: built. The spawn method below was proposed by the implementing agent (20
 | B-7 | ExUnit           | `impl/1` maps `:wrapper` and `:cli`                                                 | the module names                                      | `test/vf/git/backend_test.exs`                                                  |
 | B-8 | ExUnit           | `GitDirs` arguments and output parsing                                              | the two dirs, or an error                             | `test/vf/git/commands/git_dirs_test.exs`                                        |
 
+### Conformance cases (GT, built)
+
+Written as ExUnit in `apps/vf_git/test/conformance/`, against `Vf.Git.Wrapper`, with real git. Each case asserts one callback's result and covers its error case. GT-10 is not here: the acceptance line omits it (see Review findings).
+
+| ID | Callback | Assertion | Error case | File |
+| --- | --- | --- | --- | --- |
+| GT-1 | `config_get/2` | the local value; nil for an unset key | a key with no section; outside a repository | `conformance/config_test.exs` |
+| GT-2 | `config_set/3` | writes the local value, and a second write replaces it | outside a repository | `conformance/config_test.exs` |
+| GT-3 | `refs/2` | the refs under the pattern, with their commits; no match is `[]` | outside a repository | `conformance/refs_test.exs` |
+| GT-4 | `reflog/3` | newest first, with the whole subject; `since` keeps the later entries | a missing reference | `conformance/refs_test.exs` |
+| GT-5 | `log_range/3` | commits of every include, minus the exclude; an empty include is `[]` | an unknown commit; a missing directory (spawn) | `conformance/history_test.exs` |
+| GT-6 | `numstat/2` | added and deleted lines per path; binary is nil; a rename is a delete and an add | an unknown range | `conformance/history_test.exs` |
+| GT-7 | `is_ancestor/3` | true for an ancestor; false for a diverged commit and for a descendant | an unknown commit | `conformance/history_test.exs` |
+| GT-8 | `worktrees/1` | the main checkout and each linked worktree | outside a repository | `conformance/history_test.exs` |
+| GT-9 | `commit_index/3` | a commit on the parent with the index tree; no ref moves; nil parent makes a root | an unknown parent | `conformance/trees_test.exs` |
+| GT-11 | guard | no module in `lib/` starts a process except `Vf.Exec` | (app-wide) | `vf/git/spawn_guard_test.exs` (built earlier) |
+| GT-12 | `index_tree/1` | the tree of the index, not of the working tree | outside a repository | `conformance/trees_test.exs` |
+| GT-13 | `worktree_tree/2` | every working-tree path; the real index is unchanged; no index yet starts empty | a scratch path in a missing directory (spawn) | `conformance/trees_test.exs` |
+| GT-14 | `run/2` | the status, and stdout and stderr apart; the handle's PATH chooses git | a missing directory (spawn) | `conformance/run_test.exs` |
+
 ## Non-functional requirements
 
 - NFR-C15-1: Compiles with `mix compile --warnings-as-errors`; no native code (NFR-E2, ADR-E05).
@@ -126,12 +166,12 @@ Status: built. The spawn method below was proposed by the implementing agent (20
 - [x] B-1 to B-8 pass, and `vf_git` is at 100% lines and functions (`mix coveralls`, enforced by the quality gate, NFR-E1).
 - [x] Built 2026-12-03: B-6 (`Vf.Git.CLI` refuses every callback, `test/vf/git/cli_test.exs`), B-7 (`Vf.Git.impl/1`, `test/vf/git_test.exs`). B-1 to B-5 are covered by `test/vf/git/wrapper_test.exs`, under the names of its tests. B-8's parsing is inside `head/1`, because this build has no `GitDirs` module.
 - [x] I1's guard test (GT-11, app-wide, NFR-E4) is built as `test/vf/git/spawn_guard_test.exs`.
-- [ ] GT-1 to GT-14 (the planned surface and its conformance suite): not built, and out of scope for this build (see "Out of scope").
+- [x] Built 2026-12-03: GT-1 to GT-9 and GT-12 to GT-14 (the GT table), in `apps/vf_git/test/conformance/`. GT-11 is the guard `test/vf/git/spawn_guard_test.exs`. GT-10 is not built: the acceptance line omits it, as the spec does (see Review findings).
 - [ ] Callers can run their unit tests on a fake backend: not built.
 
 ## Out of scope (this build)
 
-The planned surface above, the git2 backend (dropped, ADR-E05), any git process outside `Vf.Git.Wrapper`, and policy reads.
+The planned callbacks that "Mapped, not built" lists, the git2 backend (dropped, ADR-E05), any git process outside `Vf.Git.Wrapper`, and policy reads. Also not built from the planned surface: the `Vf.Git.RefTx` module, the helpers `Vf.Git.Lifecycle`, `Vf.Git.reflog_message/2` and `Vf.Git.ErrorLine.strip_hints/1`, the shared conformance macro and `Vf.TestSupport.FakeGit`. `:interrupted` is returned only when the timeout stops git; an interrupt from the user is not handled.
 
 ## Migration notes
 
@@ -147,7 +187,7 @@ The planned surface above, the git2 backend (dropped, ADR-E05), any git process 
 - `#[macro_export] macro_rules! git_conformance` becomes the `__using__/1` macro of `Vf.Git.Conformance` (ADR-E02). Not built.
 - Git tree ids remain git object ids, compared exactly. They are not ADR-E04 hashes, so GT-13 keeps exact equality (REQUIREMENTS §4).
 - The reflog reason string `vf: <command> <id>` is unchanged (REQUIREMENTS F-4; ADR-E05).
-- The conformance kind is written as ExUnit with the conformance suite, which runs real git for the CLI (NFR-E3). Not built.
+- The conformance kind is written as ExUnit, which runs real git (NFR-E3). The GT suite runs against `Vf.Git.Wrapper` only. The shared `__using__/1` macro and FakeGit are not built.
 - Coverage: 100% lines and functions (NFR-E1, ADR-E09).
 - The gap IDs in "Gaps owned" keep their Rust trait names (for example `C4-reftx`, `RefTxn`), because gap IDs are kept unchanged (migration rule 1).
 
@@ -157,7 +197,7 @@ The planned surface above, the git2 backend (dropped, ADR-E05), any git process 
 - ARCHITECTURE §1 shows vf_config depending only on vf_schema. C15 lists `vibe_config` as a user of `GitRepo`, and the handover `vf_config.md` depends on `vibe_git`. Owner decision.
 - Lifecycle helpers: C15 places them (`keys_for`, `rename_keys`, `drop_keys`, `check_slug`) in vf_git. ARCHITECTURE §2 places topic lifecycle keys in vf_repo, and vf_git only holds reflog reasons and ref transactions. Owner decision.
 - `RefTxn` and `GitRunner` are traits not in ARCHITECTURE §3. This migration maps them to a plain module and to `Vf.Exec` by the ARCHITECTURE §3 rule. Owner decision to confirm.
-- Acceptance omits GT-10 ("GT-1..GT-9, GT-11..GT-14"). The Rust spec gives no reason. The line is kept as written. Owner of C15 to decide.
+- Acceptance omits GT-10 ("GT-1..GT-9, GT-11..GT-14"). The Rust spec gives no reason. The line is kept as written. Owner of C15 to decide. The 2026-12-03 build leaves GT-10 out too, and numbers the other cases as the line does.
 - The conformance suite must run for `Vf.Git.Wrapper` (vf_git) and `Vf.TestSupport.FakeGit` (vf_testsupport). The handover says they share it. ARCHITECTURE §2 does not say where it lives. Owner decision.
 - Handover `vf_git.md` says "Behaviour only: no process, no fs", but ARCHITECTURE §2 puts `Vf.Git.Wrapper`, the only spawn site, in vf_git. Handover fix.
 - Handover `vf_git.md` "Used by" lists `vibe_git2` (planned, not built, ADR-E05) and the Rust fake. Handover fix.
