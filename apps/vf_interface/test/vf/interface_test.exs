@@ -1,6 +1,8 @@
 defmodule Vf.InterfaceTest do
   use ExUnit.Case, async: true
 
+  alias Vf.Pipeline.Cx
+
   # IF-1: each behaviour exports exactly these callbacks (vf_interface §4 to §10).
   @callbacks %{
     Vf.Git.Backend => [
@@ -68,7 +70,7 @@ defmodule Vf.InterfaceTest do
     Vf.Commit.Agent.FileFact => [:path, :added, :deleted, :status],
     Vf.Commit.Agent.CommandSpec => [:argv, :stdin, :output_file, :timeout],
     Vf.Commit.Agent.RawOutput => [:stdout, :stderr, :exit, :output_file],
-    Vf.Pipeline.Cx => [:event_id, :repo, :policy, :actor, :env, :argv, :emitted],
+    Vf.Pipeline.Cx => [:event_id, :repo, :policy, :actor, :env, :argv, :output, :emitted],
     Vf.Transport.Ack => [:id, :status, :reason]
   }
 
@@ -188,6 +190,11 @@ defmodule Vf.InterfaceTest do
 
   test "IF-3: Vf.Pipeline.Cx starts with an empty emitted list" do
     assert %Vf.Pipeline.Cx{emitted: []} = %Vf.Pipeline.Cx{}
+  end
+
+  test "Vf.Pipeline.Cx.say/2 adds its text to the output, in order" do
+    cx = %Cx{} |> Cx.say("one\n") |> Cx.say(["two", "\n"])
+    assert IO.iodata_to_binary(cx.output) == "one\ntwo\n"
   end
 
   test "IF-3: Vf.Transport.Ack carries id, status and reason" do

@@ -5,7 +5,7 @@ defmodule Vf.PipelineTest do
 
   alias Vf.Config.Policy
   alias Vf.Pipeline
-  alias Vf.Pipeline.{Emit, FakeAction, Reflog, TestSpool}
+  alias Vf.Pipeline.{Cx, Emit, FakeAction, Reflog, TestSpool}
   alias Vf.Schema.{Envelope, Kinds}
 
   # A directory outside every repository, so no test reads the repository this umbrella lives in.
@@ -36,6 +36,28 @@ defmodule Vf.PipelineTest do
 
     assert Pipeline.run(FakeAction, ["start", "feature/x"], base(dir)) == 0
     assert_received {:argv, ["start", "feature/x"]}
+  end
+
+  test "the output the action says is printed on standard output when the run passes", %{dir: dir} do
+    FakeAction.put(name: "status", needs: :no_repo, mutation: nil, act: fn cx ->
+      {:ok, :pass, Cx.say(cx, "branch main\n")}
+    end)
+
+    stdout = capture_io(fn -> assert Pipeline.run(FakeAction, ["status"], base(dir)) == 0 end)
+    assert stdout == "branch main\n"
+  end
+
+  test "the output of a run that does not pass is not printed", %{dir: dir} do
+    FakeAction.put(name: "status", needs: :no_repo, mutation: nil, act: fn cx ->
+      {:ok, {:blocked, "dirty"}, Cx.say(cx, "branch main\n")}
+    end)
+
+    stdout =
+      capture_io(fn ->
+        capture_io(:stderr, fn -> assert Pipeline.run(FakeAction, ["status"], base(dir)) == 1 end)
+      end)
+
+    assert stdout == ""
   end
 
   defp run(dir, opts \\ []) do
