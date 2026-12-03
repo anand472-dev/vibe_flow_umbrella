@@ -7,7 +7,9 @@ defmodule Vf.Git.Backend do
   that refuses every call (`Vf.Git.CLI`, not built yet). Callers pass the repository
   handle (see `handle/2`) and the backend module, and never depend on an implementation.
 
-  The module function `impl/1` is not part of this behaviour.
+  The callbacks from `config_get/2` to `run/2` are the planned surface of C15. Their errors
+  are `Vf.Git.Error.t()`, or the refusal of the `cli` stub. The module function `impl/1` is not
+  part of this behaviour.
   """
 
   @type path :: Path.t()
@@ -18,6 +20,17 @@ defmodule Vf.Git.Backend do
   @type head :: %{branch: String.t() | nil, linked?: boolean(), rebasing?: boolean()}
   @typedoc "An opaque ref transaction, owned by the implementation (D-ref)."
   @type ref_tx :: term()
+  @typedoc "A hex object id."
+  @type oid :: String.t()
+  @typedoc "A revision range, such as `base..head`."
+  @type range :: String.t()
+  @typedoc "What `run/2` returns: git's exit status, and its output on each stream."
+  @type output :: %{status: non_neg_integer(), stdout: binary(), stderr: binary()}
+  @typedoc """
+  The error of a planned callback: a `Vf.Git.Error.t()`, or the refusal of the `cli` stub
+  (`{:not_available, message}`, R2), which is not a git failure.
+  """
+  @type error :: Vf.Git.Error.t() | {:not_available, String.t()}
 
   @doc "Returns the handle of a repository: its working directory, and the environment that finds git."
   @spec handle(path(), env()) :: handle()
@@ -45,4 +58,34 @@ defmodule Vf.Git.Backend do
               {:ok, String.t() | nil} | {:error, term()}
   @callback notes_add(handle :: handle(), notes_ref :: String.t(), commit :: String.t(), text :: String.t()) ::
               :ok | {:error, term()}
+
+  # The planned surface. `config_get` and `config_set` use the local config, as `config_list` does.
+  @callback config_get(handle :: handle(), key :: String.t()) ::
+              {:ok, String.t() | nil} | {:error, error()}
+  @callback config_set(handle :: handle(), key :: String.t(), value :: String.t()) ::
+              :ok | {:error, error()}
+  @callback refs(handle :: handle(), pattern :: String.t()) ::
+              {:ok, [Vf.Git.RefInfo.t()]} | {:error, error()}
+  # `since` is a date that git accepts, such as `2 weeks ago`. nil lists every entry.
+  @callback reflog(handle :: handle(), reference :: String.t(), since :: String.t() | nil) ::
+              {:ok, [Vf.Git.ReflogEntry.t()]} | {:error, error()}
+  # The commits reachable from `include` and not from `exclude`. An empty `include` lists nothing.
+  @callback log_range(handle :: handle(), include :: [oid()], exclude :: [oid()]) ::
+              {:ok, [Vf.Git.CommitInfo.t()]} | {:error, error()}
+  @callback numstat(handle :: handle(), range :: range()) ::
+              {:ok, [Vf.Git.NumstatRow.t()]} | {:error, error()}
+  @callback is_ancestor(handle :: handle(), ancestor :: oid(), descendant :: oid()) ::
+              {:ok, boolean()} | {:error, error()}
+  @callback worktrees(handle :: handle()) :: {:ok, [path()]} | {:error, error()}
+  # A commit of the tree of the real index, on `parent` (nil for a root commit). It moves no ref.
+  @callback commit_index(handle :: handle(), parent :: oid() | nil, message :: String.t()) ::
+              {:ok, oid()} | {:error, error()}
+  # The tree of the real index, as `git write-tree` records it.
+  @callback index_tree(handle :: handle()) :: {:ok, oid()} | {:error, error()}
+  # The tree of the working tree. `scratch` is the path of a scratch index file; the real index is not changed.
+  @callback worktree_tree(handle :: handle(), scratch :: path()) ::
+              {:ok, oid()} | {:error, error()}
+  # Runs git with the given arguments. A non-zero exit is `{:ok, output}` with its status.
+  @callback run(handle :: handle(), args :: [String.t()]) ::
+              {:ok, output()} | {:error, error()}
 end

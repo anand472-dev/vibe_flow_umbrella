@@ -31,7 +31,19 @@ defmodule Vf.Git.CLITest do
       CLI.notes_read(handle, "refs/notes/vibeflow", "HEAD"),
       CLI.notes_list(handle, "refs/notes/vibeflow"),
       CLI.patch_id(handle, "HEAD"),
-      CLI.notes_add(handle, "refs/notes/vibeflow", "HEAD", "text")
+      CLI.notes_add(handle, "refs/notes/vibeflow", "HEAD", "text"),
+      CLI.config_get(handle, "vf.key"),
+      CLI.config_set(handle, "vf.key", "value"),
+      CLI.refs(handle, "refs/heads/"),
+      CLI.reflog(handle, "HEAD", nil),
+      CLI.log_range(handle, ["HEAD"], []),
+      CLI.numstat(handle, "HEAD"),
+      CLI.is_ancestor(handle, "HEAD", "HEAD"),
+      CLI.worktrees(handle),
+      CLI.commit_index(handle, nil, "vf: message"),
+      CLI.index_tree(handle),
+      CLI.worktree_tree(handle, "/tmp/scratch-index"),
+      CLI.run(handle, ["status"])
     ]
 
     for result <- results do

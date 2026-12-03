@@ -5,18 +5,25 @@ defmodule Vf.Git.Wrapper do
   runs through `Vf.Git.Runner` and then `Vf.Exec`.
 
   Every callback is answered by the vendored library, or by a raw git call through
-  `Vf.Exec` where the library has no function. A callback that cannot run returns an error
-  and never falls back to another implementation (R2).
+  `Vf.Git.Raw` where the library has no function. A callback that cannot run returns an
+  error and never falls back to another implementation (R2).
 
   A ref transaction is written to `git update-ref --stdin`. `Vf.Exec` refuses stdin, so the
   script runs in `/bin/sh` with the text in an environment variable (D-ref-stdin).
 
   `show_file/3` returns the text trimmed of surrounding whitespace, because the vendored
   wrapper trims the output of `cat-file -p`.
+
+  The planned callbacks, from `config_get/2` to `run/2`, return `Vf.Git.Error.t()` errors
+  (see `Vf.Git.Errors`). `config_get/2` and `config_set/3` use the local config, as
+  `config_list/2` does.
   """
 
   @behaviour Vf.Git.Backend
   alias Vf.Git.GitDirs
+
+  alias Git.Commands.{Log, Reflog}
+  alias Vf.Git.{CommitInfo, Errors, GitDirs, Parse, Raw}
 
   @timeout 30_000
   @rebase_dirs ["rebase-merge", "rebase-apply"]
@@ -86,7 +93,7 @@ defmodule Vf.Git.Wrapper do
   def ref_commit(%{ops: []}, _message), do: :ok
 
   def ref_commit(%{handle: handle, ops: ops}, message) do
-    env = [{"VF_TX", Enum.join(ops, "\n") <> "\n"}, {"VF_MESSAGE", message}] ++ path_env(handle)
+    env = [{"VF_TX", Enum.join(ops, "\n") <> "\n"}, {"VF_MESSAGE", message}] ++ Raw.path_env(handle)
 
     with {:ok, {output, code}} <- Vf.Exec.run("/bin/sh", ["-c", @update_ref_script], cd: handle.path, env: env, timeout: @timeout) do
       if code == 0, do: :ok, else: transaction_error(output, code)
@@ -129,7 +136,7 @@ defmodule Vf.Git.Wrapper do
 
   @impl true
   def patch_id(handle, commit) do
-    env = [{"VF_COMMIT", commit}] ++ path_env(handle)
+    env = [{"VF_COMMIT", commit}] ++ Raw.path_env(handle)
 
     with {:ok, _sha} <- ref_tip(handle, commit),
          {:ok, {output, code}} <- Vf.Exec.run("/bin/sh", ["-c", @patch_id_script], cd: handle.path, env: env, timeout: @timeout) do
@@ -137,13 +144,115 @@ defmodule Vf.Git.Wrapper do
     end
   end
 
-  defp first_id(output), do: output |> String.split() |> List.first()
+  @impl true
+  def config_get(handle, key) do
+    case Git.git_config(get: key, local: true, config: config(handle)) do
+      # git exits 1 with no output when the key is not set.
+      {:error, {"", 1}} -> {:ok, nil}
+      result -> tag_error(result)
+    end
+  end
+
+  @impl true
+  def config_set(handle, key, value) do
+    case Git.git_config(set_key: key, set_value: value, local: true, config: config(handle)) do
+      {:ok, :done} -> :ok
+      result -> tag_error(result)
+    end
+  end
+
+  @impl true
+  def refs(handle, pattern) do
+    # A literal tab separates the two fields. A ref name cannot hold one.
+    format = "%(refname)\t%(objectname)"
+
+    case Git.for_each_ref(pattern: pattern, format: format, config: config(handle)) do
+      {:ok, output} -> {:ok, Enum.map(String.split(output, "\n", trim: true), &Parse.ref_info/1)}
+      result -> tag_error(result)
+    end
+  end
+
+  @impl true
+  def reflog(handle, reference, since) do
+    # The vendored command builds the format and reads the entries. It has no `--since`, so
+    # the flag goes in front of its arguments.
+    ["reflog" | rest] = Reflog.args(%Reflog{ref: reference})
+
+    with {:ok, entries} <-
+           handle
+           |> Raw.capture(["reflog" | since_args(since)] ++ rest)
+           |> parsed(&Reflog.parse_output/2) do
+      {:ok, Enum.map(entries, &Parse.reflog_entry/1)}
+    end
+  end
+
+  @impl true
+  def log_range(_handle, [], _exclude), do: {:ok, []}
+
+  def log_range(handle, include, exclude) do
+    # Without a revision, `git log` lists HEAD, so an empty include list is answered above.
+    revs = include ++ Enum.map(exclude, &"^#{&1}")
+    args = Log.args(%Log{}) ++ revs ++ ["--"]
+
+    with {:ok, commits} <- handle |> Raw.capture(args) |> parsed(&Log.parse_output/2) do
+      {:ok, Enum.map(commits, fn commit -> %CommitInfo{oid: commit.hash, subject: commit.subject} end)}
+    end
+  end
+
+  @impl true
+  def numstat(handle, range) do
+    # The vendored diff command has no `-z`, and it cannot turn off rename detection. So the
+    # diff runs here, with `--no-renames` (a rename is a delete and an add) and `-z` (paths
+    # are not quoted).
+    handle
+    |> Raw.capture(["diff", "--numstat", "--no-renames", "-z", range, "--"])
+    |> parsed(&numstat_rows/2)
+  end
+
+  @impl true
+  def is_ancestor(handle, ancestor, descendant) do
+    tag_error(Git.merge_base(commits: [ancestor, descendant], is_ancestor: true, config: config(handle)))
+  end
+
+  @impl true
+  def worktrees(handle) do
+    case Git.worktree(config: config(handle)) do
+      {:ok, entries} -> {:ok, Enum.map(entries, & &1.path)}
+      result -> tag_error(result)
+    end
+  end
+
+  @impl true
+  def commit_index(handle, parent, message) do
+    with {:ok, tree} <- index_tree(handle) do
+      Git.commit_tree(tree: tree, parents: List.wrap(parent), message: message, config: config(handle))
+      |> tag_error()
+    end
+  end
+
+  @impl true
+  def index_tree(handle), do: tag_error(Git.write_tree(config: config(handle)))
+
+  @impl true
+  def worktree_tree(handle, scratch) do
+    scratch = Path.expand(scratch)
+    scratch_config = config(handle, [{"GIT_INDEX_FILE", scratch}])
+
+    with {:ok, dirs} <- tag_error(GitDirs.read(config(handle))),
+         :ok <- seed_index(Path.join(Path.expand(dirs.git_dir, handle.path), "index"), scratch),
+         {:ok, :done} <- tag_error(Git.add(all: true, config: scratch_config)) do
+      tag_error(Git.write_tree(config: scratch_config))
+    end
+  end
+
+  @impl true
+  def run(handle, args), do: tag_error(Raw.run(handle, args))
 
   # The git binary is found on the PATH of the handle's environment (DR-I4). Without a PATH in it,
   # the library finds git itself. When the PATH has no git, the name below does not exist, so the
   # call fails with a spawn error.
-  defp config(%{path: path, env: env}) do
-    Git.Config.new([working_dir: path, runner: Vf.Git.Runner, timeout: @timeout] ++ binary_option(env))
+  defp config(%{path: path, env: env}, extra_env \\ []) do
+    Git.Config.new([working_dir: path, runner: Vf.Git.Runner, timeout: @timeout, env: extra_env] ++ binary_option(env))
   end
 
   defp binary_option(%{"PATH" => path}), do: [binary: find_git(path)]
@@ -156,8 +265,7 @@ defmodule Vf.Git.Wrapper do
     end
   end
 
-  defp path_env(%{env: %{"PATH" => path}}), do: [{"PATH", path}]
-  defp path_env(_handle), do: []
+  defp first_id(output), do: output |> String.split() |> List.first()
 
   # A lock another process holds is :locked. A ref that is not at its expected value is
   # {:moved, ref}. Any other failure is a failed git call, with its output.
@@ -173,6 +281,34 @@ defmodule Vf.Git.Wrapper do
     case Regex.run(~r/cannot lock ref '([^']+)'/, output) do
       [_whole, ref] -> ref
       nil -> nil
+    end
+  end
+
+  # Maps the error of a vendored call to `Vf.Git.Error.t()`. Other results pass through.
+  defp tag_error({:error, reason}), do: {:error, Errors.from_git(reason)}
+  defp tag_error(result), do: result
+
+  # Parses the output of a raw git call with the vendored parser, which takes the output and the exit code.
+  defp parsed({:ok, {output, code}}, parse), do: tag_error(parse.(output, code))
+  defp parsed({:error, reason}, _parse), do: {:error, Errors.from_git(reason)}
+
+  defp since_args(nil), do: []
+  defp since_args(since), do: ["--since=#{since}"]
+
+  defp numstat_rows(output, 0), do: {:ok, Parse.numstat_rows(output)}
+  defp numstat_rows(output, code), do: {:error, {output, code}}
+
+  # The scratch index starts as a copy of the real index. A repository with no index yet has
+  # nothing staged, so the scratch index starts empty.
+  defp seed_index(index, scratch) do
+    if File.exists?(index) do
+      case File.cp(index, scratch) do
+        :ok -> :ok
+        {:error, reason} -> {:error, {:spawn, "cannot copy the index: #{reason}"}}
+      end
+    else
+      _removed = File.rm(scratch)
+      :ok
     end
   end
 
