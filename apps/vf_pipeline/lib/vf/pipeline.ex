@@ -2,7 +2,8 @@ defmodule Vf.Pipeline do
   @moduledoc """
   The one entry point of a command run (C06, D5). A run resolves the repository the action needs,
   preflights, runs the reconcile slot, acts, records, and kicks the flush, in that order. It returns
-  the exit code (NFR-E6) and prints the message of a failure to standard error.
+  the exit code (NFR-E6). It prints the output the action added with `Vf.Pipeline.Cx.say/2` on
+  standard output when the run passes, and the message of a failure on standard error.
 
   The event id is minted before `act` (I2), and the command event carries it, so the reflog message
   (`Vf.Pipeline.Reflog`) names the event that recorded the change. A state-changing action records one
@@ -51,8 +52,9 @@ defmodule Vf.Pipeline do
   def run(action, argv, opts \\ []) do
     Enum.each(Keyword.get(opts, :warnings, []), &IO.write(:stderr, "WARN #{&1}\n"))
     settings = settings(opts)
-    {code, message} = attempt(action, argv, settings, Trace.start(action.name(), argv))
+    {code, message, output} = attempt(action, argv, settings, Trace.start(action.name(), argv))
     IO.write(:stderr, message)
+    if code == 0, do: IO.write(output)
     code
   end
 
@@ -93,7 +95,7 @@ defmodule Vf.Pipeline do
          :ok <- before_act(settings) do
       act(action, argv, settings, trace, cx)
     else
-      {:stop, code, message} -> {code, message}
+      {:stop, code, message} -> {code, message, []}
     end
   end
 
@@ -166,7 +168,7 @@ defmodule Vf.Pipeline do
     case settings.interrupts.() do
       0 -> record(action, argv, settings, trace, cx, outcome)
       1 -> record(action, argv, settings, trace, cx, {:interrupted, @interrupted, ""})
-      _more -> {@interrupted, ""}
+      _more -> {@interrupted, "", []}
     end
   end
 
@@ -194,14 +196,14 @@ defmodule Vf.Pipeline do
 
     case Record.write(run, settings.spool) do
       :skipped ->
-        {code, message}
+        {code, message, cx.output}
 
       :ok ->
         settings.kick.()
-        {code, message}
+        {code, message, cx.output}
 
       {:error, reason} ->
-        {@record_failed, lost(name, cx.event_id, reason)}
+        {@record_failed, lost(name, cx.event_id, reason), cx.output}
     end
   end
 

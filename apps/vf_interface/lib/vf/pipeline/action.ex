@@ -1,7 +1,8 @@
 defmodule Vf.Pipeline.Action do
   @moduledoc """
   Behaviour for a pipeline action (vf_interface §9): one implementation for each
-  state-changing command module. A read-only action returns `nil` from `mutation/0`.
+  state-changing command module. A read-only action returns `nil` from `mutation/0`. What the
+  action prints on standard output is added to the context with `Vf.Pipeline.Cx.say/2`.
 
   `Vf.Pipeline.Cx` is defined in this app, because these callbacks name it. Not part of
   this behaviour: the run order of the pipeline, the `emit/3` and `emit_flow/3` functions
