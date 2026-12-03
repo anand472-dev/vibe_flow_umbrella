@@ -134,6 +134,9 @@ That is 11 callbacks. Their meanings:
 - `config_list/2`: the config entries whose names match the pattern.
 - `show_file/3`: the file's contents at a ref, or an error when the file is missing.
 - `ref_tx/1`: an empty transaction. It writes nothing.
+- `ref_update/4`: adds an update to the transaction. `old` is `:absent` to create the ref, or the commit id the ref must be at.
+- `ref_delete/3`: adds a delete. `old` is the commit id the ref must be at.
+- `ref_commit/2`: applies every update and delete in one `git update-ref --stdin` transaction, with `message` as the reflog message. Either all of them apply or none does. A ref that is not at its expected value returns `{:error, {:moved, ref}}`. A ref whose lock another process holds returns `{:error, :locked}`. An empty transaction returns `:ok` and runs nothing.
 - `notes_read/3`: the note text on a commit, or `nil` when there is none.
 - `notes_list/2`: `{commit, blob}` pairs for the notes ref.
 - `patch_id/2`: the patch id of the commit's diff, or `nil` for an empty commit.
@@ -725,6 +728,9 @@ Decisions made in this document. Each is dated 2026-12-02.
 | D-tool | the forge tool is fixed per flavour, with no policy key. | Each flavour has one CLI tool. |
 | D-release-ref | `release_ref` is `%{id, tag}`. It is obtained through `release_by_tag/2`. | Decided 2026-12-02. |
 | D-ref | `ref_tx` is an opaque term owned by the implementation. | Callers use only the callbacks, never the transaction's fields. |
+| D-ref-stdin | The transaction is written to `git update-ref --stdin` through `/bin/sh`, with the text in an environment variable, because `Vf.Exec` refuses stdin. This is the spawn method C15 names. | The text is data in the environment, never interpolated into the script. |
+| D-ref-message | One reflog message per commit, not per update, because `update-ref` takes one `-m` per transaction. | `ref_commit/2` takes the message. |
+| D-notes-missing | `notes_read/3` reads a commit with no note as `nil`. Git also exits 1 for a commit it cannot find, so the commit is checked first and an unknown commit is an error. | Callers can tell a missing note from a missing commit. |
 | D-envelope | the batch elements of the sink are maps. | The event schema is owned by its app, and this interface needs only a map. |
 | D-mutation | `mutation` is an atom, `rule` is a string, `step` is an atom, and `error` is `{tag, message}`. | These types are used in callbacks, and their shapes are needed to implement them. |
 | D-cx | the context's `repo` and `policy` are opaque terms. | The repository and policy types are owned by their apps. |
