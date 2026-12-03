@@ -4,6 +4,7 @@ defmodule Vf.MainPipelineTest do
 
   import ExUnit.CaptureIO
 
+  alias Vf.CLI.Commands
   alias Vf.Main
   alias Vf.Spool
   alias Vf.Spool.PathEnv
@@ -87,6 +88,73 @@ defmodule Vf.MainPipelineTest do
     end
   end
 
+  describe "rename" do
+    test "moves the topic branch and its worktree to the new name", %{repo: repo, env: env} do
+      init!(repo, env)
+      start!(repo, env)
+
+      assert %{code: 0, err: ""} = vf(["rename", "feature/x", "feature/y"], repo, env)
+      assert "feature/y" in branches(repo)
+      refute "feature/x" in branches(repo)
+      assert File.dir?(Path.join(repo, ".wt/feature/y"))
+      refute File.exists?(Path.join(repo, ".wt/feature/x"))
+    end
+  end
+
+  describe "promote" do
+    test "fast-forwards master to the tip of dev", %{scratch: scratch, repo: repo, env: env} do
+      init!(repo, env)
+
+      # dev gets one commit that master lacks, so master can fast-forward to it.
+      worktree = Path.join(scratch, "dev")
+      TestRepo.git!(repo, ["worktree", "add", "-q", worktree, "dev"])
+      File.write!(Path.join(worktree, "d.txt"), "d\n")
+      TestRepo.git!(worktree, ["add", "d.txt"])
+      TestRepo.git!(worktree, ["commit", "-q", "-m", "add d"])
+      dev = TestRepo.git!(repo, ["rev-parse", "dev"])
+      refute TestRepo.git!(repo, ["rev-parse", "master"]) == dev
+
+      assert %{code: 0, err: ""} = vf(["promote"], repo, env)
+      assert TestRepo.git!(repo, ["rev-parse", "master"]) == dev
+    end
+  end
+
+  describe "worktree" do
+    test "lists each worktree with the branch it has checked out", %{repo: repo, env: env} do
+      init!(repo, env)
+      start!(repo, env)
+
+      assert %{code: 0, out: out, err: ""} = vf(["worktree"], repo, env)
+
+      branches =
+        for line <- String.split(out, "\n", trim: true), do: line |> String.split() |> List.last()
+
+      assert Enum.sort(branches) == ["feature/x", "main"]
+    end
+  end
+
+  describe "completion" do
+    test "prints the script for each shell from outside a repository, and records nothing", %{
+      scratch: scratch,
+      env: env
+    } do
+      outside = Path.join(scratch, "outside")
+      File.mkdir_p!(outside)
+
+      for shell <- ~w(bash zsh fish) do
+        assert %{code: 0, out: out, err: ""} = vf(["completion", shell], outside, env)
+        for command <- Commands.names(), do: assert(out =~ command, command)
+      end
+
+      assert recorded(env) == []
+    end
+
+    test "a shell that is not known is a usage error, with exit 2", %{repo: repo, env: env} do
+      assert %{code: 2, out: "", err: err} = vf(["completion", "tcsh"], repo, env)
+      assert err == "vf completion: unknown shell tcsh: use bash, zsh or fish\n"
+    end
+  end
+
   describe "a policy warning" do
     test "is printed on standard error by each pipeline command, and the exit code is unchanged",
          %{repo: repo, env: env} do
@@ -114,7 +182,16 @@ defmodule Vf.MainPipelineTest do
       spool = Path.join(state, "spool")
       env = %{env | "VF_STATE_DIR" => state}
 
-      for argv <- [["init"], ["start", "feature/x"], ["log"], ["delete", "feature/x"]] do
+      for argv <- [
+            ["init"],
+            ["start", "feature/x"],
+            ["log"],
+            ["delete", "feature/x"],
+            ["rename", "feature/x", "feature/y"],
+            ["promote"],
+            ["worktree"],
+            ["completion", "bash"]
+          ] do
         assert %{code: 75, out: "", err: err} = vf(argv, repo, env)
         assert err == "vf #{hd(argv)}: cannot open the spool at #{spool}: enotdir\n"
       end

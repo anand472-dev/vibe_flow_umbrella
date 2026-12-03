@@ -1,15 +1,15 @@
 defmodule Vf.MainTest do
   use ExUnit.Case, async: true
 
-  alias Vf.CLI.{Doctor, Overview, ShellInit}
+  alias Vf.CLI.{Commands, Doctor, Overview, ShellInit}
   alias Vf.Main
 
   # The commands that are stubs in this build: the ADR-E11 list, with push and finish, less the
-  # pipeline commands that are routed (init, start, log, delete; see the entry tests).
+  # pipeline commands that are routed (see the entry tests).
   # Doctor, help and version are not stubs.
-  @stub_commands ~w(clone add unstage commit test status sync promote integrate publish rebase rename update worktree debug flush completion policy tag git push finish)
+  @stub_commands ~w(clone add unstage commit test status sync integrate publish rebase update debug flush policy tag git push finish)
 
-  @pipeline_commands ~w(init start log delete)
+  @pipeline_commands ~w(init start log delete rename promote worktree completion)
 
   @built ["doctor", "help", "overview", "shell-init", "version" | @pipeline_commands]
   @commands Enum.sort(@built ++ @stub_commands)
@@ -62,12 +62,20 @@ defmodule Vf.MainTest do
       lines = String.split(out, "\n")
 
       for command <- @stub_commands do
-        assert Enum.any?(lines, &(String.starts_with?(&1, "  #{command} ") and String.ends_with?(&1, "(not built yet)"))),
+        assert Enum.any?(
+                 lines,
+                 &(String.starts_with?(&1, "  #{command} ") and
+                     String.ends_with?(&1, "(not built yet)"))
+               ),
                command
       end
 
       for command <- ["doctor", "help", "version" | @pipeline_commands] do
-        assert Enum.any?(lines, &(String.starts_with?(&1, "  #{command} ") and not String.ends_with?(&1, "(not built yet)"))),
+        assert Enum.any?(
+                 lines,
+                 &(String.starts_with?(&1, "  #{command} ") and
+                     not String.ends_with?(&1, "(not built yet)"))
+               ),
                command
       end
     end
@@ -89,7 +97,9 @@ defmodule Vf.MainTest do
     end
 
     test "overview is delegated to Vf.CLI.Overview, with the same code and output" do
-      outside = Path.join(System.tmp_dir!(), "vf_main_overview_#{System.unique_integer([:positive])}")
+      outside =
+        Path.join(System.tmp_dir!(), "vf_main_overview_#{System.unique_integer([:positive])}")
+
       File.mkdir_p!(outside)
 
       assert Main.run(["overview"], outside, @env) == Overview.run([], outside, @env)
@@ -103,6 +113,16 @@ defmodule Vf.MainTest do
                 "vf #{Mix.Project.config()[:version]}\n" <>
                   "elixir #{System.version()}\n" <>
                   "otp #{:erlang.system_info(:otp_release)}\n", ""}
+    end
+  end
+
+  describe "command names" do
+    test "the help lists the names that Vf.CLI.Commands gives the completion script" do
+      {0, out, ""} = Main.run(["help"], cwd(), @env)
+
+      names = for "  " <> rest <- String.split(out, "\n"), do: hd(String.split(rest))
+
+      assert names == Commands.names()
     end
   end
 

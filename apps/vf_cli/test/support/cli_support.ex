@@ -7,6 +7,11 @@ defmodule Vf.CLI.TestSupport do
 
   import ExUnit.Callbacks, only: [on_exit: 1]
 
+  alias Vf.CLI.TestSpool
+  alias Vf.Git.Wrapper
+  alias Vf.Pipeline
+  alias Vf.Pipeline.{Cx, Repo}
+
   @doc "Returns a fresh temporary directory, removed when the test exits."
   @spec tmp(String.t()) :: Path.t()
   def tmp(name) do
@@ -24,7 +29,19 @@ defmodule Vf.CLI.TestSupport do
     root = tmp("repo")
     git!(root, ["init", "-q", "-b", "master"])
     # A repository with no commit has no HEAD, and the policy reads HEAD (vf_config §4).
-    git!(root, ["-c", "user.name=vf", "-c", "user.email=vf@example.invalid", "commit", "-q", "--no-gpg-sign", "--allow-empty", "-m", "init"])
+    git!(root, [
+      "-c",
+      "user.name=vf",
+      "-c",
+      "user.email=vf@example.invalid",
+      "commit",
+      "-q",
+      "--no-gpg-sign",
+      "--allow-empty",
+      "-m",
+      "init"
+    ])
+
     if origin, do: git!(root, ["config", "remote.origin.url", origin])
     root
   end
@@ -91,6 +108,39 @@ defmodule Vf.CLI.TestSupport do
     case System.cmd("git", ["-C", root | args], stderr_to_stdout: true) do
       {out, 0} -> out
       {out, code} -> raise "git #{Enum.join(args, " ")} failed (#{code}): #{out}"
+    end
+  end
+
+  @doc """
+  Runs a pipeline action on `argv` in `cwd`, with the environment `env`, through `Vf.Pipeline.run/3`
+  and an in-memory spool. Returns the exit code, the standard output and the standard error.
+  """
+  @spec run_action(module(), [String.t()], Path.t(), %{String.t() => String.t()}) ::
+          {non_neg_integer(), String.t(), String.t()}
+  def run_action(action, argv, cwd, env) do
+    opts = [cwd: cwd, env: env, spool: {TestSpool, TestSpool.handle()}]
+
+    {{code, out}, err} =
+      ExUnit.CaptureIO.with_io(:stderr, fn ->
+        ExUnit.CaptureIO.with_io(fn -> Pipeline.run(action, argv, opts) end)
+      end)
+
+    {code, out, err}
+  end
+
+  @doc """
+  Calls `act/1` of an action on a context for `argv` in the repository at `root`, read through
+  `backend`. Returns the outcome and the standard output the run would print, or the error. It is for
+  the failures that a run cannot reach, such as a backend that fails one call.
+  """
+  @spec act_of(module(), [String.t()], Path.t(), %{String.t() => String.t()}, module()) ::
+          {term(), String.t()} | {:error, term()}
+  def act_of(action, argv, root, env, backend \\ Wrapper) do
+    cx = %Cx{argv: argv, repo: Repo.new(root, env, backend)}
+
+    case action.act(cx) do
+      {:ok, outcome, cx} -> {outcome, IO.iodata_to_binary(cx.output)}
+      {:error, error} -> {:error, error}
     end
   end
 end
