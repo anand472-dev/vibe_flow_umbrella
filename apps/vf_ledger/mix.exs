@@ -23,6 +23,8 @@ defmodule VfLedger.MixProject do
     [
       {:vf_interface, in_umbrella: true},
       {:vf_schema, in_umbrella: true},
+      {:vf_git, in_umbrella: true, only: :test},
+      {:vf_testrepo, in_umbrella: true, only: :test},
       {:excoveralls, "~> 0.18", only: [:dev, :test], runtime: false}
     ]
   end
