@@ -7,9 +7,9 @@ defmodule Vf.MainTest do
   # The commands that are stubs in this build: the ADR-E11 list, with push and finish, less the
   # pipeline commands that are routed (see the entry tests).
   # Doctor, help and version are not stubs.
-  @stub_commands ~w(clone add unstage commit test status sync integrate publish rebase update debug flush policy tag git push finish)
+  @stub_commands ~w(clone commit test status sync integrate publish rebase update flush tag git push finish)
 
-  @pipeline_commands ~w(init start log delete rename promote worktree completion)
+  @pipeline_commands ~w(init start log delete rename promote worktree completion add unstage debug policy)
 
   @built ["doctor", "help", "overview", "shell-init", "version" | @pipeline_commands]
   @commands Enum.sort(@built ++ @stub_commands)
@@ -30,6 +30,21 @@ defmodule Vf.MainTest do
     test "the arguments after a stub command do not change its answer" do
       assert Main.run(["status", "--anything"], cwd(), @env) ==
                {2, "", "vf status: not available in this build\n"}
+    end
+  end
+
+  describe "policy set, add and unset" do
+    test "are refused as not built yet, with exit 2, through the entry and not the pipeline" do
+      for verb <- ~w(set add unset) do
+        assert Main.run(["policy", verb, "commit.max_lines", "5"], cwd(), @env) ==
+                 {2, "", "vf policy: #{verb}: not built yet\n"}
+      end
+    end
+
+    test "a bare policy, or a verb that is not known, is a usage error with exit 2" do
+      for argv <- [["policy"], ["policy", "frobnicate"]] do
+        assert Main.run(argv, cwd(), @env) == {2, "", "vf policy: usage: list | get KEY\n"}
+      end
     end
   end
 

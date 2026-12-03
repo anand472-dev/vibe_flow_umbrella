@@ -1,10 +1,13 @@
 defmodule Vf.CLI.FakeFlowBackend do
   @moduledoc """
-  A backend for the overview, worktree, status and tag tests. It delegates to `Vf.Git.Wrapper`,
-  except for the calls named in the process value `:failing`, which return an error.
+  A backend for the overview, worktree, status, tag, add and unstage tests. It delegates to
+  `Vf.Git.Wrapper`, except for the calls named in the process value `:failing`, which return an error.
   """
 
   alias Vf.Git.Wrapper
+
+  def add(handle, paths), do: call(:add, fn -> Wrapper.add(handle, paths) end)
+  def unstage(handle, paths), do: call(:unstage, fn -> Wrapper.unstage(handle, paths) end)
 
   def root(handle), do: call(:root, fn -> Wrapper.root(handle) end)
   def head(handle), do: call(:head, fn -> Wrapper.head(handle) end)

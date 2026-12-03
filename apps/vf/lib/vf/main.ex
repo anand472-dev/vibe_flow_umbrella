@@ -9,18 +9,20 @@ defmodule Vf.Main do
 
     * `doctor`, `overview`, `shell-init`, `help`, `version`, and the usage errors return
       `{exit, stdout, stderr}`.
-    * The pipeline commands `init`, `start`, `log`, `delete`, `rename`, `promote`, `worktree` and
-      `completion` return the exit code alone. The pipeline prints its own output: the output of the
-      action on standard output when the run passes, and the failures and the config warnings on
-      standard error. A test captures them with `ExUnit.CaptureIO`. `main/1` adds nothing to that
-      output.
+    * The pipeline commands `init`, `start`, `log`, `delete`, `rename`, `promote`, `worktree`,
+      `completion`, `add`, `unstage`, `debug event`, `policy list` and `policy get` return the exit code
+      alone. The pipeline prints its own output: the output of the action on standard output when the
+      run passes, and the failures and the config warnings on standard error. A test captures them with
+      `ExUnit.CaptureIO`. `main/1` adds nothing to that output.
 
   `doctor` is `Vf.CLI.Doctor`. `help` (also `--help` and `-h`) and `version` are answered here.
-  Every other command of ADR-E11 is a stub that exits 2 with "not available in this build" until
-  its app is built, and `help` marks it "(not built yet)".
+  `policy set`, `policy add` and `policy unset` are refused as not built yet, through `Vf.CLI.Policy`,
+  without the pipeline. Every other command of ADR-E11 is a stub that exits 2 with "not available in
+  this build" until its app is built, and `help` marks it "(not built yet)".
   """
 
-  alias Vf.CLI.{Completion, Doctor, Overview, ShellInit, Worktree}
+  alias Vf.CLI.{Add, Completion, Doctor, Overview, Policy, ShellInit, Unstage, Worktree}
+  alias Vf.CLI.Debug.Event, as: DebugEvent
   alias Vf.Flow.{Delete, Init, Log, Promote, Rename, Start}
   alias Vf.Spool
   alias Vf.Spool.PathEnv
@@ -30,8 +32,8 @@ defmodule Vf.Main do
   # A spool that cannot be opened exits 75, and the message names its path (C04 I4).
   @spool_failed 75
 
-  @stubs ~w(clone add unstage commit test status sync integrate
-            publish rebase update debug flush policy tag git push finish)
+  @stubs ~w(clone commit test status sync integrate
+            publish rebase update flush tag git push finish)
 
   @descriptions %{
     "doctor" => "check the tools, the repository, the policy, the delivery and the forge",
@@ -56,11 +58,11 @@ defmodule Vf.Main do
     "rename" => "rename a topic branch",
     "update" => "update a topic branch from its base",
     "worktree" => "list the worktrees and the branch each has checked out",
-    "debug" => "show diagnostic information",
+    "debug" => "record a debug event, given as a JSON object",
     "flush" => "deliver the queued heartbeats",
     "shell-init" => "print a shell function that moves the shell into new worktrees",
     "completion" => "print the shell completion script",
-    "policy" => "show the resolved policy",
+    "policy" => "list and get the resolved policy (set, add and unset are not built yet)",
     "tag" => "tag a release",
     "git" => "run git through vf",
     "push" => "push a branch",
@@ -94,6 +96,12 @@ defmodule Vf.Main do
   def run(["promote" | _] = argv, cwd, env), do: run_pipeline(Promote, argv, cwd, env)
   def run(["worktree" | _] = argv, cwd, env), do: run_pipeline(Worktree, argv, cwd, env)
   def run(["completion" | _] = argv, cwd, env), do: run_pipeline(Completion, argv, cwd, env)
+  def run(["add" | _] = argv, cwd, env), do: run_pipeline(Add, argv, cwd, env)
+  def run(["unstage" | _] = argv, cwd, env), do: run_pipeline(Unstage, argv, cwd, env)
+  def run(["debug" | _] = argv, cwd, env), do: run_pipeline(DebugEvent, argv, cwd, env)
+  def run(["policy", "list" | _] = argv, cwd, env), do: run_pipeline(Policy.List, argv, cwd, env)
+  def run(["policy", "get" | _] = argv, cwd, env), do: run_pipeline(Policy.Get, argv, cwd, env)
+  def run(["policy" | _] = argv, _cwd, _env), do: Policy.refuse(argv)
 
   def run([command | _args], _cwd, _env) when command in @stubs,
     do: {2, "", "vf #{command}: not available in this build\n"}
