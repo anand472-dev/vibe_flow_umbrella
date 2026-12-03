@@ -40,20 +40,52 @@ defmodule Vf.MainTest do
   end
 
   describe "help" do
-    test "prints the command list to stdout and exits 0" do
+    test "prints the usage and one line per command, to stdout, and exits 0" do
       assert {0, out, ""} = Main.run(["help"], cwd(), @env)
       assert out =~ "usage: vf <command> [arguments]\n"
 
+      lines = String.split(out, "\n")
+
       for command <- @commands do
-        assert out =~ "\n  #{command}\n"
+        assert Enum.any?(lines, &String.starts_with?(&1, "  #{command} ")), command
       end
+
+      names = for "  " <> rest <- lines, do: hd(String.split(rest))
+      assert names == Enum.sort(names)
+      assert names == @commands
+    end
+
+    test "each stub is marked not built yet, and each built command is not" do
+      {0, out, ""} = Main.run(["help"], cwd(), @env)
+      lines = String.split(out, "\n")
+
+      for command <- @stub_commands do
+        assert Enum.any?(lines, &(String.starts_with?(&1, "  #{command} ") and String.ends_with?(&1, "(not built yet)"))),
+               command
+      end
+
+      for command <- ["doctor", "help", "version"] do
+        assert Enum.any?(lines, &(String.starts_with?(&1, "  #{command} ") and not String.ends_with?(&1, "(not built yet)"))),
+               command
+      end
+    end
+
+    test "--help, -h and help with a command give the same help" do
+      {0, help_out, ""} = Main.run(["help"], cwd(), @env)
+
+      assert Main.run(["--help"], cwd(), @env) == {0, help_out, ""}
+      assert Main.run(["-h"], cwd(), @env) == {0, help_out, ""}
+      assert Main.run(["help", "doctor"], cwd(), @env) == {0, help_out, ""}
     end
   end
 
   describe "version" do
-    test "prints vf and the application version to stdout and exits 0" do
+    test "prints vf, the Elixir version and the OTP release, one per line, and exits 0" do
       assert Main.run(["version"], cwd(), @env) ==
-               {0, "vf #{Mix.Project.config()[:version]}\n", ""}
+               {0,
+                "vf #{Mix.Project.config()[:version]}\n" <>
+                  "elixir #{System.version()}\n" <>
+                  "otp #{:erlang.system_info(:otp_release)}\n", ""}
     end
   end
 

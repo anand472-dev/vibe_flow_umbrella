@@ -6,8 +6,9 @@ defmodule Vf.Main do
   and returns the exit code with stdout and stderr. `main/1` is the only function that halts
   the VM, so the tests call `run/3`.
 
-  `doctor` is `Vf.CLI.Doctor`. `help` and `version` are answered here. Every other command of
-  ADR-E11 is a stub that exits 2 with "not available in this build" until its app is built.
+  `doctor` is `Vf.CLI.Doctor`. `help` (also `--help` and `-h`) and `version` are answered here.
+  Every other command of ADR-E11 is a stub that exits 2 with "not available in this build" until
+  its app is built, and `help` marks it "(not built yet)".
   """
 
   alias Vf.CLI.Doctor
@@ -18,7 +19,41 @@ defmodule Vf.Main do
             overview publish rebase rename update worktree debug flush shell-init completion
             policy tag git push finish)
 
-  @commands Enum.sort(["doctor", "help", "version" | @stubs])
+  @descriptions %{
+    "doctor" => "check the tools, the repository, the policy, the delivery and the forge",
+    "help" => "show this help",
+    "version" => "show the version, and the Elixir and OTP versions",
+    "init" => "set up the flow in this repository",
+    "clone" => "clone a repository and set up the flow",
+    "start" => "start a topic branch and its worktree",
+    "add" => "stage changes",
+    "unstage" => "unstage changes",
+    "commit" => "commit the staged changes, with a message from an agent",
+    "test" => "run the quality gates",
+    "status" => "show the working tree and the state of the flow",
+    "log" => "show the history of the flow",
+    "sync" => "sync the long-running branches with their remote",
+    "promote" => "promote a change to the next long-running branch",
+    "delete" => "delete a topic branch and its worktree",
+    "integrate" => "integrate a topic branch into its target",
+    "overview" => "show the branches and their state",
+    "publish" => "publish a release",
+    "rebase" => "rebase a topic branch onto its base",
+    "rename" => "rename a topic branch",
+    "update" => "update a topic branch from its base",
+    "worktree" => "manage worktrees",
+    "debug" => "show diagnostic information",
+    "flush" => "deliver the queued heartbeats",
+    "shell-init" => "print the shell setup code",
+    "completion" => "print the shell completion script",
+    "policy" => "show the resolved policy",
+    "tag" => "tag a release",
+    "git" => "run git through vf",
+    "push" => "push a branch",
+    "finish" => "finish a topic branch"
+  }
+
+  @commands @descriptions |> Map.keys() |> Enum.sort()
 
   @doc """
   Runs `vf` with the arguments `argv` in the directory `cwd` and the environment `env`.
@@ -30,7 +65,9 @@ defmodule Vf.Main do
   def run([], _cwd, _env), do: {2, "", help()}
   def run(["doctor" | args], cwd, env), do: Doctor.main(args, cwd, env)
   def run(["help" | _args], _cwd, _env), do: {0, help(), ""}
-  def run(["version" | _args], _cwd, _env), do: {0, "vf #{Application.spec(:vf, :vsn)}\n", ""}
+  def run(["--help" | _args], _cwd, _env), do: {0, help(), ""}
+  def run(["-h" | _args], _cwd, _env), do: {0, help(), ""}
+  def run(["version" | _args], _cwd, _env), do: {0, version(), ""}
 
   def run([command | _args], _cwd, _env) when command in @stubs,
     do: {2, "", "vf #{command}: not available in this build\n"}
@@ -54,6 +91,22 @@ defmodule Vf.Main do
   # coveralls-ignore-stop
 
   defp help do
-    @usage <> "\ncommands:\n" <> Enum.map_join(@commands, &"  #{&1}\n")
+    width = @commands |> Enum.map(&String.length/1) |> Enum.max()
+
+    lines =
+      Enum.map(@commands, fn command ->
+        "  " <> String.pad_trailing(command, width + 2) <> describe(command) <> "\n"
+      end)
+
+    @usage <> "\ncommands:\n" <> Enum.join(lines)
+  end
+
+  defp describe(command) when command in @stubs, do: @descriptions[command] <> " (not built yet)"
+  defp describe(command), do: @descriptions[command]
+
+  defp version do
+    "vf #{Application.spec(:vf, :vsn)}\n" <>
+      "elixir #{System.version()}\n" <>
+      "otp #{:erlang.system_info(:otp_release)}\n"
   end
 end
