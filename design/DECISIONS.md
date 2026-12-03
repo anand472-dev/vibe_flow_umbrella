@@ -105,7 +105,7 @@ Relevant to `vf_config` and `vf_interface`: ADR-E01, E02, E04, E05, E09, E11, E1
 
 **Context.** `mix new` generates a plain library. `mix new --sup` also adds `mod:` to `mix.exs` and an Application module that starts a supervisor. ARCHITECTURE §4 has one supervision tree: `Vf.Application`, started by `vf_cli` for every invocation, with `Vf.Run.Supervisor` below it. `Vf.Exec.Supervisor` is a child of that run supervisor, not a root of its own. The exec specs run real OS processes through `Vf.Exec` in ExUnit (EX-1 to EX-3), so `vf_git`'s tests need a running `Task.Supervisor` without the CLI's tree.
 
-**Decision.** Only the app that defines `Vf.Application` is generated with `mix new --sup`. Every other app is a plain `mix new`, including `vf_git`, which holds `Vf.Exec`. `vf_git`'s test helper starts `Vf.Exec.Supervisor`. The docs do not name the app that defines `Vf.Application`. ARCHITECTURE §4 says `vf_cli` starts it, so this ADR assumes `vf_cli`. **Owner to confirm.**
+**Decision.** Only the app that defines `Vf.Application` is generated with `mix new --sup`. Every other app is a plain `mix new`, including `vf_git`, which holds `Vf.Exec`. `vf_git`'s test helper starts `Vf.Exec.Supervisor`. **Owner decision (2026-12-03):** the app that defines `Vf.Application` is `vf`. `vf` is the escript entry point (ADR-E08) and depends on `vf_cli`, which is a library. ARCHITECTURE §4 named `vf_cli`, and that is superseded.
 
 **Consequence.** `Vf.Exec.Supervisor` stays in the run tree, as ARCHITECTURE §4 draws it. A library app's `mix.exs` has no `mod:`, so loading it starts no process. Its tests start only what they start themselves.
 
@@ -124,7 +124,7 @@ Relevant to `vf_config` and `vf_interface`: ADR-E01, E02, E04, E05, E09, E11, E1
 
 1. **NFR-E4 (one spawn site).** The wrapper spawns git itself. The guard test must exempt `vendor/git_wrapper_ex`, and only that path.
 2. **ADR-E15 (cleared environment).** Closed for runner-routed calls: `Vf.Exec` clears the environment. The nine direct `System.cmd` sites still inherit the parent's variables.
-3. **ADR-E06 (children are killed on interrupt or run end).** Closed for the git process on timeout: `Vf.Exec` sends SIGKILL. Not closed: hooks, ssh and credential helpers that git started can survive, and interrupts do not reach git calls because `Vf.Interrupt` is not built.
+3. **ADR-E06 (children are killed on interrupt or run end).** Closed for the git process on timeout: `Vf.Exec` sends SIGKILL. Not closed: hooks, ssh and credential helpers that git started can survive, and interrupts do not reach git calls because `Vf.Interrupt` is not built. **Deferred (owner, 2026-12-03)** until a caller runs a child process that can survive; reopen then.
 4. **`Vf.Exec` timeouts and interrupts.** Timeouts apply to runner-routed calls. Interrupts do not, until `Vf.Interrupt` exists.
 
 The nine direct `System.cmd` sites in `branches.ex`, `remotes.ex` and `stashes.ex` bypass the runner, so `Vf.Git.Wrapper` does not expose them.
