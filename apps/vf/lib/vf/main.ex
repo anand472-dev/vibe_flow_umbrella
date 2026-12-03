@@ -91,6 +91,22 @@ defmodule Vf.Main do
 
   # coveralls-ignore-stop
 
+  @doc """
+  Runs a pipeline action (`Vf.Pipeline.Action`) and returns its exit code. The entry supplies the
+  real interrupt count, read from the interrupt flag `:interrupt` (default `Vf.Interrupt`). The
+  caller supplies `:cwd`, `:env`, `:spool` and the other `Vf.Pipeline.run/3` options. Without a
+  `:spool` a record is refused, so the run exits 75.
+
+  The pipeline prints its own messages on standard error, so this returns the exit code, not the
+  `run/3` triple. No command is routed here yet.
+  """
+  @spec run_action(module(), [String.t()], keyword()) :: non_neg_integer()
+  def run_action(action, argv, opts) do
+    {interrupt, opts} = Keyword.pop(opts, :interrupt, Vf.Interrupt)
+    opts = Keyword.put(opts, :interrupts, fn -> Vf.Interrupt.count(interrupt) end)
+    Vf.Pipeline.run(action, argv, opts)
+  end
+
   defp help do
     width = @commands |> Enum.map(&String.length/1) |> Enum.max()
 
