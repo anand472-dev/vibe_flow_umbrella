@@ -16,6 +16,10 @@ defmodule Vf.Config.KeyTest do
     assert %{name: "flow.topic.feature.prefix", default: "feature"} = spec!("flow.topic.feature.prefix")
   end
 
+  test "waka.enabled is a boolean that defaults to false" do
+    assert %{name: "waka.enabled", type: :bool, default: false} = spec!("waka.enabled")
+  end
+
   test "lookup rejects names that are not policy keys" do
     assert Key.lookup("nope") == :error
     assert Key.lookup("git.backend.") == :error
@@ -29,7 +33,7 @@ defmodule Vf.Config.KeyTest do
 
     assert defaults["commit.max_lines"] == 3000
     assert defaults["commit.message.agent"] == nil
-    assert map_size(defaults) == 32
+    assert map_size(defaults) == 33
   end
 
   test "known agents are the five of design §11.1" do
