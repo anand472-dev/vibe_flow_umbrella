@@ -1,0 +1,2 @@
+# The ExUnit :tmp_dir tag writes each test's directory here.
+/tmp/
