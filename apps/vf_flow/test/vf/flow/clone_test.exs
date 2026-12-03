@@ -1,0 +1,152 @@
+defmodule Vf.Flow.CloneTest do
+  # Not async: capture_io(:stderr) swaps the standard error device for the whole VM.
+  use ExUnit.Case, async: false
+
+  import ExUnit.CaptureIO
+
+  alias Vf.Flow.{Clone, TestRepo}
+  alias Vf.Pipeline.Cx
+  alias Vf.Schema.UUID
+
+  setup do
+    scratch = TestRepo.scratch()
+    %{scratch: scratch, source: TestRepo.plain(TestRepo.fresh(scratch, "source"))}
+  end
+
+  defp cx(scratch, argv, values \\ %{}) do
+    %Cx{
+      event_id: UUID.v7(),
+      argv: argv,
+      cwd: scratch,
+      env: %{},
+      policy: TestRepo.policy(values)
+    }
+  end
+
+  defp branches(dir) do
+    dir
+    |> Vf.TestRepo.git!(["for-each-ref", "--format=%(refname:short)", "refs/heads"])
+    |> String.split("\n")
+  end
+
+  describe "preflight" do
+    test "a missing or extra argument is a usage error" do
+      for argv <- [["clone"], ["clone", "url"], ["clone", "url", "dir", "extra"]] do
+        assert Clone.preflight(cx(TestRepo.scratch(), argv)) ==
+                 {:error, {:usage, "usage: clone URL DIR"}}
+      end
+    end
+
+    test "a directory that is absent, or empty, is accepted", %{scratch: scratch} do
+      empty = Path.join(scratch, "empty")
+      File.mkdir_p!(empty)
+
+      for dir <- ["absent", "empty"] do
+        assert {:ok, %Cx{}} = Clone.preflight(cx(scratch, ["clone", "url", dir]))
+      end
+    end
+
+    test "a directory with anything in it is refused, with exit 2's refusal", %{scratch: scratch} do
+      File.mkdir_p!(Path.join(scratch, "full"))
+      File.write!(Path.join([scratch, "full", "file.txt"]), "x\n")
+
+      assert Clone.preflight(cx(scratch, ["clone", "url", "full"])) ==
+               {:error, {:refused, "full is not an empty directory: clone needs one"}}
+    end
+
+    test "a file where the directory should be is refused too", %{scratch: scratch} do
+      File.write!(Path.join(scratch, "file"), "x\n")
+
+      assert {:error, {:refused, _message}} =
+               Clone.preflight(cx(scratch, ["clone", "url", "file"]))
+    end
+  end
+
+  describe "through the pipeline" do
+    test "the run clones, runs init, and records the new repository", %{
+      scratch: scratch,
+      source: source
+    } do
+      dest = Path.join(scratch, "cloned")
+
+      assert %{code: 0, out: "", err: ""} =
+               TestRepo.run(Clone, ["clone", source, "cloned"], scratch)
+
+      assert TestRepo.tip(dest, "dev") == TestRepo.tip(dest, "master")
+
+      assert [%{kind: :trace}, %{kind: :flow}, %{kind: :command} = command] =
+               TestRepo.last_batch()
+
+      assert command.repo =~ ~r/^r:/
+      assert command.backend == :wrapper
+    end
+  end
+
+  describe "act" do
+    test "clones the repository into the directory, and runs init in it", %{
+      scratch: scratch,
+      source: source
+    } do
+      dest = Path.join(scratch, "cloned")
+
+      assert {:ok, :pass, out} = Clone.act(cx(scratch, ["clone", source, "cloned"]))
+
+      assert Enum.sort(branches(dest)) == ["dev", "main", "master"]
+      assert TestRepo.tip(dest, "dev") == TestRepo.tip(dest, "master")
+      assert %{repo: %{root: ^dest}, argv: ["clone", ^source, "cloned"]} = out
+      assert [%{kind: :flow}] = out.emitted
+    end
+
+    test "an empty directory that is already there is cloned into", %{
+      scratch: scratch,
+      source: source
+    } do
+      dest = Path.join(scratch, "cloned")
+      File.mkdir_p!(dest)
+
+      assert {:ok, :pass, _out} = Clone.act(cx(scratch, ["clone", source, "cloned"]))
+      assert TestRepo.tip(dest, "master") != nil
+    end
+
+    test "a clone that git fails exits 1, names the failure on standard error, and leaves nothing",
+         %{scratch: scratch} do
+      dest = Path.join(scratch, "cloned")
+
+      stderr =
+        capture_io(:stderr, fn ->
+          send(self(), {:act, Clone.act(cx(scratch, ["clone", "absent", "cloned"]))})
+        end)
+
+      assert_received {:act, {:ok, {:error, :clone}, _out}}
+      assert stderr =~ "vf clone: git could not clone the repository: exit 128: "
+      assert stderr =~ "fatal:"
+      refute File.exists?(dest)
+    end
+
+    test "a clone that fails into an empty directory leaves that directory empty", %{
+      scratch: scratch
+    } do
+      dest = Path.join(scratch, "cloned")
+      File.mkdir_p!(dest)
+
+      capture_io(:stderr, fn ->
+        assert {:ok, {:error, :clone}, _out} =
+                 Clone.act(cx(scratch, ["clone", "absent", "cloned"]))
+      end)
+
+      assert File.ls!(dest) == []
+    end
+
+    test "a backend that refuses the clone is the run's error, and nothing is made", %{
+      scratch: scratch,
+      source: source
+    } do
+      values = %{"git.backend" => {:str, "cli"}}
+
+      assert Clone.act(cx(scratch, ["clone", source, "cloned"], values)) ==
+               {:error, {:not_available, "the cli git backend is not built in this build"}}
+
+      refute File.exists?(Path.join(scratch, "cloned"))
+    end
+  end
+end

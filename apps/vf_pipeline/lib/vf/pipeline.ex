@@ -116,6 +116,7 @@ defmodule Vf.Pipeline do
         policy: policy,
         actor: settings.actor,
         env: settings.env,
+        cwd: settings.cwd,
         argv: argv
       }
 

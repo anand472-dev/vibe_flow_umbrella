@@ -59,6 +59,9 @@ defmodule Vf.Git.Backend do
   @callback notes_add(handle :: handle(), notes_ref :: String.t(), commit :: String.t(), text :: String.t()) ::
               :ok | {:error, term()}
   @callback init(handle :: handle(), branch :: String.t()) :: :ok | {:error, term()}
+  # Clones `url` into `dest`, which is an absolute path. The handle's path is the directory git runs in.
+  @callback clone(handle :: handle(), url :: String.t(), dest :: path()) ::
+              {:ok, path()} | {:error, term()}
   @callback add(handle :: handle(), paths :: [String.t()]) :: :ok | {:error, term()}
   @callback unstage(handle :: handle(), paths :: [String.t()]) :: :ok | {:error, term()}
   @callback commit(handle :: handle(), message :: String.t(), allow_empty :: boolean()) ::

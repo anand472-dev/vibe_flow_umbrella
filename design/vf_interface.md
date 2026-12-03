@@ -159,6 +159,7 @@ Their meanings, the 11 built callbacks first and then the 12 planned ones:
 - `patch_id/2`: the patch id of the commit's diff, or `nil` for an empty commit.
 - `notes_add/4`: replaces the note on a commit. It makes one commit on the notes ref, and it is not atomic with other refs.
 - `init/2`: creates the repository at the handle's path, on the initial branch `branch`. The directory is created first, and an error when it cannot be.
+- `clone/3`: clones `url` into `dest`, an absolute path, and returns `{:ok, dest}`. The handle's path is the directory git runs in.
 - `add/2`: stages the paths. A path that does not exist is an error.
 - `unstage/2`: removes the paths from the index. The working tree is not changed.
 - `commit/3`: commits the index with `message`, and returns the commit id of the new HEAD. With nothing staged, it is an error unless `allow_empty` is true.

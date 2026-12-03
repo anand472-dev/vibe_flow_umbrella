@@ -150,6 +150,11 @@ defmodule Vf.Git.Wrapper do
   end
 
   @impl true
+  def clone(handle, url, dest) do
+    with :ok <- git_done(handle, ["clone", "-q", "--", url, dest]), do: {:ok, dest}
+  end
+
+  @impl true
   def add(handle, paths), do: git_done(handle, ["add", "--" | paths])
 
   @impl true

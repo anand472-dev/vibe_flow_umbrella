@@ -63,9 +63,12 @@ defmodule Vf.Config do
 
   @doc """
   Returns the git backend for a command: `git.backend.<command>` when set, then
-  `git.backend`, then `:wrapper` (invariant I6).
+  `git.backend`, then `:wrapper` (invariant I6). `vf git` always uses `:cli`, whatever the keys say
+  (C03, D9).
   """
   @spec git_backend(Policy.t(), String.t()) :: :wrapper | :cli
+  def git_backend(%Policy{}, "git"), do: :cli
+
   def git_backend(%Policy{values: values}, command) do
     case Map.get(values, "git.backend.#{command}") || Map.get(values, "git.backend") do
       {:str, "cli"} -> :cli
