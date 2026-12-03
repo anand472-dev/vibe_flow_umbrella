@@ -25,6 +25,7 @@ defmodule Vf.MixProject do
   defp deps do
     [
       {:vf_cli, in_umbrella: true},
+      {:vf_pipeline, in_umbrella: true},
       {:excoveralls, "~> 0.18", only: [:dev, :test], runtime: false}
     ]
   end
