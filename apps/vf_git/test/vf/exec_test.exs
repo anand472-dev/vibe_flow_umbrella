@@ -28,6 +28,17 @@ defmodule Vf.ExecTest do
     assert String.trim(out) == canonical(dir)
   end
 
+  test "a :cd that is not a directory is an error, and nothing is spawned" do
+    missing = Path.join(System.tmp_dir!(), "vf_exec_missing_#{System.unique_integer([:positive])}")
+    file = Path.join(System.tmp_dir!(), "vf_exec_file_#{System.unique_integer([:positive])}")
+    File.write!(file, "")
+    on_exit(fn -> File.rm(file) end)
+
+    assert {:error, {:spawn, message}} = Exec.run(@sh, ["-c", "pwd -P"], cd: missing)
+    assert message =~ missing
+    assert {:error, {:spawn, _message}} = Exec.run(@sh, ["-c", "pwd -P"], cd: file)
+  end
+
   test ":env passes variables to the process" do
     assert {:ok, {out, 0}} = Exec.run(@sh, ["-c", "printf %s \"$VF_TEST_X\""], env: [{"VF_TEST_X", "value"}])
 
