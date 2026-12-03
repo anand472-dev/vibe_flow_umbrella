@@ -41,6 +41,19 @@ defmodule Vf.Forge.StubTest do
     end
   end
 
+  test "each stub names the forge CLI it would use" do
+    assert GitHub.cli() == {"gh", "2.93.0"}
+    assert Gitea.cli() == {"tea", "0.16.0"}
+    assert Forgejo.cli() == {"tea", "0.16.0"}
+    assert GitLab.cli() == {"glab", "1.0.0"}
+  end
+
+  test "IF-6: the auth probe refuses with not_available" do
+    for stub <- @stubs do
+      assert stub.auth_probe(:state, "token") == {:error, {:not_available, "the #{stub.flavour()} adapter is not built in this build"}}
+    end
+  end
+
   test "each stub serves its own flavour" do
     assert {Gitea.flavour(), Forgejo.flavour(), GitHub.flavour(), GitLab.flavour()} ==
              {:gitea, :forgejo, :github, :gitlab}

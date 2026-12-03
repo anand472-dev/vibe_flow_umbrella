@@ -1,6 +1,6 @@
 # vf_cli: design
 
-Status: design, 2026-12-02. Covers the `vf doctor` command only. The other commands of vf_cli are not designed here. Nothing is built: vf_cli is not in this repository yet.
+Status: design and code, 2026-12-02. Covers the `vf doctor` command only. The other commands of vf_cli are not designed here. The doctor code is in `apps/vf_cli` (uncommitted). The command-line entry (argv parsing into an escript or mix task) is not built: `Vf.CLI.Doctor.main/4` is its seam, and it returns the exit code, stdout and stderr.
 
 Sources: the handover and the implementation of `vf doctor` in the earlier Elixir build (`vf_umbrella`: `docs/handover/vf_doctor.md`, `apps/vf_cli/lib/vf/cli/doctor.ex`, its tests), and that build's REQUIREMENTS F-12 (C14). Where this build differs, §7 says so and gives the reason.
 
@@ -39,6 +39,7 @@ vf doctor [--probe]
 - 127 is the only place a missing tool gives that code (R7).
 - WARN never changes the exit code (DR-I6).
 - When git is missing, doctor prints that one FAIL line and exits 127 at once. Nothing else can run without git.
+- When a required tool is missing (127) and another check FAILs, the exit code is 127 (D-doctor-exit).
 
 ## 5. Checks
 
@@ -68,7 +69,7 @@ Checks run in the order below. Each check is independent of the others, except w
 ### 5.4 Delivery
 
 - **Sinks.** `Vf.Config.sinks/1` reads the user file. Each sink is PASS `sink <key> (<kind>)`. Each warning, such as an unsupported kind, is WARN.
-- **Transporter sinks.** A sink of kind `transporter` declares an argv list, `command`, in the user file (§8.1). The first word must be on PATH: missing is FAIL `transporter sink <key>: command <name> is not on PATH`. A sink with no `command` is FAIL `transporter sink <key> declares no command`. Every transporter sink also gets WARN `the live transporter is not built in this build`.
+- **Transporter sinks.** A sink of kind `transporter` declares an argv list, `command`, in the user file (§8.1). The first word must be on PATH: missing is FAIL `transporter sink <key>: command <name> is not on PATH`. A sink with no valid `command` makes `Vf.Config.sinks/1` fail: doctor prints one FAIL `sinks: <key>: a transporter sink needs a command: a non-empty list of strings`, and lists no other sink (D-doctor-sink-shape). Every transporter sink also gets WARN `transporter sink <key>: the live transporter is not built in this build`.
 - **Delivery backlog.** The spool and the sinks' queue are not built in this build. One WARN: `delivery backlog: not built in this build`.
 - **vfd.** The delivery daemon is outside this repository. One WARN: `vfd: not built in this build`.
 
@@ -76,14 +77,14 @@ Checks run in the order below. Each check is independent of the others, except w
 
 These checks run only when the policy loaded, the repository has a remote named `origin`, and the remote is a forge that detection recognises. Otherwise there are no forge lines.
 
-1. The URL of `remote.origin.url` is read through `Vf.Git.Wrapper`. It is parsed with `Vf.Forge.parse_remote/1`.
+1. The URL of the `origin` remote is read with `Vf.Forge.Wrapper.remote_url/1`, which reads it through `Vf.Git.Wrapper`. It is parsed with `Vf.Forge.parse_remote/1`.
 2. The flavour is detected with `Vf.Forge.detect/2`. The hint is `Vf.Forge.flavour_from_name/1` of `forge.flavour`, so the policy wins over the known hosts.
 3. The adapter for the flavour is looked up in the registry (§8.2).
    - No adapter registered: WARN `forge <host>: no <flavour> adapter is registered; not checked`.
    - A stub adapter: WARN `forge <host>: the <flavour> adapter is not built in this build; not checked` (D-doctor-stub).
-4. **Forge CLI** (only when `forge.transport` is `cli`). The adapter's CLI binary and minimum version come from its `cli/0` function (§8.2). In this build the cli transport is a stub, so this is WARN `forge <host>: the cli transport is not built in this build; the forge CLI is not checked` (D-doctor-cli).
+4. **Forge CLI** (only when `forge.transport` is `cli`). The adapter's CLI binary and minimum version come from its `cli/0` function (§8.2). The binary is searched on PATH, and its `--version` is compared with the minimum. Missing: WARN `forge <host>: <binary> is not on PATH; install <binary> <minimum> or later`. Older: WARN `forge <host>: <binary> <version> is older than the minimum <minimum>`. The cli transport is not built (it refuses every call), so this line reports what the transport will need, and nothing runs through the CLI yet (D-doctor-cli).
 5. **Token** (only when `forge.transport` is `api`). The variable is `forge.token_env` (default `VF_FORGE_TOKEN`). Unset or empty: FAIL `<name> is not set; the api transport for <host> needs a token`. Set: PASS `<name> is set for <host>`. No token line is printed for the cli transport, because the forge CLI reads its own credentials (D-doctor-token).
-6. **Probe** (only with `--probe`). The probe makes one GET of the auth endpoint through the api transport, whatever `forge.transport` says (vf_interface §5.5). A probe for a stub adapter is WARN `forge <host>: the auth probe is not built in this build`. A refusal is FAIL `forge <host> refused the token in <name>`. Any other failure is FAIL with the adapter's message, which never holds a token.
+6. **Probe** (only with `--probe`). The probe makes one GET of the auth endpoint through the api transport, whatever `forge.transport` says (vf_interface §5.5). The adapter's `auth_probe/2` makes it, with the token value doctor read from its environment (D-doctor-probe-token). A probe for a stub adapter is WARN `forge <host>: the auth probe is not built in this build`. A refusal is FAIL `forge <host> refused the token in <name>`. Any other failure is FAIL with the adapter's message, which never holds a token.
    - Without `--probe`, no network request is made (DR-I2).
 
 ### 5.6 Summary
@@ -125,9 +126,9 @@ Doctor cannot be built until these exist. They are listed here, so each owner ca
 
 - `Vf.Forge.Registry.lookup/2` returns `{:ok, adapter}` for a flavour, or `{:error, {:unsupported, message}}` when none is registered.
 - The adapter's plain contract (not a callback) gains two functions:
-  - `cli/0` returns `{binary, minimum_version}`, for example `{"gh", "2.40.0"}`.
-  - `auth_probe/1` takes the adapter's handle state and returns `:ok` or `{:error, forge_error()}`.
-- Every stub returns `{"<cli>", "<minimum>"}` from `cli/0`, and `{:error, {:not_available, _}}` from `auth_probe/1`. A stub is therefore recognised by its refusal, not by a flag.
+  - `cli/0` returns `{binary, minimum_version}`. The values are GitHub `{"gh", "2.93.0"}`, Gitea and Forgejo `{"tea", "0.16.0"}`, and GitLab `{"glab", "1.0.0"}`. The last is a placeholder (§11).
+  - `auth_probe/2` takes the adapter's handle state and the token value, and returns `:ok` or `{:error, forge_error()}`. The token is an argument, not read from the handle, so the adapter never reads the process environment (D-doctor-probe-token).
+- Every stub returns its `cli/0` value, and `{:error, {:not_available, _}}` from `auth_probe/2`. A stub is therefore recognised by its refusal, not by a flag.
 
 ### 8.3 vf_commit
 
@@ -135,7 +136,7 @@ Doctor cannot be built until these exist. They are listed here, so each owner ca
 
 ### 8.4 vf_git
 
-- `Vf.Git.Wrapper.root/1` and `config_list/2` (already built) serve the repository and origin checks.
+- `Vf.Git.Wrapper.root/1` (already built) serves the repository check. The origin URL is read through `Vf.Forge.Wrapper.remote_url/1` (§5.5 step 1), which uses `Vf.Git.Wrapper`.
 
 ## 9. Tests
 
@@ -172,7 +173,11 @@ Each check is tested with a PATH the test controls, a temporary repository, and 
 | D-doctor-policy | A policy load error is FAIL, and the exit code is 1. |
 | D-doctor-namespace | No namespace in a repository is WARN. |
 | D-doctor-token | The token check runs only for the api transport. |
-| D-doctor-cli | In this build, the forge CLI is WARN, because the cli transport is a stub. |
+| D-doctor-cli | The forge CLI is checked on PATH and by version. A missing or old one is WARN, because the cli transport is not built and nothing runs through the CLI yet. |
+| D-doctor-exit | A missing required tool (127) outranks a FAIL (1). The order is 127, then 1, then 0. |
+| D-doctor-sink-shape | A transporter sink without a valid `command` fails the whole sinks load. Doctor prints one FAIL for it, and no other sink. |
+| D-doctor-probe-token | `auth_probe/2` takes the token value as an argument. The adapter never reads the process environment. |
+| D-doctor-wrapper | The wrapper transport gets no forge line. It runs git-level calls only (access.ex). |
 | D-doctor-stub | A stub adapter is WARN and never FAIL, and it is recognised by its `not_available` refusal. |
 | D-doctor-probe | In this build, the probe is WARN, because no flavour has an auth endpoint yet. |
 | D-doctor-backlog | The spool and vfd are WARN, not built. |
@@ -183,4 +188,4 @@ Each check is tested with a PATH the test controls, a temporary repository, and 
 
 - The name and shape of the transporter sink's `command` field (§8.1).
 - Whether the minimum versions (git 2.54, just 1.58) are the ones this build should require. Both are installed on the development machine.
-- The forge CLI minimum versions. The earlier build's requirements do not name them. Its adapters set them in code (`@min_version`, returned by `cli/0`). This design takes them from `cli/0` as well, so the minimum lives with the adapter that needs it.
+- The forge CLI minimum versions. The earlier build's requirements do not name them. Its Forgejo and GitHub adapters set them in code (`tea` 0.16.0, `gh` 2.93.0), and this design takes them from `cli/0`. The GitLab value (`glab` 1.0.0) has no source: the earlier build has no GitLab adapter. It needs a real value before the GitLab adapter is built.

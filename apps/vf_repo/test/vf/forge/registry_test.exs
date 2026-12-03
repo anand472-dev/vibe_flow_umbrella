@@ -44,6 +44,18 @@ defmodule Vf.Forge.RegistryTest do
              Registry.open(registry, "https://github.com/o/n", :api, @secret)
   end
 
+  test "lookup returns the adapter for a flavour, or unsupported when none is registered" do
+    registry = Registry.register(Registry.with_defaults(), GitHub)
+
+    assert Registry.lookup(registry, :github) == {:ok, GitHub}
+
+    assert Registry.lookup(registry, :gitea) ==
+             {:error, {:unsupported, "no adapter is registered for gitea"}}
+
+    assert {:error, {:unsupported, "no adapter is registered for the host h.example"}} =
+             Registry.lookup(registry, {:unknown, "h.example"})
+  end
+
   test "a remote that does not parse is a usage error from the registry" do
     registry = Registry.register(Registry.with_defaults(), GitHub)
 

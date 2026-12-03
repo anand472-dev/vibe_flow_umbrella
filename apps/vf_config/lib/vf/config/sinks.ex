@@ -43,7 +43,8 @@ defmodule Vf.Config.Sinks do
   defp continue_or_halt({:error, _reason} = error), do: {:halt, error}
 
   defp add_sink(namespace, entry, acc) do
-    with {:ok, name, kind} <- sink_fields(namespace, entry) do
+    with {:ok, name, kind} <- sink_fields(namespace, entry),
+         :ok <- sink_command(namespace <> "." <> name, kind, entry) do
       key = namespace <> "." <> name
 
       cond do
@@ -69,5 +70,22 @@ defmodule Vf.Config.Sinks do
 
   defp sink_fields(namespace, _entry) do
     {:error, {:invalid, "#{namespace}.sinks", "each sink needs a string name and kind"}}
+  end
+
+  # A transporter sink names the program that runs it, as an argv list (design/vf_cli.md §8.1).
+  defp sink_command(key, "transporter", entry) do
+    case Map.get(entry, "command") do
+      [_ | _] = command ->
+        if Enum.all?(command, &(is_binary(&1) and &1 != "")), do: :ok, else: invalid_command(key)
+
+      _other ->
+        invalid_command(key)
+    end
+  end
+
+  defp sink_command(_key, _kind, _entry), do: :ok
+
+  defp invalid_command(key) do
+    {:error, {:invalid, key, "a transporter sink needs a command: a non-empty list of strings"}}
   end
 end

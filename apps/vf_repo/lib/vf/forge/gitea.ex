@@ -4,5 +4,5 @@ defmodule Vf.Forge.Gitea do
   as not available, and vf_repo never reaches the forge through it.
   """
 
-  use Vf.Forge.Stub, flavour: :gitea
+  use Vf.Forge.Stub, flavour: :gitea, cli: {"tea", "0.16.0"}
 end

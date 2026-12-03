@@ -4,5 +4,5 @@ defmodule Vf.Forge.GitHub do
   as not available, and vf_repo never reaches the forge through it.
   """
 
-  use Vf.Forge.Stub, flavour: :github
+  use Vf.Forge.Stub, flavour: :github, cli: {"gh", "2.93.0"}
 end

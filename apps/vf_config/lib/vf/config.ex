@@ -55,6 +55,13 @@ defmodule Vf.Config do
   def source_of(%Policy{sources: sources}, key), do: Map.get(sources, key, :default)
 
   @doc """
+  Returns the tagged value of a key in a policy, or `nil` when the key is unset. A key that is
+  not in the policy is also `nil`.
+  """
+  @spec value(Policy.t(), String.t()) :: value()
+  def value(%Policy{values: values}, key), do: Map.get(values, key)
+
+  @doc """
   Returns the git backend for a command: `git.backend.<command>` when set, then
   `git.backend`, then `:wrapper` (invariant I6).
   """
