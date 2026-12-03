@@ -22,6 +22,14 @@ defmodule Vf.InterruptTest do
     refute_received {:halt, _status}
   end
 
+  test "count gives the number of interrupts recorded", %{server: server} do
+    assert Interrupt.count(server) == 0
+    Interrupt.interrupt(server)
+    assert Interrupt.count(server) == 1
+    Interrupt.interrupt(server)
+    assert Interrupt.count(server) == 2
+  end
+
   test "the second interrupt halts with status 130", %{server: server} do
     assert Interrupt.interrupt(server) == :interrupted
     assert Interrupt.interrupt(server) == :halted
