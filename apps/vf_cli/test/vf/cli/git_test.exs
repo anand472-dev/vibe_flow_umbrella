@@ -7,19 +7,18 @@ defmodule Vf.CLI.GitTest do
   alias Vf.CLI.Git
   alias Vf.Git.Wrapper
 
-  @refused "vf git: the cli git backend is not built in this build\n"
-
   setup do
     %{repo: repo()}
   end
 
   defp env, do: %{"HOME" => tmp("home"), "XDG_CONFIG_HOME" => tmp("xdg")}
 
-  test "vf git always runs on the cli backend, which refuses in this build, with exit 2", ctx do
-    assert run_action(Git, ["git", "status"], ctx.repo, env()) == {2, "", @refused}
+  test "vf git runs on the wrapper backend, and its output is the output of the run", ctx do
+    assert {0, out, ""} = run_action(Git, ["git", "status"], ctx.repo, env())
+    assert out =~ "On branch"
   end
 
-  test "the refused run records a trace and a command, with the arguments", ctx do
+  test "the run records a trace and a command, with the arguments", ctx do
     run_action(Git, ["git", "status"], ctx.repo, env())
 
     assert_received {:batch,
@@ -28,9 +27,80 @@ defmodule Vf.CLI.GitTest do
                        %{
                          data:
                            {:command,
-                            %{result: :error, exit_code: 2, command: ["vf", "git", "status"]}}
+                            %{result: :pass, exit_code: 0, command: ["vf", "git", "status"]}}
                        }
                      ]}
+  end
+
+  test "a git call that exits non-zero exits 2 with git's output, and is recorded as an error",
+       ctx do
+    assert {2, "", err} =
+             run_action(Git, ["git", "rev-parse", "--verify", "no-such-ref"], ctx.repo, env())
+
+    assert err =~ "vf git: git exited with 128: "
+
+    assert_received {:batch,
+                     [
+                       %{kind: :trace},
+                       %{data: {:command, %{result: :error, exit_code: 2}}}
+                     ]}
+  end
+
+  describe "refusal/1" do
+    @refused "vf git: not available yet\n"
+
+    test "push is refused with the not-available-yet wording, whatever follows it" do
+      assert Git.refusal(["git", "push"]) == @refused
+      assert Git.refusal(["git", "push", "origin", "main"]) == @refused
+    end
+
+    test "push is refused behind each global option, with or without its value" do
+      for globals <- [
+            ["-C", "dir"],
+            ["-C", "push"],
+            ["-c", "user.name=vf"],
+            ["--git-dir", "dir"],
+            ["--git-dir=dir"],
+            ["--work-tree", "dir"],
+            ["--work-tree=dir"],
+            ["--namespace", "ns"],
+            ["--namespace=ns"],
+            ["--config-env", "user.name=VF_NAME"],
+            ["--config-env=user.name=VF_NAME"],
+            ["--no-pager"],
+            ["-P"],
+            ["-p"],
+            ["--paginate"],
+            ["--bare"],
+            ["--no-replace-objects"],
+            ["--exec-path=dir"],
+            ["--exec-path"],
+            ["--literal-pathspecs"],
+            ["-C", "dir", "-c", "user.name=vf", "--no-pager"],
+            ["--git-dir=dir", "--work-tree", "dir"]
+          ] do
+        assert Git.refusal(["git" | globals] ++ ["push", "origin", "main"]) == @refused,
+               inspect(globals)
+      end
+    end
+
+    test "a value that is consumed is not the subcommand, so status is not refused" do
+      for globals <- [["-C", "dir"], ["-c", "push=x"], ["-C", "push"], ["--git-dir=push"]] do
+        assert Git.refusal(["git" | globals] ++ ["status"]) == nil, inspect(globals)
+      end
+    end
+
+    test "a push that is an argument of another subcommand is not refused" do
+      assert Git.refusal(["git", "status", "push"]) == nil
+      assert Git.refusal(["git", "--no-pager", "log", "push"]) == nil
+    end
+
+    test "any other argument list is not refused" do
+      assert Git.refusal(["git", "status"]) == nil
+      assert Git.refusal(["git", "-C"]) == nil
+      assert Git.refusal(["git"]) == nil
+      assert Git.refusal(["push", "origin"]) == nil
+    end
   end
 
   test "no argument is a usage error, and nothing is recorded", ctx do

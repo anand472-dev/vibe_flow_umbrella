@@ -53,11 +53,13 @@ defmodule Vf.Pipeline.Repo do
     end
   end
 
-  # An origin that cannot be read counts as no origin, as an unset one does.
+  # The origin is read from the local config only, so a global remote.origin.url does not change the
+  # id of a repository. The last entry is the value `git config --get` gives. An origin that cannot be
+  # read counts as no origin, as an unset one does.
   defp origin(%__MODULE__{backend: backend, handle: handle}) do
-    case backend.config_get(handle, "remote.origin.url") do
-      {:ok, url} -> url
-      _error -> nil
+    case backend.config_list(handle, "^remote\\.origin\\.url$") do
+      {:ok, [_ | _] = entries} -> entries |> List.last() |> elem(1)
+      _unset_or_error -> nil
     end
   end
 end

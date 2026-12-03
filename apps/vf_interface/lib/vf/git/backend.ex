@@ -69,7 +69,8 @@ defmodule Vf.Git.Backend do
   @callback detach(handle :: handle(), commit :: String.t()) :: :ok | {:error, term()}
   @callback cherry_pick(handle :: handle(), commit :: String.t()) :: {:ok, String.t()} | {:error, term()}
 
-  # The planned surface. `config_get` and `config_set` use the local config, as `config_list` does.
+  # The planned surface. `config_get` reads the effective config (local, then global).
+  # `config_set` and `config_list` use the local config.
   @callback config_get(handle :: handle(), key :: String.t()) ::
               {:ok, String.t() | nil} | {:error, error()}
   @callback config_set(handle :: handle(), key :: String.t(), value :: String.t()) ::

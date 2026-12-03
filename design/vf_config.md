@@ -353,7 +353,7 @@ Rules:
 - `git.backend` accepts `wrapper` (the default) or `cli`. Any other value, including `git2`, is `{:invalid}` at load.
 - `git.backend.<command>` overrides `git.backend` for one command. Resolution order: the command key, then the global key, then `wrapper`. In a policy file it is written as a literal dotted key at the top level, such as `"git.backend.status": "cli"`, because `git.backend` holds a value and cannot also be an object (D21).
 - `cli` is accepted by config. In this build, the `cli` implementation refuses every call, so a command that selects it exits 2 with a message naming the backend. Nothing falls back to another backend.
-- `vf git` always uses the `cli` backend. In this build it therefore exits 2.
+- `vf git` always uses the `wrapper` backend, whatever the keys say (D9). It runs git and records the call. Its `push` subcommand is refused with exit 2, and nothing runs (D9).
 
 Reason: the wrapper is the only working backend. The `cli` backend is a stub until it is built, and a silent fallback would hide the difference.
 
@@ -499,7 +499,7 @@ Each decision was taken by the owner on the date given, unless marked as a desig
 - **D6. Entry points (2026-12-02).** `load(repo_root, user_file, env)`, `namespace(repo_root)`, and `sinks(user_file)`.
 - **D7. The pipeline resolves policy once (2026-12-02).** It passes the result down. Other apps do not depend on vf_config.
 - **D8. `vf_repo` does not depend on vf_config (2026-12-02).** The branch-name check takes the pattern as an argument.
-- **D9. `vf git` exits 2 in this build (2026-12-02).** It always uses the `cli` backend, which refuses every call.
+- **D9. `vf git` runs git through the wrapper, and refuses `push` (2026-12-03).** It always uses the `wrapper` backend, and each call is recorded. A `push` subcommand is refused with "vf git: not available yet", exit 2, before the spool opens, so nothing runs. This changes the decision of 2026-12-02, which made `vf git` exit 2 on the `cli` backend.
 - **D10. No dependency on vf_schema (2026-12-02).** The API uses no vf_schema type.
 - **D11. Policy files are JSON (2026-11-30).** The standard library has no TOML parser, and runtime packages beyond the standard library are not allowed.
 - **D12. SHA-256 for fingerprints (2026-11-30).** The standard library has SHA-256, and BLAKE3 is not in the standard library. The digest is cut to 16 hex digits (design choice, §13).
@@ -546,5 +546,5 @@ These defaults were confirmed on 2026-12-02 and stand as written.
 Risks:
 
 - R1. The JSON decoder may not expose the error position (§14). The diagnostics requirement would then be a partial miss.
-- R2. `vf git` is unusable in this build until the `cli` backend exists (D9).
+- R2. `vf git push` is refused in this build, so a push must run outside vf until it is built (D9).
 - R3. Apps that take policy as an argument cannot be built until the pipeline and CLI designs define how they receive it.
