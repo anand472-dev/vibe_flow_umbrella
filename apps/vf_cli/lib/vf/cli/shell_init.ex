@@ -36,7 +36,7 @@ defmodule Vf.CLI.ShellInit do
   @fish ~S"""
   function vf
       set -l vf_cd_file (mktemp)
-      env VF_CD=$vf_cd_file command vf $argv
+      env VF_CD=$vf_cd_file vf $argv
       set -l vf_status $status
       if test -s $vf_cd_file
           if not cd (cat $vf_cd_file)
