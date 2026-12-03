@@ -28,16 +28,26 @@ defmodule Vf.Exec do
   """
   @spec run(String.t(), [String.t()], keyword()) :: result()
   def run(binary, args, opts \\ []) do
-    if Keyword.has_key?(opts, :input) do
-      {:error, :stdin_unsupported}
-    else
-      timeout = Keyword.get(opts, :timeout, @default_timeout)
+    cond do
+      Keyword.has_key?(opts, :input) ->
+        {:error, :stdin_unsupported}
 
-      Vf.Exec.Supervisor
-      |> Task.Supervisor.async_nolink(fn -> exec(binary, args, opts, timeout) end)
-      |> Task.await(:infinity)
+      not directory?(Keyword.get(opts, :cd)) ->
+        # The emulator would print "Could not cd" to stderr for a directory that is missing, so the
+        # check comes first and the error is returned instead.
+        {:error, {:spawn, "cannot change to directory #{Keyword.fetch!(opts, :cd)}"}}
+
+      true ->
+        timeout = Keyword.get(opts, :timeout, @default_timeout)
+
+        Vf.Exec.Supervisor
+        |> Task.Supervisor.async_nolink(fn -> exec(binary, args, opts, timeout) end)
+        |> Task.await(:infinity)
     end
   end
+
+  defp directory?(nil), do: true
+  defp directory?(dir), do: File.dir?(dir)
 
   defp exec(binary, args, opts, timeout) do
     port = Port.open({:spawn_executable, binary}, port_options(args, opts))
