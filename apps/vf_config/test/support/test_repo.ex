@@ -1,4 +1,5 @@
 defmodule Vf.Config.TestRepo do
+  alias Vf.TestRepo.Tmp
   @moduledoc """
   Builds temporary git repositories and user files for the policy tests. Each one is
   removed when its test exits.
@@ -9,7 +10,7 @@ defmodule Vf.Config.TestRepo do
   @doc "Returns a unique path under the system temp directory. Nothing is created."
   @spec tmp_path(String.t()) :: Path.t()
   def tmp_path(name \\ "vf_config") do
-    Path.join(System.tmp_dir!(), "#{name}_#{System.unique_integer([:positive])}_#{System.os_time()}")
+    Tmp.dir("#{name}_")
   end
 
   @doc """

@@ -1,5 +1,6 @@
 defmodule Vf.Git.WrapperTest do
   use ExUnit.Case, async: true
+  alias Vf.TestRepo.Tmp
 
   import ExUnit.Callbacks, only: [on_exit: 1]
 
@@ -307,7 +308,7 @@ defmodule Vf.Git.WrapperTest do
 
   # A directory whose only program is a link to the git on the VM's PATH.
   defp git_only_path do
-    dir = Path.join(System.tmp_dir!(), "vf_git_path_#{System.unique_integer([:positive])}")
+    dir = Tmp.dir("vf_git_path_")
     File.mkdir_p!(dir)
     File.ln_s!(System.find_executable("git"), Path.join(dir, "git"))
     on_exit(fn -> File.rm_rf!(dir) end)
@@ -315,7 +316,7 @@ defmodule Vf.Git.WrapperTest do
   end
 
   defp empty_path do
-    dir = Path.join(System.tmp_dir!(), "vf_git_empty_#{System.unique_integer([:positive])}")
+    dir = Tmp.dir("vf_git_empty_")
     File.mkdir_p!(dir)
     on_exit(fn -> File.rm_rf!(dir) end)
     dir

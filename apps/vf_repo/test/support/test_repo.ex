@@ -1,4 +1,5 @@
 defmodule Vf.Forge.TestRepo do
+  alias Vf.TestRepo.Tmp
   @moduledoc """
   Temporary git repositories for the wrapper tests. Each one is removed when its test exits.
   """
@@ -8,7 +9,7 @@ defmodule Vf.Forge.TestRepo do
   @doc "Creates a repository, with the remote `origin` set to `url` when one is given."
   @spec new(String.t() | nil) :: Path.t()
   def new(origin \\ nil) do
-    root = Path.join(System.tmp_dir!(), "vf_repo_#{System.unique_integer([:positive])}_#{System.os_time()}")
+    root = Tmp.dir("vf_repo_")
     on_exit(fn -> File.rm_rf!(root) end)
     File.mkdir_p!(root)
     git!(root, ["init", "-q", "-b", "master"])

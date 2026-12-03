@@ -1,5 +1,6 @@
 defmodule Vf.Forge.WrapperTest do
   use ExUnit.Case, async: true
+  alias Vf.TestRepo.Tmp
 
   alias Vf.Forge.{Access, TestRepo, Wrapper}
 
@@ -24,7 +25,7 @@ defmodule Vf.Forge.WrapperTest do
   end
 
   test "a path that is not a repository gives a usage error" do
-    dir = Path.join(System.tmp_dir!(), "vf_repo_not_a_repo_#{System.unique_integer([:positive])}")
+    dir = Tmp.dir("vf_repo_not_a_repo_")
     File.mkdir_p!(dir)
     on_exit(fn -> File.rm_rf!(dir) end)
 

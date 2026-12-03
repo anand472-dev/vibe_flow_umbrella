@@ -1,4 +1,5 @@
 defmodule Vf.CLI.TestSupport do
+  alias Vf.TestRepo.Tmp
   @moduledoc """
   The helpers of the doctor tests: temporary repositories, a PATH directory of fake tools, the
   environment a doctor run is given, and the user file it reads. Everything is removed when the
@@ -15,7 +16,7 @@ defmodule Vf.CLI.TestSupport do
   @doc "Returns a fresh temporary directory, removed when the test exits."
   @spec tmp(String.t()) :: Path.t()
   def tmp(name) do
-    dir = Path.join(System.tmp_dir!(), "vf_cli_#{name}_#{System.unique_integer([:positive])}")
+    dir = Tmp.dir("vf_cli_#{name}_")
     File.mkdir_p!(dir)
     on_exit(fn -> File.rm_rf!(dir) end)
     # git reports the resolved path, so the tests compare with it (/var is /private/var on macOS).

@@ -2,10 +2,7 @@
 # or changes. Vf.Exec clears the environment of each git process and keeps HOME, so the git
 # processes of the wrapper read this HOME too.
 home =
-  Path.join(
-    System.tmp_dir!(),
-    "vf_sign_home_#{System.unique_integer([:positive])}_#{System.os_time()}"
-  )
+  Vf.TestRepo.Tmp.dir("vf_sign_home_")
 
 File.mkdir_p!(home)
 System.put_env("HOME", home)

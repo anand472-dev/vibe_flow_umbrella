@@ -1,5 +1,6 @@
 defmodule Vf.ExecTest do
   use ExUnit.Case, async: false
+  alias Vf.TestRepo.Tmp
 
   alias Vf.Exec
 
@@ -20,7 +21,7 @@ defmodule Vf.ExecTest do
   end
 
   test ":cd sets the working directory" do
-    dir = Path.join(System.tmp_dir!(), "vf_exec_cd_#{System.unique_integer([:positive])}")
+    dir = Tmp.dir("vf_exec_cd_")
     File.mkdir_p!(dir)
     on_exit(fn -> File.rm_rf!(dir) end)
 
@@ -29,8 +30,8 @@ defmodule Vf.ExecTest do
   end
 
   test "a :cd that is not a directory is an error, and nothing is spawned" do
-    missing = Path.join(System.tmp_dir!(), "vf_exec_missing_#{System.unique_integer([:positive])}")
-    file = Path.join(System.tmp_dir!(), "vf_exec_file_#{System.unique_integer([:positive])}")
+    missing = Tmp.dir("vf_exec_missing_")
+    file = Tmp.dir("vf_exec_file_")
     File.write!(file, "")
     on_exit(fn -> File.rm(file) end)
 

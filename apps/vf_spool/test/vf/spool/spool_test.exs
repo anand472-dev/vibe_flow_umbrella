@@ -1,5 +1,6 @@
 defmodule Vf.SpoolTest do
   use ExUnit.Case, async: true
+  alias Vf.TestRepo.Tmp
 
   alias Vf.Schema.Envelope
   alias Vf.Spool
@@ -12,14 +13,12 @@ defmodule Vf.SpoolTest do
   # repository, the home directory or a state directory. The directory is removed when the test
   # ends, including any directory a test made read-only.
   setup do
-    dir = Path.join(System.tmp_dir!(), "vf_spool-" <> random_name())
+    dir = Tmp.dir("vf_spool")
     File.mkdir_p!(dir)
     on_exit(fn -> remove_tree(dir) end)
 
     %{tmp_dir: dir}
   end
-
-  defp random_name, do: :crypto.strong_rand_bytes(8) |> Base.encode16(case: :lower)
 
   defp remove_tree(dir) do
     [dir | Path.wildcard(Path.join(dir, "**"), match_dot: true)]

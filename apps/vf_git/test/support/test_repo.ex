@@ -1,4 +1,5 @@
 defmodule Vf.Git.TestRepo do
+  alias Vf.TestRepo.Tmp
   @moduledoc "Temporary git repositories for the wrapper tests, removed when each test exits."
 
   import ExUnit.Callbacks, only: [on_exit: 1]
@@ -61,7 +62,7 @@ defmodule Vf.Git.TestRepo do
   @doc "Returns a path under the system temp directory. Nothing is created."
   @spec tmp_path(String.t()) :: Path.t()
   def tmp_path(name) do
-    Path.join(System.tmp_dir!(), "#{name}_#{System.unique_integer([:positive])}_#{System.os_time()}")
+    Tmp.dir("#{name}_")
   end
 
   @doc "Returns the backend handle of a repository path, with no environment."

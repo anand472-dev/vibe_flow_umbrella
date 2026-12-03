@@ -1,4 +1,6 @@
 defmodule Vf.Flow.TestRepo do
+  alias Vf.TestRepo.Tmp
+
   @moduledoc """
   Repositories and runs for the flow tests. A repository is made from a template, so a test does not
   build one with git. `fresh/1` gives a path that does not exist yet, and `plain/1`, `empty/1` and
@@ -233,7 +235,9 @@ defmodule Vf.Flow.TestRepo do
   end
 
   defp make_scratch do
-    dir = Path.join(System.tmp_dir!(), "vf_flow_#{System.unique_integer([:positive])}")
+    dir =
+      Tmp.dir("vf_flow_")
+
     File.mkdir_p!(dir)
     real(dir)
   end

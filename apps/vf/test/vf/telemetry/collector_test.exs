@@ -4,7 +4,7 @@ defmodule Vf.Telemetry.CollectorTest do
   alias Vf.Telemetry.Collector
 
   setup do
-    name = :"collector_#{System.unique_integer([:positive])}"
+    name = :"collector_#{Base.url_encode64(:crypto.strong_rand_bytes(9), padding: false)}"
     start_supervised!({Collector, name: name})
 
     %{server: name}

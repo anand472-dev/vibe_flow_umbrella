@@ -5,7 +5,7 @@ defmodule Vf.InterruptTest do
 
   setup do
     test_pid = self()
-    name = :"interrupt_#{System.unique_integer([:positive])}"
+    name = :"interrupt_#{Base.url_encode64(:crypto.strong_rand_bytes(9), padding: false)}"
     halt = fn status -> send(test_pid, {:halt, status}) end
     start_supervised!({Interrupt, name: name, halt: halt})
 

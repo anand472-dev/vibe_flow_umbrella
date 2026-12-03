@@ -1,19 +1,19 @@
 defmodule Vf.Schema.SpoolTest do
   use ExUnit.Case, async: true
+  alias Vf.TestRepo.Tmp
 
   # S-8 to S-11 run against a fresh directory per test. The layout golden fixture is the
   # record of what migrate/1 creates on an empty spool (S-11).
 
   alias Vf.Schema.Spool
 
-  @moduletag :tmp_dir
   @fixtures Path.expand("../../fixtures/spool", __DIR__)
   @supported length(Spool.migrations())
 
   setup context do
-    # ExUnit keeps tmp_dir after the run, so each test removes its own directory.
-    on_exit(fn -> File.rm_rf!(context.tmp_dir) end)
-    %{spool: Path.join(context.tmp_dir, "spool")}
+    dir = Tmp.dir(context.test)
+    File.mkdir_p!(dir)
+    %{spool: Path.join(dir, "spool")}
   end
 
   defp read_schema(spool) do

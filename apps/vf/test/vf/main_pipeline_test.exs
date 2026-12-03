@@ -1,6 +1,7 @@
 defmodule Vf.MainPipelineTest do
   # async: false, because capture_io(:stderr) swaps the standard error device for the whole VM.
   use ExUnit.Case, async: false
+  alias Vf.TestRepo.Tmp
 
   import ExUnit.CaptureIO
 
@@ -14,7 +15,7 @@ defmodule Vf.MainPipelineTest do
   # test reads or writes the real state of the machine.
   setup do
     scratch =
-      Path.join(System.tmp_dir!(), "vf_main_pipeline_#{System.unique_integer([:positive])}")
+      Tmp.dir("vf_main_pipeline_")
 
     on_exit(fn -> File.rm_rf!(scratch) end)
 

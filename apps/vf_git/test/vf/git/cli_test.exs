@@ -1,5 +1,6 @@
 defmodule Vf.Git.CLITest do
   use ExUnit.Case, async: true
+  alias Vf.TestRepo.Tmp
 
   alias Vf.Git.{Backend, CLI}
 
@@ -15,7 +16,7 @@ defmodule Vf.Git.CLITest do
   end
 
   test "every callback refuses with not_available" do
-    handle = Backend.handle("/tmp/not-a-repository")
+    handle = Backend.handle(Tmp.dir("not-a-repository"))
 
     results = [
       CLI.status(handle),
@@ -51,7 +52,7 @@ defmodule Vf.Git.CLITest do
       CLI.commit_index_signed(handle, nil, "vf: message", ["--no-gpg-sign"]),
       CLI.commit_signature(handle, "HEAD"),
       CLI.index_tree(handle),
-      CLI.worktree_tree(handle, "/tmp/scratch-index"),
+      CLI.worktree_tree(handle, Tmp.dir("scratch-index")),
       CLI.run(handle, ["status"])
     ]
 

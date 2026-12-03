@@ -1,5 +1,6 @@
 defmodule Vf.Sign.FlagTest do
   use ExUnit.Case, async: true
+  alias Vf.TestRepo.Tmp
 
   alias Vf.Git.{Backend, Wrapper}
   alias Vf.Sign
@@ -10,9 +11,7 @@ defmodule Vf.Sign.FlagTest do
     test "on is -S and off is --no-gpg-sign, and neither reads git" do
       # The path is not a directory, so any git call would fail.
       no_repo =
-        Backend.handle(
-          Path.join(System.tmp_dir!(), "vf_sign_no_repo_#{System.unique_integer([:positive])}")
-        )
+        Backend.handle(Tmp.dir("vf_sign_no_repo_"))
 
       assert {:ok, ["-S"]} = Sign.commit_tree_flag(Wrapper, no_repo, :on)
       assert {:ok, ["--no-gpg-sign"]} = Sign.commit_tree_flag(Wrapper, no_repo, :off)

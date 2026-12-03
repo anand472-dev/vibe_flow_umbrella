@@ -24,6 +24,7 @@ defmodule VfSchema.MixProject do
   # Test tooling only. The property tests are seeded in-test generators, so no stream_data.
   defp deps do
     [
+      {:vf_testrepo, in_umbrella: true, only: :test},
       {:excoveralls, "~> 0.18", only: [:dev, :test], runtime: false}
     ]
   end
