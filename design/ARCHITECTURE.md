@@ -6,7 +6,7 @@ The text below is copied unchanged. The changes adopted in this design are liste
 
 ## 1. Shape
 
-One umbrella project, `vibe_flow_ex`, with apps grouped by layer. Each app is a boundary that mirrors one Rust chunk group. The 43 Rust crates collapse into 19 apps (ADR-E01, amended 2026-11-30 and 2026-12-01 for `vf_semver`). The Rust crate names stay in the mapping so every spec can be traced.
+One umbrella project, `vibe_flow_ex`, with apps grouped by layer. Each app is a boundary that mirrors one Rust chunk group. The 43 Rust crates collapse into 19 apps (ADR-E01, amended 2026-11-30 and 2026-12-01 for `vf_semver`, which 2026-12-03 superseded: see below). The Rust crate names stay in the mapping so every spec can be traced.
 
 Dependencies between apps run one way only. The graph is acyclic and checked by `mix xref graph --format cycles`.
 
@@ -135,4 +135,5 @@ These supersede the sections above where they differ. They are not applied to th
 - §2, `vf_test_mock`: a new test-only app. It holds the transporter fake, `Vf.TestMock.FakeTransporter`, and any other test mock. Each test app that needs a mock depends on it.
 - §3, `Forge`: the behaviour is in `vf_interface`, as the 2026-12-02 changes say. The implementations are in `vf_repo`: the Gitea, Forgejo, GitHub and GitLab adapters (stubs in this build), the api and wrapper transports (built), and `Vf.Forge.Registry`. No `ForgeFactory` is built or planned. The registry does its job.
 - §6 and the changelog: each change writes its changelog entry in its own PR, before merge. This supersedes the order of spec process items h and i.
+- §2: `vf_semver` (added 2026-12-01) is not an app. Its semver computation is in `vf_changelog`, which owns the changelog entries and the release bump (2026-12-03).
 - Backlog: CI that runs the quality gates on every PR. The gates run on the developer's machine until it is built.
