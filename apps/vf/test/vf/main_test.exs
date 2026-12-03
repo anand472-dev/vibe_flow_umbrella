@@ -1,0 +1,73 @@
+defmodule Vf.MainTest do
+  use ExUnit.Case, async: true
+
+  alias Vf.CLI.Doctor
+  alias Vf.Main
+
+  # The commands that are stubs in this build: the ADR-E11 list, with push and finish.
+  # Doctor, help and version are not stubs.
+  @stub_commands ~w(init clone start add unstage commit test status log sync promote delete
+                    integrate overview publish rebase rename update worktree debug flush
+                    shell-init completion policy tag git push finish)
+
+  @commands Enum.sort(["doctor", "help", "version" | @stub_commands])
+
+  # A PATH with no git: doctor stops at its first check, and nothing is probed.
+  @env %{"PATH" => ""}
+
+  defp cwd, do: File.cwd!()
+
+  describe "the commands that are not built" do
+    for command <- @stub_commands do
+      test "#{command} exits 2 with not-available, and nothing on stdout" do
+        assert Main.run([unquote(command)], cwd(), @env) ==
+                 {2, "", "vf #{unquote(command)}: not available in this build\n"}
+      end
+    end
+
+    test "the arguments after a stub command do not change its answer" do
+      assert Main.run(["init", "--anything"], cwd(), @env) ==
+               {2, "", "vf init: not available in this build\n"}
+    end
+  end
+
+  describe "doctor" do
+    test "is delegated to Vf.CLI.Doctor.main/3, with the same code and output" do
+      for args <- [[], ["--probe"], ["--force"]] do
+        assert Main.run(["doctor" | args], cwd(), @env) == Doctor.main(args, cwd(), @env)
+      end
+    end
+  end
+
+  describe "help" do
+    test "prints the command list to stdout and exits 0" do
+      assert {0, out, ""} = Main.run(["help"], cwd(), @env)
+      assert out =~ "usage: vf <command> [arguments]\n"
+
+      for command <- @commands do
+        assert out =~ "\n  #{command}\n"
+      end
+    end
+  end
+
+  describe "version" do
+    test "prints vf and the application version to stdout and exits 0" do
+      assert Main.run(["version"], cwd(), @env) ==
+               {0, "vf #{Mix.Project.config()[:version]}\n", ""}
+    end
+  end
+
+  describe "no arguments" do
+    test "prints the help to stderr and exits 2, with nothing on stdout" do
+      {0, help_out, ""} = Main.run(["help"], cwd(), @env)
+      assert {2, "", ^help_out} = Main.run([], cwd(), @env)
+    end
+  end
+
+  describe "an unknown command" do
+    test "prints its name and the usage to stderr and exits 2" do
+      assert Main.run(["frobnicate"], cwd(), @env) ==
+               {2, "", "vf: unknown command frobnicate\nusage: vf <command> [arguments]\n"}
+    end
+  end
+end
