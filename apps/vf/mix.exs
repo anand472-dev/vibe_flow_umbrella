@@ -22,10 +22,15 @@ defmodule Vf.MixProject do
     [mod: {Vf.Application, []}, extra_applications: [:logger]]
   end
 
+  # The spool is opened by the entry for every pipeline action, and the flow verbs are the
+  # pipeline actions that the entry routes.
   defp deps do
     [
       {:vf_cli, in_umbrella: true},
+      {:vf_flow, in_umbrella: true},
       {:vf_pipeline, in_umbrella: true},
+      {:vf_spool, in_umbrella: true},
+      {:vf_testrepo, in_umbrella: true, only: :test},
       {:excoveralls, "~> 0.18", only: [:dev, :test], runtime: false}
     ]
   end

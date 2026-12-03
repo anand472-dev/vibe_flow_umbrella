@@ -2,9 +2,17 @@ defmodule Vf.Main do
   @moduledoc """
   The `vf` command line and the escript entry point (ADR-E08).
 
-  `run/3` is the pure seam: it takes the arguments, the working directory and the environment,
-  and returns the exit code with stdout and stderr. `main/1` is the only function that halts
-  the VM, so the tests call `run/3`.
+  `run/3` is the pure seam: it takes the arguments, the working directory and the environment.
+  `main/1` is the only function that halts the VM, so the tests call `run/3`.
+
+  What `run/3` returns depends on the command:
+
+    * `doctor`, `overview`, `shell-init`, `help`, `version`, and the usage errors return
+      `{exit, stdout, stderr}`.
+    * The pipeline commands `init`, `start`, `log` and `delete` return the exit code alone. The
+      pipeline prints its own output: the output of the action on standard output when the run
+      passes, and the failures and the config warnings on standard error. A test captures them with
+      `ExUnit.CaptureIO`. `main/1` adds nothing to that output.
 
   `doctor` is `Vf.CLI.Doctor`. `help` (also `--help` and `-h`) and `version` are answered here.
   Every other command of ADR-E11 is a stub that exits 2 with "not available in this build" until
@@ -12,10 +20,16 @@ defmodule Vf.Main do
   """
 
   alias Vf.CLI.{Doctor, Overview, ShellInit}
+  alias Vf.Flow.{Delete, Init, Log, Start}
+  alias Vf.Spool
+  alias Vf.Spool.PathEnv
 
   @usage "usage: vf <command> [arguments]\n"
 
-  @stubs ~w(init clone start add unstage commit test status log sync promote delete integrate
+  # A spool that cannot be opened exits 75, and the message names its path (C04 I4).
+  @spool_failed 75
+
+  @stubs ~w(clone add unstage commit test status sync promote integrate
             publish rebase rename update worktree debug flush completion policy tag git push finish)
 
   @descriptions %{
@@ -56,11 +70,13 @@ defmodule Vf.Main do
 
   @doc """
   Runs `vf` with the arguments `argv` in the directory `cwd` and the environment `env`.
-  Returns the exit code, stdout and stderr. The codes are those of `vf doctor`: 0 ok, 1 a failed
-  check, 2 a usage error or a refusal, 127 a missing tool.
+
+  For a command that is not a pipeline command, it returns `{exit, stdout, stderr}`. The codes are
+  those of `vf doctor`: 0 ok, 1 a failed check, 2 a usage error or a refusal, 127 a missing tool.
+  For `init`, `start`, `log` and `delete` it returns the exit code only (see the moduledoc).
   """
   @spec run([String.t()], Path.t(), %{String.t() => String.t()}) ::
-          {0 | 1 | 2 | 127, String.t(), String.t()}
+          {0 | 1 | 2 | 127, String.t(), String.t()} | non_neg_integer()
   def run([], _cwd, _env), do: {2, "", help()}
   def run(["doctor" | args], cwd, env), do: Doctor.main(args, cwd, env)
   def run(["overview" | args], cwd, env), do: Overview.run(args, cwd, env)
@@ -69,27 +85,66 @@ defmodule Vf.Main do
   def run(["--help" | _args], _cwd, _env), do: {0, help(), ""}
   def run(["-h" | _args], _cwd, _env), do: {0, help(), ""}
   def run(["version" | _args], _cwd, _env), do: {0, version(), ""}
+  def run(["init" | _] = argv, cwd, env), do: run_pipeline(Init, argv, cwd, env)
+  def run(["start" | _] = argv, cwd, env), do: run_pipeline(Start, argv, cwd, env)
+  def run(["log" | _] = argv, cwd, env), do: run_pipeline(Log, argv, cwd, env)
+  def run(["delete" | _] = argv, cwd, env), do: run_pipeline(Delete, argv, cwd, env)
 
   def run([command | _args], _cwd, _env) when command in @stubs,
     do: {2, "", "vf #{command}: not available in this build\n"}
 
-  def run([command | _args], _cwd, _env), do: {2, "", "vf: unknown command #{command}\n" <> @usage}
+  def run([command | _args], _cwd, _env),
+    do: {2, "", "vf: unknown command #{command}\n" <> @usage}
 
   # coveralls-ignore-start
   @doc """
   The escript entry point. It starts the application, runs `run/3` with the current directory
-  and environment, prints stdout and stderr, and halts with the exit code.
+  and environment, prints what it returned, and halts with the exit code.
   """
   @spec main([String.t()]) :: no_return()
   def main(argv) do
     {:ok, _started} = Application.ensure_all_started(:vf)
-    {code, out, err} = run(argv, File.cwd!(), System.get_env())
-    IO.write(out)
-    IO.write(:stderr, err)
-    System.halt(code)
+    System.halt(argv |> run(File.cwd!(), System.get_env()) |> emit())
   end
 
+  defp emit({code, out, err}) do
+    IO.write(out)
+    IO.write(:stderr, err)
+    code
+  end
+
+  defp emit(code), do: code
+
   # coveralls-ignore-stop
+
+  @doc """
+  Runs a pipeline action (`Vf.Pipeline.Action`) in the directory `cwd` with the environment `env`,
+  and returns its exit code. This is the one place where a pipeline action meets the spool.
+
+  It builds the spool's path environment from `env`, opens the writable spool (ADR-E03), runs the
+  action with `run_action/3`, and closes the spool. Every pipeline action opens the writable spool,
+  read-only ones too, because each run records its trace (D2). The spool reads no environment (C04).
+
+  A spool that cannot be opened exits 75. The message on standard error names the spool directory,
+  and it names the cause. With no state directory in `env` (`VF_STATE_DIR`, `XDG_STATE_HOME` or
+  `HOME`), there is no spool to name, so the message says which variables to set.
+  """
+  @spec run_pipeline(module(), [String.t(), ...], Path.t(), %{String.t() => String.t()}) ::
+          non_neg_integer()
+  def run_pipeline(action, [name | _] = argv, cwd, env) do
+    case open_spool(path_env(env)) do
+      {:ok, handle} ->
+        try do
+          run_action(action, argv, cwd: cwd, env: env, spool: {Spool, handle})
+        after
+          Spool.close(handle)
+        end
+
+      {:error, detail} ->
+        IO.write(:stderr, "vf #{name}: #{detail}\n")
+        @spool_failed
+    end
+  end
 
   @doc """
   Runs a pipeline action (`Vf.Pipeline.Action`) and returns its exit code. The entry supplies the
@@ -97,8 +152,8 @@ defmodule Vf.Main do
   caller supplies `:cwd`, `:env`, `:spool` and the other `Vf.Pipeline.run/3` options. Without a
   `:spool` a record is refused, so the run exits 75.
 
-  The pipeline prints its own messages on standard error, so this returns the exit code, not the
-  `run/3` triple. No command is routed here yet.
+  The pipeline prints its own messages on standard error, so this returns the exit code. The
+  commands reach it through `run_pipeline/4`, which opens the spool.
   """
   @spec run_action(module(), [String.t()], keyword()) :: non_neg_integer()
   def run_action(action, argv, opts) do
@@ -106,6 +161,49 @@ defmodule Vf.Main do
     opts = Keyword.put(opts, :interrupts, fn -> Vf.Interrupt.count(interrupt) end)
     Vf.Pipeline.run(action, argv, opts)
   end
+
+  defp path_env(env) do
+    %PathEnv{
+      vf_state_dir: setting(env, "VF_STATE_DIR"),
+      xdg_state_home: setting(env, "XDG_STATE_HOME"),
+      local_app_data: setting(env, "LOCALAPPDATA"),
+      home: setting(env, "HOME")
+    }
+  end
+
+  # An empty variable is unset, as an empty XDG_CONFIG_HOME is (Vf.Config.Files).
+  defp setting(env, name) do
+    case Map.get(env, name) do
+      "" -> nil
+      value -> value
+    end
+  end
+
+  defp open_spool(path_env) do
+    case PathEnv.fetch_state_dir(path_env, os()) do
+      :error ->
+        {:error, "no state directory: set VF_STATE_DIR, XDG_STATE_HOME or HOME"}
+
+      {:ok, _state} ->
+        case Spool.open_spool(path_env) do
+          {:ok, handle} ->
+            {:ok, handle}
+
+          {:error, reason} ->
+            dir = Spool.spool_path(path_env)
+            {:error, "cannot open the spool at #{dir}: #{describe_spool_error(reason)}"}
+        end
+    end
+  end
+
+  defp describe_spool_error({:unwritable, _dir, reason}), do: reason
+  defp describe_spool_error({:locked, lock}), do: "locked by another writer (#{lock})"
+
+  defp describe_spool_error({:newer, found, supported}),
+    do: "written by a newer vf (schema #{found}, this vf supports #{supported})"
+
+  # The OS picks between the XDG and the LOCALAPPDATA inputs, as Vf.Spool does.
+  defp os, do: if(match?({:win32, _}, :os.type()), do: :windows, else: :unix)
 
   defp help do
     width = @commands |> Enum.map(&String.length/1) |> Enum.max()
