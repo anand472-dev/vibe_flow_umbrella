@@ -2,13 +2,14 @@ defmodule Vf.Config.GitSourceTest do
   use ExUnit.Case, async: true
 
   alias Vf.Config.{GitSource, TestRepo}
+  alias Vf.Git.Backend
 
   test "namespace_setting is the vf.namespace of .git/config, or nil" do
     root = TestRepo.new()
-    assert GitSource.namespace_setting(Vf.Git.Wrapper, Vf.Git.Backend.handle(root)) == {:ok, nil}
+    assert GitSource.namespace_setting(Vf.Git.Wrapper, Backend.handle(root)) == {:ok, nil}
 
     TestRepo.set_config!(root, "vf.namespace", "acme")
-    assert GitSource.namespace_setting(Vf.Git.Wrapper, Vf.Git.Backend.handle(root)) == {:ok, "acme"}
+    assert GitSource.namespace_setting(Vf.Git.Wrapper, Backend.handle(root)) == {:ok, "acme"}
   end
 
   test "local_pairs maps vf.* names to policy keys and leaves out the namespace" do
@@ -17,7 +18,7 @@ defmodule Vf.Config.GitSourceTest do
     TestRepo.set_config!(root, "vf.commit.max-lines", "7")
     TestRepo.set_config!(root, "vf.commit.message.agent", "claude")
 
-    assert {:ok, pairs} = GitSource.local_pairs(Vf.Git.Wrapper, Vf.Git.Backend.handle(root))
+    assert {:ok, pairs} = GitSource.local_pairs(Vf.Git.Wrapper, Backend.handle(root))
     assert Enum.sort(pairs) == [{"commit.max_lines", "7"}, {"commit.message.agent", "claude"}]
   end
 
@@ -26,10 +27,10 @@ defmodule Vf.Config.GitSourceTest do
     File.mkdir_p!(dir)
     on_exit(fn -> File.rm_rf!(dir) end)
 
-    assert {:error, {:precondition, message}} = GitSource.namespace_setting(Vf.Git.Wrapper, Vf.Git.Backend.handle(dir))
+    assert {:error, {:precondition, message}} = GitSource.namespace_setting(Vf.Git.Wrapper, Backend.handle(dir))
     assert message =~ "git config could not be read"
 
-    assert {:error, {:precondition, message}} = GitSource.repo_policy(Vf.Git.Wrapper, Vf.Git.Backend.handle(dir))
+    assert {:error, {:precondition, message}} = GitSource.repo_policy(Vf.Git.Wrapper, Backend.handle(dir))
     assert message =~ "git state could not be read"
   end
 
@@ -37,6 +38,6 @@ defmodule Vf.Config.GitSourceTest do
     root = TestRepo.new()
     TestRepo.write!(root, ".vibeflow.json", ~s({"namespace": "acme"}))
 
-    assert {:ok, %{json: %{"namespace" => "acme"}}} = GitSource.repo_policy(Vf.Git.Wrapper, Vf.Git.Backend.handle(root))
+    assert {:ok, %{json: %{"namespace" => "acme"}}} = GitSource.repo_policy(Vf.Git.Wrapper, Backend.handle(root))
   end
 end

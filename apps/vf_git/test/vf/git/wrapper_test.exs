@@ -3,7 +3,7 @@ defmodule Vf.Git.WrapperTest do
 
   import ExUnit.Callbacks, only: [on_exit: 1]
 
-  alias Vf.Git.{TestRepo, Wrapper}
+  alias Vf.Git.{Backend, TestRepo, Wrapper}
 
   @notes "refs/notes/vibeflow"
 
@@ -279,7 +279,7 @@ defmodule Vf.Git.WrapperTest do
   describe "the environment's PATH finds git (DR-I4)" do
     test "with a PATH that holds git, the calls run through it" do
       root = TestRepo.new()
-      handle = Vf.Git.Backend.handle(root, %{"PATH" => git_only_path()})
+      handle = Backend.handle(root, %{"PATH" => git_only_path()})
 
       assert {:ok, _top} = Wrapper.root(handle)
       assert {:ok, _sha} = Wrapper.ref_tip(handle, "HEAD")
@@ -287,7 +287,7 @@ defmodule Vf.Git.WrapperTest do
 
     test "with a PATH that holds no git, the calls fail, even though git is on the VM's PATH" do
       root = TestRepo.new()
-      handle = Vf.Git.Backend.handle(root, %{"PATH" => empty_path()})
+      handle = Backend.handle(root, %{"PATH" => empty_path()})
 
       assert {:error, _reason} = Wrapper.root(handle)
       assert {:error, _reason} = Wrapper.ref_tip(handle, "HEAD")
@@ -295,7 +295,7 @@ defmodule Vf.Git.WrapperTest do
 
     test "a transaction and a patch id run git through the given PATH" do
       root = TestRepo.new()
-      handle = Vf.Git.Backend.handle(root, %{"PATH" => git_only_path()})
+      handle = Backend.handle(root, %{"PATH" => git_only_path()})
       head = TestRepo.git!(root, ["rev-parse", "HEAD"]) |> String.trim()
 
       {:ok, tx} = Wrapper.ref_tx(handle)
@@ -321,7 +321,7 @@ defmodule Vf.Git.WrapperTest do
     dir
   end
 
-  defp h(path), do: Vf.Git.Backend.handle(path)
+  defp h(path), do: Backend.handle(path)
 
   # Writes a file in a new commit on the current branch, and returns the commit id.
   defp add_commit(root, name) do

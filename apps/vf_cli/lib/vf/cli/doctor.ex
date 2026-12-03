@@ -14,6 +14,7 @@ defmodule Vf.CLI.Doctor do
   alias Vf.CLI.Doctor.{Delivery, Forge, Tools}
   alias Vf.Config
   alias Vf.Config.Loaded
+  alias Vf.Git.Backend
   alias Vf.Git.Wrapper, as: GitWrapper
 
   @usage "usage: vf doctor [--probe]\n"
@@ -80,7 +81,7 @@ defmodule Vf.CLI.Doctor do
   # The repository root, nil outside a repository, or :broken when a `.git` is there but git
   # cannot read it. The policy is then not checked (DR-I5).
   defp repository(cwd, env) do
-    case GitWrapper.root(Vf.Git.Backend.handle(cwd, env)) do
+    case GitWrapper.root(Backend.handle(cwd, env)) do
       {:ok, root} -> {root, [{:pass, "repository #{root}"}]}
       {:error, _reason} -> unreadable_or_outside(cwd)
     end

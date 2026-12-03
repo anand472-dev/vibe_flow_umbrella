@@ -6,6 +6,7 @@ defmodule Vf.Config.Loader do
   """
 
   alias Vf.Config.{Document, Dotenv, Files, Flow, GitSource, Key, Layer, Loaded, Runtime}
+  alias Vf.Git.Backend
 
   @doc """
   Loads the policy of a repository. A `nil` root means no repository: only the
@@ -140,7 +141,7 @@ defmodule Vf.Config.Loader do
   defp namespace_and_repo(nil, _env, _backend), do: {:ok, nil, nil}
 
   defp namespace_and_repo(root, env, backend) do
-    handle = Vf.Git.Backend.handle(root, env)
+    handle = Backend.handle(root, env)
 
     with {:ok, git_namespace} <- GitSource.namespace_setting(backend, handle),
          {:ok, repo} <- GitSource.repo_policy(backend, handle),
@@ -193,7 +194,7 @@ defmodule Vf.Config.Loader do
   end
 
   defp local_pairs(nil, _env, _backend), do: {:ok, []}
-  defp local_pairs(root, env, backend), do: GitSource.local_pairs(backend, Vf.Git.Backend.handle(root, env))
+  defp local_pairs(root, env, backend), do: GitSource.local_pairs(backend, Backend.handle(root, env))
 
   defp dotenv_vars(nil), do: {:ok, %{}}
   defp dotenv_vars(root), do: Dotenv.load(root)
