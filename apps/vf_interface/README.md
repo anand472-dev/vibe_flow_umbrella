@@ -22,7 +22,7 @@ None.
 
 ## Tests
 
-`cd apps/vf_interface && mix test` (64 `test` declarations). Minimum coverage: 99 (`coveralls.json`, which skips `test/support/`).
+`cd apps/vf_interface && mix test` (64 `test` declarations). Minimum coverage: 100 (`coveralls.json`, which skips `test/support/`).
 
 ## Design
 

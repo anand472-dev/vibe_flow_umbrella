@@ -19,7 +19,7 @@ None.
 
 ## Tests
 
-Run `mix test` in `apps/vf_waka`. Coverage threshold: `minimum_coverage` 99 in `coveralls.json`.
+Run `mix test` in `apps/vf_waka`. Coverage threshold: `minimum_coverage` 100 in `coveralls.json`.
 
 ## Design
 

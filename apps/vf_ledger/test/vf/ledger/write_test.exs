@@ -14,6 +14,28 @@ defmodule Vf.LedgerWriteTest do
     %{tmp_dir: dir}
   end
 
+  # The wrapper, with `notes_add` refused as git would refuse it.
+  defmodule RefusingAdd do
+    @moduledoc false
+
+    alias Vf.Git.Wrapper
+
+    defdelegate notes_read(handle, notes_ref, commit), to: Wrapper
+    defdelegate notes_list(handle, notes_ref), to: Wrapper
+    defdelegate patch_id(handle, commit), to: Wrapper
+    defdelegate ref_tx(handle), to: Wrapper
+    defdelegate ref_update(tx, reference, new, old), to: Wrapper
+    defdelegate ref_delete(tx, reference, old), to: Wrapper
+    defdelegate ref_commit(tx, message), to: Wrapper
+    defdelegate ref_tip(handle, ref), to: Wrapper
+    defdelegate refs(handle, pattern), to: Wrapper
+
+    def notes_add(_handle, _notes_ref, _commit, _text), do: {:error, :boom}
+  end
+
+  # The ledger of `dir`, on a backend that is the wrapper except that git refuses every note add.
+  defp refusing(dir), do: %Ledger{root: dir, backend: RefusingAdd}
+
   # A repository with a branch `topic` at its HEAD. Returns the commit.
   defp repo(dir) do
     commit = TestRepo.init(dir)
@@ -180,5 +202,32 @@ defmodule Vf.LedgerWriteTest do
 
     assert {:ok, tx} = Ledger.write_in_tx(ledger(dir), tx, bad)
     assert {:error, {:failed, _code, _output}} = Wrapper.ref_commit(tx, "land staged note")
+  end
+
+  test "a refused add of a first note leaves no staging ref", %{tmp_dir: dir} do
+    repo(dir)
+    change = empty_commit(dir, "b")
+
+    assert {:error, {:git, :boom}} =
+             Ledger.stage_note(refusing(dir), attestation(change, "event-1", "0.1.0"))
+
+    assert staging_refs(dir) == []
+  end
+
+  test "a refused add of a second note removes the staging ref it made, and keeps the notes", %{
+    tmp_dir: dir
+  } do
+    repo(dir)
+    first = empty_commit(dir, "b")
+    change = empty_commit(dir, "c")
+    assert {:ok, staged} = Ledger.stage_note(ledger(dir), attestation(first, "event-1", "0.1.0"))
+    assert :ok = land(dir, staged)
+    assert {:ok, notes_tip} = Ledger.tip(ledger(dir))
+
+    assert {:error, {:git, :boom}} =
+             Ledger.stage_note(refusing(dir), attestation(change, "event-2", "0.1.0"))
+
+    assert staging_refs(dir) == []
+    assert {:ok, ^notes_tip} = Ledger.tip(ledger(dir))
   end
 end

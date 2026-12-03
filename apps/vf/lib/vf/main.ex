@@ -9,15 +9,16 @@ defmodule Vf.Main do
 
     * `doctor`, `overview`, `shell-init`, `help`, `version`, and the usage errors return
       `{exit, stdout, stderr}`.
-    * The pipeline commands `init`, `clone`, `start`, `log`, `delete`, `rename`, `promote`, `worktree`,
-      `completion`, `add`, `unstage`, `git`, `debug event`, `policy list` and `policy get` return the exit
-      code alone. The pipeline prints its own output: the output of the action on standard output
-      whenever the action ran, and the failures and the config warnings on standard error. A test
-      captures them with `ExUnit.CaptureIO`. `main/1` adds nothing to that output.
+    * The pipeline commands `init`, `clone`, `start`, `status`, `log`, `delete`, `rename`, `promote`,
+      `worktree`, `completion`, `add`, `unstage`, `git`, `debug event`, `policy list`, `policy get` and
+      `tag --check` return the exit code alone. The pipeline prints its own output: the output of the
+      action on standard output whenever the action ran, and the failures and the config warnings on
+      standard error. A test captures them with `ExUnit.CaptureIO`. `main/1` adds nothing to that output.
 
   `doctor` is `Vf.CLI.Doctor`. `help` (also `--help` and `-h`) and `version` are answered here.
   `policy set`, `policy add` and `policy unset` are refused as not built yet, through `Vf.CLI.Policy`,
-  without the pipeline. `push` and `finish` are refused by design, as "not available yet" (ADR-E11), and
+  without the pipeline. `vf tag` with anything other than `--check` is refused the same way, through
+  `Vf.CLI.Tag.refuse/1`. `push` and `finish` are refused by design, as "not available yet" (ADR-E11), and
   they open no spool and touch no git. `vf git push` is refused the same way, before the pipeline, by
   `Vf.CLI.Git.refusal/1`. Every other command of ADR-E11 is a stub that exits 2 with "not
   available in this build" until its app is built, and `help` marks it "(not built yet)".
@@ -27,9 +28,9 @@ defmodule Vf.Main do
   recorded.
   """
 
-  alias Vf.CLI.{Add, Completion, Doctor, Git, Overview, Policy, ShellInit, Unstage, Worktree}
+  alias Vf.CLI.{Add, Completion, Doctor, Git, Overview, Policy, ShellInit, Tag, Unstage, Worktree}
   alias Vf.CLI.Debug.Event, as: DebugEvent
-  alias Vf.Flow.{Clone, Delete, Init, Log, Promote, Rename, Start}
+  alias Vf.Flow.{Clone, Delete, Init, Log, Promote, Rename, Start, Status}
   alias Vf.Spool
   alias Vf.Spool.PathEnv
 
@@ -38,8 +39,8 @@ defmodule Vf.Main do
   # A spool that cannot be opened exits 75, and the message names its path (C04 I4).
   @spool_failed 75
 
-  @stubs ~w(commit test status sync integrate
-            publish rebase update flush tag)
+  @stubs ~w(commit test sync integrate
+            publish rebase update flush)
 
   # Refused by design, not stubs (ADR-E11): the refusal names them "not available yet".
   @refused ~w(push finish)
@@ -55,7 +56,7 @@ defmodule Vf.Main do
     "unstage" => "unstage changes",
     "commit" => "commit the staged changes, with a message from an agent",
     "test" => "run the quality gates",
-    "status" => "show the working tree and the state of the flow",
+    "status" => "show the branch model of the flow, with each branch's type, parent, base and worktree",
     "log" => "show the history of the flow",
     "sync" => "sync the long-running branches with their remote",
     "promote" => "promote a change to the next long-running branch",
@@ -72,7 +73,7 @@ defmodule Vf.Main do
     "shell-init" => "print a shell function that moves the shell into new worktrees",
     "completion" => "print the shell completion script",
     "policy" => "list and get the resolved policy (set, add and unset are not built yet)",
-    "tag" => "tag a release",
+    "tag" => "check the release tags with --check (creating tags is not built yet)",
     "git" => "run git through vf",
     "push" => "push a branch",
     "finish" => "finish a topic branch"
@@ -112,7 +113,11 @@ defmodule Vf.Main do
       "usage: vf start TOPIC [--carry]\n  start a topic branch and its worktree; --carry moves the uncommitted tracked changes into it\n",
     "add" => "usage: vf add <path>...\n  stage paths in the index\n",
     "unstage" => "usage: vf unstage <path>...\n  unstage paths, and keep their changes\n",
+    "status" =>
+      "usage: vf status\n  show the branch model of the flow, with each branch's type, parent, base and worktree\n",
     "log" => "usage: vf log\n  show the commits that the topic has and its base does not\n",
+    "tag" =>
+      "usage: vf tag --check\n  check the release tags of the umbrella; creating tags is not built yet\n",
     "promote" => "usage: vf promote\n  promote a change to the next long-running branch\n",
     "delete" =>
       "usage: vf delete TOPIC [-f]\n  delete a topic branch and its worktree; -f abandons it\n",
@@ -164,6 +169,7 @@ defmodule Vf.Main do
   defp dispatch(["init" | _] = argv, cwd, env), do: run_pipeline(Init, argv, cwd, env)
   defp dispatch(["clone" | _] = argv, cwd, env), do: run_pipeline(Clone, argv, cwd, env)
   defp dispatch(["start" | _] = argv, cwd, env), do: run_pipeline(Start, argv, cwd, env)
+  defp dispatch(["status" | _] = argv, cwd, env), do: run_pipeline(Status, argv, cwd, env)
   defp dispatch(["log" | _] = argv, cwd, env), do: run_pipeline(Log, argv, cwd, env)
   defp dispatch(["delete" | _] = argv, cwd, env), do: run_pipeline(Delete, argv, cwd, env)
   defp dispatch(["rename" | _] = argv, cwd, env), do: run_pipeline(Rename, argv, cwd, env)
@@ -189,6 +195,9 @@ defmodule Vf.Main do
     do: run_pipeline(Policy.Get, argv, cwd, env)
 
   defp dispatch(["policy" | _] = argv, _cwd, _env), do: Policy.refuse(argv)
+
+  defp dispatch(["tag", "--check"] = argv, cwd, env), do: run_pipeline(Tag, argv, cwd, env)
+  defp dispatch(["tag" | _] = argv, _cwd, _env), do: Tag.refuse(argv)
 
   defp dispatch([command | _args], _cwd, _env) when command in @stubs,
     do: {2, "", "vf #{command}: not available in this build\n"}

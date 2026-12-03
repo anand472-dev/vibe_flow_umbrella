@@ -262,6 +262,84 @@ defmodule Vf.MainPipelineTest do
     end
   end
 
+  describe "status" do
+    test "prints the branch model of the flow, and records nothing", %{repo: repo, env: env} do
+      init!(repo, env)
+      start!(repo, env)
+
+      assert %{code: 0, out: out, err: ""} = vf(["status"], repo, env)
+      assert out == """
+             BRANCH     TYPE     PARENT  BASE  WORKTREE
+             master     base     -       -     -
+             dev        base     master  -     -
+             feature/x  feature  dev     dev   .wt/feature/x
+             """
+
+      # init and start each write a trace, a flow event and a command; status writes no batch (D2).
+      kinds = env |> recorded() |> Enum.map(& &1.kind)
+      assert kinds == [:trace, :flow, :command, :trace, :flow, :command]
+    end
+
+    test "a repository that vf init has not set up is refused with exit 2, and nothing is recorded",
+         %{repo: repo, env: env} do
+      assert %{code: 2, out: "", err: err} = vf(["status"], repo, env)
+      assert err == "vf status: the repository is not initialized: run init first\n"
+      assert recorded(env) == []
+    end
+
+    test "takes no arguments, and outside a repository it is not in one", %{
+      scratch: scratch,
+      repo: repo,
+      env: env
+    } do
+      init!(repo, env)
+      assert %{code: 2, out: "", err: err} = vf(["status", "x"], repo, env)
+      assert err == "vf status: status takes no arguments\n"
+
+      outside = Path.join(scratch, "outside")
+      File.mkdir_p!(outside)
+      assert %{code: 2, out: "", err: err} = vf(["status"], outside, env)
+      assert err == "vf status: not in a git repository\n"
+    end
+  end
+
+  describe "tag" do
+    test "tag --check passes on a consistent umbrella, prints the report, and records nothing", %{
+      repo: repo,
+      env: env
+    } do
+      umbrella!(repo, "[{:vf_git, path: \"../vf_git\"}]")
+
+      assert %{code: 0, out: out, err: ""} = vf(["tag", "--check"], repo, env)
+      assert out =~ "PASS versions: all apps have a plain version in their mix.exs\n"
+      assert out =~ "PASS dependencies: path dependencies agree with the versions\n"
+      assert recorded(env) == []
+    end
+
+    test "tag --check fails on a mismatched umbrella: exit 1, the report on stdout, and nothing recorded",
+         %{repo: repo, env: env} do
+      umbrella!(repo, "[{:vf_git, \"0.0.9\", path: \"../vf_git\"}]")
+
+      assert %{code: 1, out: out, err: ""} = vf(["tag", "--check"], repo, env)
+      assert out =~ "FAIL dependencies: vf_cli depends on vf_git at 0.0.9, but vf_git is 0.1.0\n"
+      assert recorded(env) == []
+    end
+
+    test "tag with no argument, or anything but --check, is refused with exit 2, and writes nothing",
+         %{repo: repo, env: env} do
+      umbrella!(repo, "[{:vf_git, path: \"../vf_git\"}]")
+
+      # The refusal is answered by the entry, so it is the triple of run/3, and no pipeline runs.
+      for argv <- [["tag"], ["tag", "vf_cli-v0.1.0"], ["tag", "--check", "extra"]] do
+        assert Main.run(argv, repo, env) == {2, "", "vf tag: creating tags is not built yet\n"}
+      end
+
+      refute File.exists?(spool_dir(env))
+      assert TestRepo.git!(repo, ["tag", "--list"]) == ""
+      assert recorded(env) == []
+    end
+  end
+
   describe "delete" do
     test "removes the merged topic, its worktree and its branch", %{repo: repo, env: env} do
       init!(repo, env)
@@ -647,6 +725,49 @@ defmodule Vf.MainPipelineTest do
     assert_received {:stdout, stdout}
     assert is_integer(code)
     %{code: code, out: stdout, err: stderr}
+  end
+
+  # A committed Mix umbrella of two apps. `vf_cli` depends on `vf_git` with the given dependency term,
+  # so the term decides whether the tag check passes. `vf_git` is at version 0.1.0.
+  defp umbrella!(repo, dependency) do
+    write = fn relative, text ->
+      path = Path.join(repo, relative)
+      File.mkdir_p!(Path.dirname(path))
+      File.write!(path, text)
+    end
+
+    write.("mix.exs", """
+    defmodule Umbrella.MixProject do
+      use Mix.Project
+
+      def project, do: [apps_path: "apps", version: "0.1.0", deps: []]
+    end
+    """)
+
+    write.("mix.lock", "%{}\n")
+
+    write.("apps/vf_git/mix.exs", app_mix("vf_git", "[]"))
+    write.("apps/vf_cli/mix.exs", app_mix("vf_cli", dependency))
+
+    TestRepo.git!(repo, ["add", "--all"])
+    TestRepo.git!(repo, ["commit", "-q", "-m", "umbrella"])
+  end
+
+  # The dependencies are read from `defp deps`, as Mix projects write them.
+  defp app_mix(app, deps) do
+    """
+    defmodule #{Macro.camelize(app)}.MixProject do
+      use Mix.Project
+
+      def project do
+        [app: :#{app}, version: "0.1.0", deps: deps()]
+      end
+
+      defp deps do
+        #{deps}
+      end
+    end
+    """
   end
 
   defp init!(repo, env) do

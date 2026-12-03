@@ -206,15 +206,11 @@ defmodule Vf.Ledger do
       {:ok, sha} ->
         {:ok, %Staged{ref: ref, commit: sha, old: old}}
 
-      # coveralls-ignore-start
-      # git accepts the commit that notes_read has just read, so a refused add is not forced from
-      # a test. The staging ref then holds `old`, or does not exist, and it is removed the way
-      # discard/2 removes a staged note.
+      # A refused add leaves the staging ref at `old`, or absent when there is no note yet. It is
+      # removed the way discard/2 removes a staged note.
       {:error, _reason} = error ->
         if old, do: discard(ledger, %Staged{ref: ref, commit: old})
         error
-
-        # coveralls-ignore-stop
     end
   end
 

@@ -18,7 +18,7 @@ The commit-message agents. `Vf.Commit.Agent.Claude`, `Vf.Commit.Agent.Codex` and
 
 ## Tests
 
-`cd apps/vf_commit && mix test` (14 `test` declarations). Minimum coverage: 99 (`coveralls.json`, which skips `test/support/` and `lib/vf/commit/stub.ex`).
+`cd apps/vf_commit && mix test` (14 `test` declarations). Minimum coverage: 100 (`coveralls.json`, which skips `test/support/` and `lib/vf/commit/stub.ex`).
 
 ## Design
 

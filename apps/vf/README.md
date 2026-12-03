@@ -13,9 +13,9 @@ The entry app and the `vf` command. `Vf.Main` parses the command line and routes
 Routes in `Vf.Main.run/3`:
 
 - Built, not pipeline actions: `doctor` (`Vf.CLI.Doctor`), `overview` (`Vf.CLI.Overview`), `shell-init` (`Vf.CLI.ShellInit`), `help`, `--help`, `-h`, `version`.
-- Pipeline actions: `init`, `clone`, `start`, `log`, `delete`, `rename`, `promote` (`Vf.Flow.*`); `add`, `unstage`, `worktree`, `completion`, `debug event`, `policy list`, `policy get` (`Vf.CLI.*`). `git` is routed too, but the `cli` git backend refuses every call in this build, so `vf git` exits 2.
-- `policy set`, `policy add`, `policy unset`: refused as not built yet.
-- Stubs (exit 2, "not available in this build"): `commit`, `test`, `status`, `sync`, `integrate`, `publish`, `rebase`, `update`, `flush`, `tag`.
+- Pipeline actions: `init`, `clone`, `start`, `status`, `log`, `delete`, `rename`, `promote` (`Vf.Flow.*`); `add`, `unstage`, `worktree`, `completion`, `debug event`, `policy list`, `policy get`, `tag --check` (`Vf.CLI.*`). `git` is routed too, but the `cli` git backend refuses every call in this build, so `vf git` exits 2.
+- `policy set`, `policy add`, `policy unset`: refused as not built yet. `tag` with anything other than `--check`: refused as not built yet (`Vf.CLI.Tag.refuse/1`).
+- Stubs (exit 2, "not available in this build"): `commit`, `test`, `sync`, `integrate`, `publish`, `rebase`, `update`, `flush`.
 - Refused (exit 2, "not available yet"): `push`, `finish`.
 - Anything else: exit 2, "unknown command", with the usage text.
 

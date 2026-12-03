@@ -25,7 +25,7 @@ Git access for the umbrella. `Vf.Git.Wrapper` implements the `Vf.Git.Backend` be
 
 ## Tests
 
-`cd apps/vf_git && mix test` (115 `test` declarations, including `test/conformance`). Minimum coverage: 99 (`coveralls.json`, which skips `test/support/`).
+`cd apps/vf_git && mix test` (115 `test` declarations, including `test/conformance`). Minimum coverage: 100 (`coveralls.json`, which skips `test/support/`).
 
 ## Design
 
