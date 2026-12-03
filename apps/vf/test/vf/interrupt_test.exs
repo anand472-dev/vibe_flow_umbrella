@@ -1,0 +1,30 @@
+defmodule Vf.InterruptTest do
+  use ExUnit.Case, async: true
+
+  alias Vf.Interrupt
+
+  setup do
+    test_pid = self()
+    name = :"interrupt_#{System.unique_integer([:positive])}"
+    halt = fn status -> send(test_pid, {:halt, status}) end
+    start_supervised!({Interrupt, name: name, halt: halt})
+
+    %{server: name}
+  end
+
+  test "no interrupt has been recorded at first", %{server: server} do
+    refute Interrupt.interrupted?(server)
+  end
+
+  test "the first interrupt sets the flag and does not halt", %{server: server} do
+    assert Interrupt.interrupt(server) == :interrupted
+    assert Interrupt.interrupted?(server)
+    refute_received {:halt, _status}
+  end
+
+  test "the second interrupt halts with status 130", %{server: server} do
+    assert Interrupt.interrupt(server) == :interrupted
+    assert Interrupt.interrupt(server) == :halted
+    assert_received {:halt, 130}
+  end
+end
