@@ -24,6 +24,11 @@ defmodule Vf.Git.Backend do
   @callback show_file(path :: path(), ref :: String.t(), file :: String.t()) ::
               {:ok, String.t()} | {:error, term()}
   @callback ref_tx(path :: path()) :: {:ok, ref_tx()} | {:error, term()}
+  @callback ref_update(tx :: ref_tx(), reference :: String.t(), new :: String.t(), old :: :absent | String.t()) ::
+              {:ok, ref_tx()} | {:error, term()}
+  @callback ref_delete(tx :: ref_tx(), reference :: String.t(), old :: String.t()) ::
+              {:ok, ref_tx()} | {:error, term()}
+  @callback ref_commit(tx :: ref_tx(), message :: String.t()) :: :ok | {:error, term()}
   @callback notes_read(path :: path(), notes_ref :: String.t(), commit :: String.t()) ::
               {:ok, String.t() | nil} | {:error, term()}
   @callback notes_list(path :: path(), notes_ref :: String.t()) ::
