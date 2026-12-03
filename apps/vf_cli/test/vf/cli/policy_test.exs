@@ -116,12 +116,12 @@ defmodule Vf.CLI.PolicyTest do
              {2, "", "vf policy get: policy: #{reason}\n"}
   end
 
-  test "a read is traced, so its run writes one batch to the spool", ctx do
+  test "a read writes no batch to the spool", ctx do
     assert {0, _out, ""} = list(ctx.repo, policy_env())
-    assert_received {:batch, [_trace]}
+    refute_received {:batch, _batch}
 
     assert {0, _out, ""} = get(ctx.repo, policy_env(), "commit.max_lines")
-    assert_received {:batch, [_trace]}
+    refute_received {:batch, _batch}
   end
 
   test "set, add and unset are refused as not built yet, with exit 2, and nothing is recorded" do

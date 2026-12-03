@@ -22,14 +22,14 @@ defmodule Vf.Flow.StatusTest do
              """
     end
 
-    test "status is read-only: it records its trace and no change", %{scratch: scratch} do
+    test "status is read-only: it writes no batch and no change", %{scratch: scratch} do
       dir = TestRepo.rich(TestRepo.fresh(scratch, "readonly"))
       before = {TestRepo.tip(dir, "dev"), TestRepo.config(dir, "^gitflow\\.")}
 
       assert %{code: 0} = TestRepo.run(Status, ["status"], dir)
 
       assert {TestRepo.tip(dir, "dev"), TestRepo.config(dir, "^gitflow\\.")} == before
-      assert Enum.map(TestRepo.last_batch(), & &1.kind) == [:trace]
+      assert TestRepo.last_batch() == nil
     end
 
     test "a detached worktree has no branch, so it is not listed against a topic", %{

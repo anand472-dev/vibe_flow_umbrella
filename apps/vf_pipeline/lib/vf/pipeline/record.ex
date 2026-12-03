@@ -4,9 +4,8 @@ defmodule Vf.Pipeline.Record do
   frame with one call to the spool (ADR-E03, NFR-E8).
 
   The batch order is the trace, the kind events the action emitted, the `waka` events, and the
-  `command` event last (I1). A state-changing action writes all of them. A read-only action writes its
-  trace alone. A policy write writes no trace (D2). An action that needs no repository and changes
-  nothing writes nothing (I3).
+  `command` event last (I1). A state-changing action writes all of them. A read-only action writes
+  nothing (D2), so it writes no batch at all. A policy write writes no trace (D2).
   """
 
   alias Vf.Config
@@ -14,7 +13,7 @@ defmodule Vf.Pipeline.Record do
   alias Vf.Schema
   alias Vf.Schema.{Envelope, Kinds, UUID}
 
-  # A policy write has a nil mutation, so its name is the only mark it carries.
+  # A policy write records no trace, so its name is the only mark it carries.
   @policy_writes ["policy"]
 
   @doc """
@@ -42,14 +41,11 @@ defmodule Vf.Pipeline.Record do
   end
 
   # A state-changing action writes a command event. Its trace comes unless it is a policy write.
-  # Otherwise a read-only action writes a trace alone, and nothing is written when the action needs
-  # no repository or is a policy write.
-  defp plan(%{mutation: mutation, name: name}) when mutation != nil do
-    {true, name not in @policy_writes}
-  end
+  # A read-only action writes nothing (D2).
+  defp plan(%{mutation: nil}), do: {false, false}
 
-  defp plan(%{name: name, needs: needs}) do
-    {false, name not in @policy_writes and needs != :no_repo}
+  defp plan(%{mutation: _mutation, name: name}) do
+    {true, name not in @policy_writes}
   end
 
   defp with_command(run, trace) do

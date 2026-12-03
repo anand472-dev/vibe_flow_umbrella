@@ -3,12 +3,13 @@ defmodule Vf.Pipeline do
   The one entry point of a command run (C06, D5). A run resolves the repository the action needs,
   preflights, runs the reconcile slot, acts, records, and kicks the flush, in that order. It returns
   the exit code (NFR-E6). It prints the output the action added with `Vf.Pipeline.Cx.say/2` on
-  standard output when the run passes, and the message of a failure on standard error.
+  standard output whenever `act` ran, whatever the exit code, and the message of a failure on
+  standard error.
 
   The event id is minted before `act` (I2), and the command event carries it, so the reflog message
   (`Vf.Pipeline.Reflog`) names the event that recorded the change. A state-changing action records one
   batch frame: the trace, the kind events it emitted, the `waka` events, and the `command` event last
-  (I1). A read-only action records its trace alone (D2).
+  (I1). A read-only action records nothing (D2).
 
   A run that is interrupted before `act` records nothing and exits 130 (PL-3). A first interrupt
   during `act` records an `interrupted` command event and exits 130 (PL-4). A second exits 130 at
@@ -18,7 +19,8 @@ defmodule Vf.Pipeline do
   The run reaches the outside world only through the options of `run/3`, so the entry app supplies
   the real parts and the tests supply fakes:
 
-    * `:spool`: `{module, handle}`, a `Vf.Pipeline.Spool` and its open handle. Without it a record fails.
+    * `:spool`: `{module, handle}`, a `Vf.Pipeline.Spool` and its open handle. Without it a record fails,
+      unless the run writes nothing (a read-only action).
     * `:interrupts`: a function that returns how many interrupts the run has received. Zero is none,
       one is the first, and two or more is a second, as `Vf.Interrupt` counts them (ADR-E06).
     * `:kick`: the flush kick (C05). It is called once after a successful record. Default: nothing.
@@ -28,7 +30,8 @@ defmodule Vf.Pipeline do
     * `:policy`: the resolved policy. Default: loaded for the repository (`Vf.Config.load/3`).
     * `:warnings`: the config load warnings of a policy the caller passes. Each one is printed on
       stderr as a `WARN` line before the action runs. The exit code does not change. Default: none.
-      A run that loads its own policy (`:policy` is nil) prints the warnings of that load the same way.
+      A run that loads its own policy (`:policy` is nil) prints the warnings of that load the same way,
+      and it ignores `:warnings`, so each warning is printed once.
     * `:cwd` and `:env`: the directory and the environment. Defaults: the current directory and the
       process environment.
     * `:actor`: the `Vf.Schema.Actor` of the run. Default: unknown.
@@ -51,13 +54,18 @@ defmodule Vf.Pipeline do
   """
   @spec run(module(), [String.t()], keyword()) :: non_neg_integer()
   def run(action, argv, opts \\ []) do
-    Enum.each(Keyword.get(opts, :warnings, []), &warn/1)
     settings = settings(opts)
+    Enum.each(caller_warnings(settings, opts), &warn/1)
     {code, message, output} = attempt(action, argv, settings, Trace.start(action.name(), argv))
     IO.write(:stderr, message)
-    if code == 0, do: IO.write(output)
+    IO.write(output)
     code
   end
+
+  # The warnings of a policy the caller passes. A run that loads its own policy prints the warnings
+  # of that load in `policy/3`, so the caller's warnings are not printed twice.
+  defp caller_warnings(%{policy: nil}, _opts), do: []
+  defp caller_warnings(_settings, opts), do: Keyword.get(opts, :warnings, [])
 
   @doc """
   Returns `argv` made safe to record: the secret values are redacted, the URL userinfo is stripped,
@@ -176,7 +184,7 @@ defmodule Vf.Pipeline do
     case settings.interrupts.() do
       0 -> record(action, argv, settings, trace, cx, outcome)
       1 -> record(action, argv, settings, trace, cx, {:interrupted, @interrupted, ""})
-      _more -> {@interrupted, "", []}
+      _more -> {@interrupted, "", cx.output}
     end
   end
 
@@ -186,7 +194,6 @@ defmodule Vf.Pipeline do
 
     run = %{
       name: name,
-      needs: action.needs(),
       mutation: action.mutation(),
       argv: argv,
       event_id: cx.event_id,

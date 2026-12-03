@@ -39,7 +39,7 @@ defmodule Vf.Flow.LogTest do
       assert %{code: 0} = TestRepo.run(Log, ["log"], dir)
 
       assert TestRepo.tip(dir, "dev") == before
-      assert Enum.map(TestRepo.last_batch(), & &1.kind) == [:trace]
+      assert TestRepo.last_batch() == nil
     end
   end
 
