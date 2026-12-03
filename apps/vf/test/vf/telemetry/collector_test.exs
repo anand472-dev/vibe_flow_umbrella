@@ -23,6 +23,8 @@ defmodule Vf.Telemetry.CollectorTest do
   end
 
   test "an unknown kind is refused", %{server: server} do
-    assert_raise FunctionClauseError, fn -> Collector.record(server, :trace, "x") end
+    # The kind is built at run time, so the type checker does not flag the unknown literal.
+    unknown = String.to_atom("trace")
+    assert_raise FunctionClauseError, fn -> Collector.record(server, unknown, "x") end
   end
 end
