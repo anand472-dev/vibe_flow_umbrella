@@ -16,6 +16,17 @@ defmodule Vf.PipelineTest do
     %{dir: dir}
   end
 
+  test "config warnings are printed on stderr before the action, and the exit code is unchanged", %{dir: dir} do
+    stderr =
+      capture_io(:stderr, fn ->
+        FakeAction.put(name: "status", needs: :no_repo, mutation: nil)
+        opts = Keyword.merge(base(dir), warnings: ["unknown key foo.bar is ignored"])
+        assert Pipeline.run(FakeAction, ["status"], opts) == 0
+      end)
+
+    assert stderr =~ "WARN unknown key foo.bar is ignored\n"
+  end
+
   defp run(dir, opts \\ []) do
     Pipeline.run(FakeAction, ["commit"], Keyword.merge(base(dir), opts))
   end
