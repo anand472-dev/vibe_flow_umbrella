@@ -5,6 +5,7 @@ defmodule Vf.Flow.CloneTest do
   import ExUnit.CaptureIO
 
   alias Vf.Flow.{Clone, TestRepo}
+  alias Vf.Git.Wrapper
   alias Vf.Pipeline.Cx
   alias Vf.Schema.UUID
 
@@ -27,6 +28,17 @@ defmodule Vf.Flow.CloneTest do
     dir
     |> Vf.TestRepo.git!(["for-each-ref", "--format=%(refname:short)", "refs/heads"])
     |> String.split("\n")
+  end
+
+  # Makes the branch `name` on `source`, with one commit whose tree holds a `.git` entry. Git refuses to
+  # check out a path that is named `.git`, so a checkout of that branch fails. The clone of the default
+  # branch does not touch it, so the clone succeeds.
+  defp dot_git_branch(source, name) do
+    script =
+      ~S{blob=$(echo x | git hash-object -w --stdin) && tree=$(printf '100644 blob %s\t.git\n' "$blob" | git mktree) && commit=$(git commit-tree "$tree" -p HEAD -m "a .git entry") && git update-ref refs/heads/} <>
+        name <> ~S{ "$commit"}
+
+    assert {_out, 0} = System.cmd("sh", ["-c", script], cd: source, stderr_to_stdout: true)
   end
 
   describe "preflight" do
@@ -79,6 +91,69 @@ defmodule Vf.Flow.CloneTest do
 
       assert command.repo =~ ~r/^r:/
       assert command.backend == :wrapper
+    end
+  end
+
+  describe "the checkout of dev" do
+    test "a remote with dev is checked out, and init runs on it", %{
+      scratch: scratch,
+      source: source
+    } do
+      dest = Path.join(scratch, "cloned")
+      Vf.TestRepo.git!(source, ["branch", "dev"])
+      TestRepo.commit_on(source, "dev", "work on dev")
+
+      assert {:ok, :pass, _out} = Clone.act(cx(scratch, ["clone", source, "cloned"]))
+
+      assert {:ok, %{branch: "dev"}} = Wrapper.head(TestRepo.handle(dest))
+      assert TestRepo.tip(dest, "dev") == TestRepo.tip(source, "dev")
+      assert TestRepo.model(dest).initialized
+    end
+
+    test "a remote without dev stays on its default branch, and init runs on it", %{
+      scratch: scratch,
+      source: source
+    } do
+      dest = Path.join(scratch, "cloned")
+
+      assert {:ok, :pass, _out} = Clone.act(cx(scratch, ["clone", source, "cloned"]))
+
+      assert {:ok, %{branch: "main"}} = Wrapper.head(TestRepo.handle(dest))
+      assert TestRepo.model(dest).initialized
+    end
+
+    test "a checkout that git refuses exits 2, keeps the clone, and names the directory", %{
+      scratch: scratch,
+      source: source
+    } do
+      dest = Path.join(scratch, "cloned")
+      dot_git_branch(source, "dev")
+
+      assert %{code: 2, out: "", err: err} =
+               TestRepo.run(Clone, ["clone", source, "cloned"], scratch)
+
+      assert err =~ "vf clone: the clone stays in cloned, but dev could not be checked out: exit "
+      assert err =~ "invalid path '.git'"
+      assert File.dir?(Path.join(dest, ".git"))
+      assert {:ok, %{branch: "main"}} = Wrapper.head(TestRepo.handle(dest))
+    end
+  end
+
+  describe "a failed init" do
+    test "exits 2, keeps the clone, and names the directory", %{scratch: scratch, source: source} do
+      dest = Path.join(scratch, "cloned")
+
+      # The default branch is dev/x, so the clone holds refs/heads/dev/x. Init cannot create refs/heads/dev
+      # beside it, a directory and a branch of the same name, and the create fails.
+      Vf.TestRepo.git!(source, ["branch", "-m", "main", "dev/x"])
+
+      assert %{code: 2, out: "", err: err} =
+               TestRepo.run(Clone, ["clone", source, "cloned"], scratch)
+
+      assert err =~ "vf clone: the clone stays in cloned: "
+      assert err =~ "refs/heads/dev"
+      assert File.dir?(Path.join(dest, ".git"))
+      assert {:ok, %{branch: "dev/x"}} = Wrapper.head(TestRepo.handle(dest))
     end
   end
 

@@ -58,6 +58,9 @@ defmodule Vf.Git.CLI do
   def clone(_handle, _url, _dest), do: refuse()
 
   @impl true
+  def switch(_handle, _branch), do: refuse()
+
+  @impl true
   def add(_handle, _paths), do: refuse()
 
   @impl true

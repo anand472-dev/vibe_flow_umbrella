@@ -62,6 +62,9 @@ defmodule Vf.Git.Backend do
   # Clones `url` into `dest`, which is an absolute path. The handle's path is the directory git runs in.
   @callback clone(handle :: handle(), url :: String.t(), dest :: path()) ::
               {:ok, path()} | {:error, term()}
+  # Makes `branch` the checked-out branch, as `git switch` does. A local branch of that name that does
+  # not exist yet is created from the one remote-tracking branch of that name.
+  @callback switch(handle :: handle(), branch :: String.t()) :: :ok | {:error, term()}
   @callback add(handle :: handle(), paths :: [String.t()]) :: :ok | {:error, term()}
   @callback unstage(handle :: handle(), paths :: [String.t()]) :: :ok | {:error, term()}
   @callback commit(handle :: handle(), message :: String.t(), allow_empty :: boolean()) ::
