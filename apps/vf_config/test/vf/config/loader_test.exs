@@ -290,6 +290,56 @@ defmodule Vf.Config.LoaderTest do
       assert TestLoad.raw(TestLoad.load!(root), "commit.max_lines") == 77
     end
 
+    test "a policy file named with the vf name is read at the root and in .config" do
+      root = TestRepo.new()
+      TestRepo.write!(root, ".vf.json", JSON.encode!(%{"commit" => %{"max_lines" => 66}}))
+      assert TestLoad.raw(TestLoad.load!(root), "commit.max_lines") == 66
+
+      other = TestRepo.new()
+      TestRepo.write!(other, ".config/vf.json", JSON.encode!(%{"commit" => %{"max_lines" => 55}}))
+      assert TestLoad.raw(TestLoad.load!(other), "commit.max_lines") == 55
+    end
+
+    test "a vibeflow name and a vf name in one place are a precondition error" do
+      root = TestRepo.new()
+      TestRepo.write!(root, ".vibeflow.json", "{}")
+      TestRepo.write!(root, ".vf.json", "{}")
+
+      assert {:error, {:precondition, message}} = TestLoad.load(root)
+      assert message == "both .vibeflow.json and .vf.json exist; keep only one of them"
+    end
+
+    test "a vf-named policy file at the base tip is read, not the working copy" do
+      root = TestRepo.new()
+      TestRepo.commit!(root, "policy", %{".vf.json" => JSON.encode!(%{"commit" => %{"max_lines" => 44}})})
+      TestRepo.branch!(root, "feature/x")
+      TestRepo.set_config!(root, "gitflow.branch.feature/x.base", "master")
+      worktree = TestRepo.worktree!(root, "feature/x")
+      TestRepo.write!(worktree, ".vf.json", JSON.encode!(%{"commit" => %{"max_lines" => 999}}))
+
+      assert TestLoad.raw(TestLoad.load!(worktree), "commit.max_lines") == 44
+    end
+
+    test "a user file named with the vf name is read when the vibeflow name is missing" do
+      root = ns_repo()
+      dir = TestRepo.tmp_path("vf_config_vf_user")
+      on_exit(fn -> File.rm_rf!(dir) end)
+      File.mkdir_p!(dir)
+      File.write!(Path.join(dir, "vf.json"), JSON.encode!(%{"acme" => %{"commit" => %{"max_lines" => 33}}}))
+
+      user = Path.join(dir, "vibeflow.json")
+      assert TestLoad.raw(TestLoad.load!(root, %{}, user), "commit.max_lines") == 33
+    end
+
+    test "both user file names are a precondition error" do
+      root = ns_repo()
+      user = TestRepo.user_file!(%{"acme" => %{"commit" => %{"max_lines" => 1}}})
+      File.write!(Path.join(Path.dirname(user), "vf.json"), "{}")
+
+      assert {:error, {:precondition, message}} = TestLoad.load(root, %{}, user)
+      assert message =~ "keep only one"
+    end
+
     test "P-22: a repository that is not a git repository is a precondition error" do
       dir = TestRepo.tmp_path("vf_config_not_repo")
       File.mkdir_p!(dir)

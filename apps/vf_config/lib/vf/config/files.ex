@@ -3,24 +3,39 @@ defmodule Vf.Config.Files do
   Reads policy files: the repository policy file and the user file. A missing file
   is not an error (design A3). Decode errors name the file, and give a line and a
   column when the decoder reports a position.
+
+  A policy file may carry the vibeflow name, which vf writes, or the vf name, which vf
+  also reads (ADR-E12, exception). Only one of the names may exist in a place.
   """
 
   @root_file ".vibeflow.json"
+  @root_vf_file ".vf.json"
   @subdir_file ".config/vibeflow.json"
+  @subdir_vf_file ".config/vf.json"
+  @user_file "vibeflow.json"
+  @user_vf_file "vf.json"
 
-  @doc "The two places a repository policy file may be. Only one may exist."
+  @doc """
+  The places a repository policy file may be, under either name: the vibeflow name and
+  the vf name at the root, then in `.config`. Only one of them may exist.
+  """
   @spec candidates() :: [String.t()]
-  def candidates, do: [@root_file, @subdir_file]
+  def candidates, do: [@root_file, @root_vf_file, @subdir_file, @subdir_vf_file]
+
+  @doc "The name vf writes for the repository policy file. It is `.vibeflow.json` at the root."
+  @spec repository_name() :: String.t()
+  def repository_name, do: @root_file
 
   @doc """
   Returns the user file path (design A9): `$XDG_CONFIG_HOME/vibeflow.json` when
-  `XDG_CONFIG_HOME` is set and not empty, otherwise `~/.config/vibeflow.json`.
+  `XDG_CONFIG_HOME` is set and not empty, otherwise `~/.config/vibeflow.json`. This is
+  the name vf writes. `read_user/1` also reads the vf name in the same directory.
   """
   @spec user_file(%{String.t() => String.t()}) :: Path.t()
   def user_file(env) do
     case Map.get(env, "XDG_CONFIG_HOME", "") do
-      "" -> Path.join([home(env), ".config", "vibeflow.json"])
-      dir -> Path.join(dir, "vibeflow.json")
+      "" -> Path.join([home(env), ".config", @user_file])
+      dir -> Path.join(dir, @user_file)
     end
   end
 
@@ -39,8 +54,30 @@ defmodule Vf.Config.Files do
   end
 
   @doc """
+  Reads the user file at `path`, the path `user_file/1` returns. When the vibeflow name is
+  missing, the vf name in the same directory is read. Returns `{:ok, nil}` when neither
+  exists, and a precondition error when both exist.
+  """
+  @spec read_user(Path.t()) :: {:ok, map() | nil} | {:error, Vf.Config.config_error()}
+  def read_user(path) do
+    with {:ok, name} <- select(Enum.filter(user_names(path), &File.exists?/1)) do
+      case name do
+        nil -> {:ok, nil}
+        name -> read_json(name)
+      end
+    end
+  end
+
+  defp user_names(path) do
+    case Path.basename(path) do
+      @user_file -> [path, Path.join(Path.dirname(path), @user_vf_file)]
+      _other -> [path]
+    end
+  end
+
+  @doc """
   Reads the repository policy file from the working tree. Returns `{:ok, nil}` when
-  neither candidate exists, and a precondition error when both exist.
+  no candidate exists, and a precondition error when more than one exists.
   """
   @spec read_working(Path.t()) :: {:ok, nil | %{json: map()}} | {:error, Vf.Config.config_error()}
   def read_working(root) do
@@ -69,7 +106,7 @@ defmodule Vf.Config.Files do
   @spec policy_from_texts(%{String.t() => String.t()}, String.t()) ::
           {:ok, nil | %{json: map()}} | {:error, Vf.Config.config_error()}
   def policy_from_texts(texts, ref) do
-    with {:ok, name} <- select(Map.keys(texts)) do
+    with {:ok, name} <- select(Enum.filter(candidates(), &Map.has_key?(texts, &1))) do
       case name do
         nil -> {:ok, nil}
         name -> decode_policy("#{name} at #{ref}", Map.fetch!(texts, name))
@@ -96,10 +133,14 @@ defmodule Vf.Config.Files do
   defp select([]), do: {:ok, nil}
   defp select([name]), do: {:ok, name}
 
-  defp select(_names) do
-    {:error,
-     {:precondition,
-      "both #{@root_file} and #{@subdir_file} exist; keep only one of them"}}
+  defp select(names) do
+    {:error, {:precondition, "both #{list(names)} exist; keep only one of them"}}
+  end
+
+  # "a and b", or "a, b and c" for three names or more.
+  defp list(names) do
+    {init, [last]} = Enum.split(names, -1)
+    Enum.join(init, ", ") <> " and " <> last
   end
 
   @doc """

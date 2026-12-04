@@ -184,7 +184,7 @@ defmodule Vf.Config.Loader do
   defp user_pairs(_user_file, nil), do: {:ok, []}
 
   defp user_pairs(user_file, namespace) do
-    with {:ok, document} <- Files.read_json(user_file) do
+    with {:ok, document} <- Files.read_user(user_file) do
       case document && Map.get(document, namespace) do
         nil -> {:ok, []}
         %{} = object -> {:ok, Document.pairs(object, ["sinks"])}

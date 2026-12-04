@@ -86,6 +86,10 @@ Relevant to `vf_config` and `vf_interface`: ADR-E01, E02, E04, E05, E09, E11, E1
 
 **Decision.** The umbrella is `vf`. Apps are `vf_*` and modules are `Vf.*`. The binary is `vf`, as in the Rust build. Rust crate names appear only in the mapping table and in the spec references.
 
+**Exception (2026-12-04): policy file names.** The policy files keep the vibeflow names for writing: `vibeflow.json` in the user config directory, and `.vibeflow.json` or `.config/vibeflow.json` in the repository. vf also reads the vf names, `vf.json`, `.vf.json` and `.config/vf.json`, because users already have files under the vibeflow names, and a user who renames a file to the vf name must still be read.
+
+**Exception (2026-12-04): git notes ref.** The git notes ref `refs/notes/vibeflow` is kept, not renamed, because renaming it would make the existing attestations unreadable.
+
 
 ## ADR-E13: policy files are JSON, not TOML
 

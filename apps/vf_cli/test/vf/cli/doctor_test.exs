@@ -122,6 +122,39 @@ defmodule Vf.CLI.DoctorTest do
       refute report =~ "policy sha256"
     end
 
+    test "a vibeflow name and a vf name in one repository are a policy FAIL with exit 1" do
+      root = repo()
+      set_config!(root, "vf.namespace", "acme")
+      write!(root, ".vibeflow.json", "{}")
+      write!(root, ".vf.json", "{}")
+      env = env(bin(%{"git" => :git}))
+
+      assert {1, report} = run(root, env)
+      assert report =~ "FAIL policy: both .vibeflow.json and .vf.json exist; keep only one of them"
+      refute report =~ "policy sha256"
+    end
+
+    test "a repository policy file named with the vf name is read" do
+      root = repo()
+      set_config!(root, "vf.namespace", "acme")
+      write!(root, ".config/vf.json", JSON.encode!(%{"bogus" => 1}))
+      env = env(bin(%{"git" => :git}))
+
+      assert {0, report} = run(root, env)
+      assert report =~ "WARN policy: unknown key bogus in the repository policy file is ignored"
+    end
+
+    test "a vibeflow name and a vf name in the user file directory are a policy FAIL" do
+      root = repo()
+      set_config!(root, "vf.namespace", "acme")
+      env = env(bin(%{"git" => :git}), %{"acme" => %{}})
+      vf = Path.join(env["XDG_CONFIG_HOME"], "vf.json")
+      File.write!(vf, "{}")
+
+      assert {1, report} = run(root, env)
+      assert report =~ "FAIL policy: both #{user_file(env)} and #{vf} exist; keep only one of them"
+    end
+
     test "an invalid value in the user file is a policy FAIL that names the key" do
       root = repo()
       set_config!(root, "vf.namespace", "acme")
