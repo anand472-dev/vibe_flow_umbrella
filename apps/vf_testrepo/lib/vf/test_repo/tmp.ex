@@ -35,9 +35,24 @@ defmodule Vf.TestRepo.Tmp do
     File.mkdir_p!(root)
     File.write!(Path.join(root, "owner"), List.to_string(:os.getpid()))
     sweep()
-    System.at_exit(fn _status -> File.rm_rf(root) end)
+    System.at_exit(&__MODULE__.remove_root/1)
     :persistent_term.put(@key, root)
     root
+  end
+
+  # coveralls-ignore-start
+  # Runs when the VM stops, so no test can call it. It is a named function, not a closure:
+  # a closure made by this module is invalid once the module is reloaded in the VM.
+  @doc "Removes this run's root. Called by the VM at exit."
+  @spec remove_root(term()) :: :ok
+  def remove_root(_status), do: remove(:persistent_term.get(@key))
+  # coveralls-ignore-stop
+
+  @doc "Removes a root and everything under it. A root that is already gone is not an error."
+  @spec remove(Path.t()) :: :ok
+  def remove(root) do
+    _removed = File.rm_rf(root)
+    :ok
   end
 
   @doc "Removes the roots of the runs whose VM is no longer alive. A root without an owner file is kept."
