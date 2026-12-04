@@ -26,4 +26,4 @@ The `commit` action and the commit-message agents. `Vf.Commit.Action` (`vf commi
 
 ## Design
 
-[vf_commit.md](../../design/vf_commit.md) covers the agent behaviour, whose callbacks are in `vf_interface`. Its adapters are stubs in this build. The commit action has no design document of its own; [ARCHITECTURE.md](../../design/ARCHITECTURE.md) section 6 gives the flow of a state-changing command.
+[vf_commit.md](../../design/vf_commit.md) covers the `vf commit` action: its gate, consent and review, the commit write and its exit codes, and the agent runner.

@@ -4,7 +4,7 @@ defmodule Vf.Flow.Start do
   out in a worktree at `.wt/<branch>`, and records three keys on the branch: `gitflow.branch.<b>.base`
   (the start point), `vfInstance` (the id of this start event, which is the instance id) and
   `vfStartedAt`. A versioned type named without a version takes the next minor version for a release,
-  or the next patch for a hotfix, after the newest version tag on its parent (D13).
+  or the next patch for a hotfix, after the newest version tag on its parent.
 
   `--carry` moves the uncommitted tracked changes into the new worktree. It applies the binary diff
   of the current HEAD with `git apply --index`, and then resets the current worktree. It never runs

@@ -2,7 +2,7 @@ defmodule Vf.Schema.Spool do
   @moduledoc """
   The spool schema: the ordered, append-only migration list (I2) and the schema version file.
 
-  The spool directory holds the event segments (ADR-E03). Its schema version is one decimal
+  The spool directory holds the event segments. Its schema version is one decimal
   number and a newline, in `<spool>/schema`. The version is the number of migrations that have
   run, so a fresh spool at version `n` has run the first `n` entries of `migrations/0`.
 
@@ -11,7 +11,7 @@ defmodule Vf.Schema.Spool do
   Entry `n` (counted from 0) is `{name, steps}` and takes the version from `n` to `n + 1`. Steps
   are `{:mkdir, path}`, relative to the spool directory. Entries 1 to 3 have no steps on the
   spool directory. Their tables are JSON documents under `<state>/sink-state/` and
-  `<state>/state/` (ADR-E14), created on first write. They still raise the version, so an older
+  `<state>/state/`, created on first write. They still raise the version, so an older
   build refuses to write a spool that holds them.
 
   ## Operations

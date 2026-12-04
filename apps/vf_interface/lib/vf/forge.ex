@@ -5,7 +5,7 @@ defmodule Vf.Forge do
 
   Only `protected_branches/1` is optional, and it is planned for a later version. The
   forge never merges: `create_pr/4` opens a review request, `pr_state/2` reports its
-  state, and vf integrates locally (D-integrate-local, D-pr-approval).
+  state, and vf integrates locally.
 
   `detect/2`, `parse_remote/1` and `flavour_from_name/1` are pure module functions of
   this module, not callbacks (vf_interface §15). Not part of this module: the adapter
@@ -21,13 +21,13 @@ defmodule Vf.Forge do
   @type transport :: :cli | :api
   @type forge_error ::
           {:auth | :unsupported | :usage | :transport | :not_available, message :: String.t()}
-  @typedoc "A release, as the forge reports it (D-release-ref)."
+  @typedoc "A release, as the forge reports it."
   @type release_ref :: %{id: term(), tag: String.t()}
-  @typedoc "A review request from a topic branch into its integration target (D-pr-ref)."
+  @typedoc "A review request from a topic branch into its integration target."
   @type pr_ref :: %{id: term(), source: String.t(), target: String.t()}
   @type pr_state :: :open | :approved | :changes_requested | :closed
   @type handle :: {adapter :: module(), state :: term()}
-  @typedoc "The hint `detect/2` takes: a known flavour, or nil for none (D-forge-hint)."
+  @typedoc "The hint `detect/2` takes: a known flavour, or nil for none."
   @type hint :: :gitea | :forgejo | :github | :gitlab | nil
 
   @known_hosts %{"github.com" => :github, "gitlab.com" => :gitlab, "codeberg.org" => :forgejo}
@@ -64,7 +64,7 @@ defmodule Vf.Forge do
   @doc """
   Returns the flavour that a `forge.flavour` policy value names. Only the exact lowercase
   names `forgejo`, `github`, `gitlab` and `gitea` are accepted, so `codeberg` is a usage
-  error (D-codeberg, D-forge-flavour-names).
+  error.
   """
   @spec flavour_from_name(String.t()) ::
           {:ok, :gitea | :forgejo | :github | :gitlab} | {:error, forge_error()}
@@ -78,10 +78,10 @@ defmodule Vf.Forge do
 
   @doc """
   Parses a remote URL into the repository it names. Accepts scp-like, https, http and ssh
-  remotes (D-forge-forms). The host is lowercased, the owner is every path segment before
+  remotes. The host is lowercased, the owner is every path segment before
   the last, and the name drops a `.git` suffix. The port is stored only for an explicit
   http(s) port, and an ssh port is checked then dropped (F-I6). A rejected remote is a
-  usage error that never repeats the URL (D-forge-error).
+  usage error that never repeats the URL.
   """
   @spec parse_remote(String.t()) :: {:ok, ForgeRepo.t()} | {:error, forge_error()}
   def parse_remote(url) when is_binary(url) do
@@ -96,7 +96,7 @@ defmodule Vf.Forge do
   Returns the flavour of a remote. The URL is parsed first, so a parse error wins even when
   a hint is set. A hint, when given, is the flavour. Otherwise the host decides: github.com,
   gitlab.com and codeberg.org are known, and any other host is `{:unknown, host}`
-  (D-forge-hint-order). The port plays no part in detection.
+  The port plays no part in detection.
   """
   @spec detect(String.t(), hint()) :: {:ok, flavour()} | {:error, forge_error()}
   def detect(remote_url, hint) when hint in [nil, :gitea, :forgejo, :github, :gitlab] do
@@ -135,7 +135,7 @@ defmodule Vf.Forge do
     end
   end
 
-  # The owner is every segment before the last, so GitLab subgroups work (D-forge-owner).
+  # The owner is every segment before the last, so GitLab subgroups work.
   defp owner_and_name(path) do
     segments = path |> String.trim_trailing("/") |> String.split("/")
     [last | owner_rev] = Enum.reverse(segments)
@@ -149,7 +149,7 @@ defmodule Vf.Forge do
     end
   end
 
-  # An absent port is nil. An explicit port must be 1 to 65535 (D-forge-port).
+  # An absent port is nil. An explicit port must be 1 to 65535.
   defp port_number(""), do: {:ok, nil}
 
   defp port_number(digits) do

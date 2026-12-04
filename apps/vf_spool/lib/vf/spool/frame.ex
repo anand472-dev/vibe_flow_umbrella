@@ -1,6 +1,6 @@
 defmodule Vf.Spool.Frame do
   @moduledoc """
-  The batch frame of the spool (ADR-E03). A frame is two lines: the run's events as one JSON array,
+  The batch frame of the spool. A frame is two lines: the run's events as one JSON array,
   then a commit marker `{"frame": count, "sha256": hex}` whose checksum covers the array line.
 
   A reader accepts a frame only when both lines are present and the count and checksum match. The

@@ -27,4 +27,4 @@ The command modules behind `vf`, as a library. `vf doctor` checks the tools, the
 
 ## Design
 
-[vf_cli.md](../../design/vf_cli.md) covers `vf doctor`: its checks, output, exit codes and invariants. The other commands are not designed there.
+[vf_cli.md](../../design/vf_cli.md) covers each command module of vf_cli: its rules, output, exit codes, state and tests, with `vf doctor` in most detail.

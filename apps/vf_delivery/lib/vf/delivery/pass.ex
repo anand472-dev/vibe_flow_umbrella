@@ -10,7 +10,7 @@ defmodule Vf.Delivery.Pass do
 
   While its pass runs, a sink is claimed (I3): the state document holds `claimed_by` and `lease_until`.
   A pass that finds a live claim of another flusher skips that sink. The claim is released when the pass
-  ends, even when the send raised, so the next pass sends the same window again (I4, D-4).
+  ends, even when the send raised, so the next pass sends the same window again (I4).
 
   A sink whose breaker is open is skipped, unless the pass is a retry, which clears the breaker. The
   budget, when there is one, is checked before each window: a pass that runs out of it stops and reports

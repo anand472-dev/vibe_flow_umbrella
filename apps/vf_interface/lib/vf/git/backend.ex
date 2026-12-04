@@ -18,7 +18,7 @@ defmodule Vf.Git.Backend do
   @typedoc "What every callback takes: the repository path and the environment."
   @type handle :: %{path: path(), env: env()}
   @type head :: %{branch: String.t() | nil, linked?: boolean(), rebasing?: boolean()}
-  @typedoc "An opaque ref transaction, owned by the implementation (D-ref)."
+  @typedoc "An opaque ref transaction, owned by the implementation."
   @type ref_tx :: term()
   @typedoc "A hex object id."
   @type oid :: String.t()

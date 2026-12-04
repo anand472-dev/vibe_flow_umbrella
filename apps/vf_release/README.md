@@ -22,6 +22,4 @@ The release phases of `vf`. In this build it holds one of them, the publish step
 
 ## Design
 
-- [vf_interface.md](../../design/vf_interface.md), section 6.3 and D-forge-target: for `release.type` `forge`, the publish recipe makes the `dist/` files, and vf creates the release and uploads them.
-- [vf_config.md](../../design/vf_config.md), D22: the `release.type` key.
-- [vf_repo.md](../../design/vf_repo.md), D-upload-replace: a second upload of the same asset name replaces the first.
+[vf_release.md](../../design/vf_release.md) covers the publish step: its preflight, the files it uploads, the create-or-reuse of the release, its exit codes, and what is not built.

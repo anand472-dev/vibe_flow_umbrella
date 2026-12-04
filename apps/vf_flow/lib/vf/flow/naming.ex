@@ -1,6 +1,6 @@
 defmodule Vf.Flow.Naming do
   @moduledoc """
-  The names of the flow (C11, D13): the topic reference a verb is given, the patterns that the
+  The names of the flow (C11): the topic reference a verb is given, the patterns that the
   policy sets for a name and a version, and the version that a versioned topic takes when its
   reference names none.
 

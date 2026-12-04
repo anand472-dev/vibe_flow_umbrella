@@ -1,318 +1,145 @@
-# vf_repo: design
-
-Status: design, 2026-12-02. Covers the forge access only: how a forge call is diverted to a transport, and the api and wrapper transports. The registry and the stubs are in §8. The GitHub adapter and the adapter rules are in the C16 sections at the end. The cli transport is not built.
-
-## 1. Scope and dependencies
-
-- vf_repo holds the forge access. It builds three things in this build: the diverting function (`Vf.Forge.Access.divert/4`), the api transport (`Vf.Forge.Api`), and the wrapper transport (`Vf.Forge.Wrapper`).
-- The cli transport stays a stub. It returns `{:error, {:not_available, _}}`, as ADR-E11 requires.
-- vf_repo depends on `vf_interface` (the behaviour, its types, `parse_remote/1` and `detect/2`) and on `vf_git` (the vendored git wrapper, through `Vf.Git.Wrapper`, and `Vf.Exec`).
-- vf_repo does not depend on `vf_config` (vf_config §3, D8). The caller passes in the resolved transport, so the precedence rules stay in one place.
-- This design amends vf_interface D-stubs and ADR-E11 for the api and wrapper transports only (§6).
-
-## 2. The diverting function
-
-```elixir
-@spec divert(command :: String.t(), transport_for :: (String.t() -> transport()),
-             operation :: atom(), handlers :: %{optional(transport()) => (-> term())}) :: term()
-```
-
-- `transport_for` maps a command name to a transport. The caller passes `&Vf.Config.forge_transport(policy, &1)`. That function applies `forge.transport.<command>`, then `forge.transport`, then `cli` (vf_config §12.1, P-43). divert does not read configuration.
-- `handlers` holds one zero-argument function per transport. Each adapter supplies the handlers it implements.
-
-The rules, in order:
-
-1. The transport is `:wrapper` and the operation is git-level (`notes_fetch_refspec`, `flavour`, `repo`, `capabilities`). The wrapper handler runs.
-2. The transport is `:wrapper` and the operation is anything else. The result is `{:error, {:not_available, _}}`. The message names `forge.transport.<command>` and says to set it to `api` or `cli` for this command. There is no fallback (vf_interface §5.5, R2).
-3. The transport is `:api`. The api handler runs. If the adapter has no api handler, the result is `{:error, {:not_available, _}}`.
-4. The transport is `:cli`. The result is `{:error, {:not_available, "the cli transport is not built in this build"}}`.
-
-## 3. The api transport
-
-- A request is made with `:httpc` from OTP. Its arguments are the method, the full URL, the token, and the name of the token variable.
-- The token is an argument of `Vf.Forge.Api.request/3`. The api transport never reads the policy or the environment; the adapters take the token as an argument (see the C16 spec: vf_forge). The token goes in an `authorization: Bearer` header and nowhere else: not in argv, not in the URL, not in a log, and not in an error (F-I3, AD-9).
-- A missing or empty token is `{:error, {:auth, "no forge token: set <token_env>"}}`. Nothing is sent.
-- Timeout: 20 seconds by default (vf_interface §5.8).
-- Redirects are not followed. A 3xx answer is `{:error, {:transport, _}}`.
-- TLS: an `https` URL verifies the server certificate against the OTP certificate store, and checks the host name. An `http` URL is sent without TLS. It is used for an explicitly given `http://` base URL, such as a self-hosted forge on a private network, and for tests.
-- Retries: a 5xx answer is retried once, and only for `GET`, `HEAD`, `PUT` and `DELETE`. `POST` and `PATCH` are never retried (vf_interface §5.8).
-- Results:
-  - a 2xx, or a 4xx other than 401 and 403, is `{:ok, status, body}`. The adapter maps the status, for example a 404 that means "no release";
-  - 401 and 403 are `{:error, {:auth, "the forge refused the token"}}`;
-  - a 5xx that is still there after the retry is `{:error, {:transport, "the forge answered <status>"}}`;
-  - a timeout is `{:error, {:transport, "the request timed out"}}`;
-  - a connection that cannot be made is `{:error, {:transport, "the request could not be made"}}`.
-- Error messages are fixed text and a status code. The response body is never put in an error.
-
-## 4. The wrapper transport
-
-The state of a wrapper call is `%{path: path, remote: remote, hint: hint}`, where `path` is the repository, `remote` is the remote name (`"origin"` by default), and `hint` is the flavour named by `forge.flavour`, or `nil`. It may also carry `env`, the environment whose `PATH` finds git (DR-I4, 2026-12-03). Without it, git is found on the VM's PATH.
-
-- `notes_fetch_refspec/1` returns `"+refs/notes/vibeflow:refs/notes/vibeflow"`.
-- `remote_url/1` reads `remote.<remote>.url` through `Vf.Git.Wrapper.config_list/2`. Without that key, the result is `{:error, {:usage, "no remote named <remote> is configured"}}`.
-- `repo/1` parses the URL with `Vf.Forge.parse_remote/1`.
-- `flavour/1` calls `Vf.Forge.detect/2` with the URL and the hint.
-- `capabilities/1` returns all false (decision D-caps-off, §5).
-
-Each function returns a tagged result. The flavour adapter wraps it in its behaviour callback.
-
-## 5. Decisions
-
-| ID                     | Decision                                                                                                                                                                                                                                                                                                                                              |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| D-access-divert        | `Vf.Forge.Access.divert/4` is the one place that chooses a transport for a forge call.                                                                                                                                                                                                                                                                |
-| D-access-resolution    | The caller passes the resolved transport. The precedence rule is vf_config's `forge_transport/2`, so it is not repeated here.                                                                                                                                                                                                                         |
-| D-access-wrapper-scope | The wrapper runs only the four git-level operations. Any other operation through the wrapper is refused, and the message names the command key to change (vf_interface §5.5).                                                                                                                                                                         |
-| D-api-token            | The token is an argument, sent as a bearer header. It never appears in argv, a URL, a log or an error.                                                                                                                                                                                                                                                |
-| D-api-retry            | One retry, for a 5xx answer, and only for an idempotent method (`GET`, `HEAD`, `PUT`, `DELETE`).                                                                                                                                                                                                                                                      |
-| D-api-timeout          | 20 seconds by default. The caller may set another value.                                                                                                                                                                                                                                                                                              |
-| D-api-redirect         | Redirects are not followed. A redirect is a transport error.                                                                                                                                                                                                                                                                                          |
-| D-api-tls              | An `https` URL verifies the certificate and the host name.                                                                                                                                                                                                                                                                                            |
-| D-api-http             | An `http` URL is sent in plain text, and only when the caller gives one. Nothing is changed to `https`.                                                                                                                                                                                                                                               |
-| D-api-messages         | Error messages are fixed text and status codes. The response body is never in an error.                                                                                                                                                                                                                                                               |
-| D-caps-off             | In this build the stub flavours report all capabilities false. Their release, asset and review endpoints are not built, and a true capability would promise a call that fails. The GitHub adapter reports releases and assets true, because those calls are built, and protected branches false. Unknown hosts are false as well (vf_interface §5.4). |
-| D-cli-stub             | The cli transport is a stub that returns `not_available`.                                                                                                                                                                                                                                                                                             |
-
-## 6. Amendments to earlier decisions
-
-- vf_interface D-stubs and ADR-E11 say the forge adapters are stubs in this build. This design builds the api and wrapper transports, because the owner asked for them. The cli transport and the Gitea, Forgejo and GitLab adapters still return `not_available`. The GitHub adapter is built for the api transport (see the C16 spec: vf_github). The owner should confirm this change in ADR-E11.
-
-## 7. Tests
-
-| Case                                                                                   | Scope                                       |
-| -------------------------------------------------------------------------------------- | ------------------------------------------- |
-| divert: the command key wins over the global value                                     | the diverting function                      |
-| divert: the global value is used when no command key is set                            | the diverting function                      |
-| divert: the wrapper refuses a non-git operation, and the message names the command key | the diverting function                      |
-| divert: the cli transport is `not_available`                                           | the diverting function                      |
-| api: a bearer token is sent, and a missing token sends nothing                         | the api transport                           |
-| api: 401 and 403 are `auth`, and the token is absent from the error                    | the api transport                           |
-| api: a 404 is returned for the adapter to map                                          | the api transport                           |
-| api: a redirect is not followed                                                        | the api transport                           |
-| api: a 5xx on an idempotent method is retried once                                     | the api transport                           |
-| api: a 5xx on `POST` is not retried                                                    | the api transport                           |
-| api: a timeout and a refused connection are transport errors                           | the api transport                           |
-| api: TLS options verify the peer for `https` only                                      | the api transport                           |
-| wrapper: the remote URL, the repo, the flavour and the hint                            | the wrapper transport, on a real repository |
-| wrapper: capabilities are all false                                                    | the wrapper transport                       |
-
-## 8. Registry, stubs and conformance (changes adopted, 2026-12-02)
-
-### 8.1 Registry (vf_interface §5.3)
-
-- `Vf.Forge.Registry` is a plain struct with `adapters` (in registration order) and `hint` (the `forge.flavour` policy value, as a flavour atom or `nil`).
-- `with_defaults/0` is empty. `register/2` adds an adapter once. `put_hint/2` sets the hint.
-- `open/4` parses the remote, detects its flavour with the hint, and calls the adapter for that flavour. A flavour with no adapter, including an unknown host, is `{:error, {:unsupported, _}}` (F-I2, FG-6).
-- An adapter's plain contract is `flavour/0` and `open/4`.
-
-### 8.2 Stubs (ADR-E11, IF-6)
-
-- `use Vf.Forge.Stub, flavour: f` defines an adapter in the module that uses it. `Vf.Forge.Gitea`, `Vf.Forge.Forgejo` and `Vf.Forge.GitLab` are the three forge stubs. `Vf.Forge.GitHub` is built, for the api transport (see the C16 spec: vf_github).
-- Every callback that can return an error returns `{:error, {:not_available, "the <flavour> adapter is not built in this build"}}`. `open/4` refuses in the same way, so a stub never makes a handle.
-- Callbacks with no error in their type return values that are true for any build: `flavour/1` the flavour, `notes_fetch_refspec/1` the refspec, `capabilities/1` all false.
-- `repo/1` has no error to return, and a stub never makes a handle to read from, so it raises (D-stub-repo).
-
-### 8.3 Conformance (vf_interface §5.10)
-
-The in-memory `Vf.Forge.Fake` (test support) implements the whole behaviour and honours its capabilities. The conformance cases run against it.
-
-| Case              | Status                                                                                                                                                   |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| FG-5              | done: a handle shows no token, and its state cannot be JSON-encoded                                                                                      |
-| FG-6              | done: the registry refuses a flavour with no adapter as `unsupported`                                                                                    |
-| FG-7              | done: `release_exists` after `create_release` is true                                                                                                    |
-| FG-8              | done: a second upload of the same asset name replaces the first, and both return `{:ok, :ok}` (D-upload-replace)                                         |
-| FG-9              | done for the fake: a false capability returns `unsupported` (D-caps-unsupported). Not run against the stubs, because a stub refuses with `not_available` |
-| FG-10             | done: a review request is `:open`, then `:approved`, and the fake never merges                                                                           |
-| FG-4 capabilities | partly: an unknown host is `unsupported` at the registry. There is no adapter to check the capabilities of                                               |
-| AD-1 to AD-11     | not done: they need an adapter that calls a forge                                                                                                        |
-| IF-6              | done for the three forge stubs. The commit-agent and transporter stubs are not built                                                                     |
-
-### 8.4 Decisions
-
-| ID                  | Decision                                                                                            |
-| ------------------- | --------------------------------------------------------------------------------------------------- |
-| D-stub-repo         | `repo/1` raises on a stub, because it has no error to return and no handle.                         |
-| D-upload-replace    | A second upload of the same asset name replaces the first.                                          |
-| D-caps-unsupported  | A call that needs a false capability returns `{:error, {:unsupported, _}}`, before any other check. |
-| D-release-duplicate | A second `create_release` for a tag is `{:error, {:usage, _}}`, and the first release is kept.      |
-| D-release-missing   | `release_by_tag` for a tag with no release is `{:error, {:usage, _}}`.                              |
-| D-registry-dedupe   | Registering the same adapter twice changes nothing.                                                 |
-
-## C16 spec: vf_forge
-
-The forge callbacks are in vf_interface §5, which is newer than this section. This section keeps the adapter, registry and conformance rules.
-
-### Status and decisions
-
-Built in wave 2. The registry, the stubs and the api transport (`Vf.Forge.Api`, `:httpc`, server certificate verified, no redirects) are in `vf_repo`. The behaviour `Vf.Forge` and its types are in `vf_interface` (§1). The cli transport is not built in this build (§1, §2). Gitea, Forgejo and GitLab are stubs (ADR-E11). GitHub is built for the api transport; see the vf_github section below. The registry's `with_defaults/0` is empty, so `vf_cli` registers each adapter. Recorded decisions: `release_ref` is `%{id, tag}` (D-release-ref), and the fake's capabilities default on.
-
-Decisions of the implementing agent (2026-12-01), approved by the owner on 2026-12-01:
-
-- The policy is read. `detect/2` takes the `forge.flavour` policy value as its hint, so the policy wins over the known hosts. `forge.token_env` (default `VF_FORGE_TOKEN`) names the token variable. `forge.transport` decides whether `vf doctor` checks the forge CLI. The policy keys are the ones vf_config defines.
-- `vf doctor --probe` always uses the API transport, whatever `forge.transport` says. The probe is one `GET` of the auth endpoint, and the CLI adds nothing to it.
-- Retries: a 5xx reply is retried once, and only for an idempotent method (`GET`, `HEAD`, `PUT`, `DELETE`). A `POST` is never retried (NFR-C16-1). A create that the forge completed before it answered 5xx would be sent again and duplicate the release.
-- The live test reads its token from the variable that the repository's policy names (`forge.token_env`). Nothing in `vf_repo`'s product code reads the policy: the adapters take the token as an argument.
-
-### Adapter and registry rules
-
-- Each adapter module exports `flavour/0` and `open(forge_repo, transport, token, options)`. This is a plain module contract, not a behaviour. The token is the value the caller read, or `nil`. `options` takes `:token_env`, the name of the variable.
-- The adapter takes the token as an argument and reads no environment. The token is a plain value, not a wrapper type. It is never stored in an event, log, message, `inspect` output or serialised form (C16 I3).
-- Each adapter is meant to implement both transports, `cli` and `api`. In this build only the GitHub adapter implements a transport, and it implements the api transport.
-- CLI transport rule: the CLI child is started through `Vf.Exec` (ADR-E02). The token reaches that one child process through its CLI variable (`GH_TOKEN`, `GITLAB_TOKEN` or `TEA_TOKEN`), and never on argv. `Vf.Exec` starts children as `sh` through a port, with each inherited name set to `false` in its `:env` option, so the child starts with a cleared environment.
-- `Vf.Forge.Registry.with_defaults/0` is empty. `vf_cli` registers each adapter with `Vf.Forge.Registry.register/2`.
-- `notes_fetch_refspec` is the same for every flavour (git-level).
-
-### Shared adapter tests
-
-Each adapter runs the conformance tests (a shared ExUnit module) on both transports. The api tests use a local mock HTTP server. The CLI tests use a scripted runner with recorded output, once the CLI transport is built. No test contacts a real forge. Live checks are manual, once per adapter change, with a real token.
-
-| ID    | Case                                                        | Assertion                                                          |
-| ----- | ----------------------------------------------------------- | ------------------------------------------------------------------ |
-| AD-1  | request path and method for `create_release`                | matches the flavour's endpoint table                               |
-| AD-2  | response parsing of a release                               | `ReleaseRef` populated                                             |
-| AD-3  | 401 response                                                | `{:error, {:auth, message}}`; token not in the message             |
-| AD-4  | 404 on `release_exists`                                     | `{:ok, false}`                                                     |
-| AD-5  | upload with a non-ASCII name                                | API: percent-encoded; CLI: usage error, exit 2                     |
-| AD-6  | conformance                                                 | FG-7..FG-9                                                         |
-| AD-7  | the adapters are not in `Vf.Forge.Registry.with_defaults/0` | absent until `vf_cli` registers them                               |
-| AD-8  | both transports, `release_exists`                           | same result                                                        |
-| AD-9  | API transport, token in env                                 | bearer header sent; token absent from logs and errors              |
-| AD-10 | CLI transport                                               | token in the child's env var, never in argv (scripted runner fake) |
-| AD-11 | `forge.transport = api` with no token source                | doctor FAIL naming `VF_FORGE_TOKEN`                                |
-
-### Tests
-
-| ID   | Kind                               | Case                                                               | Assertion                                                                              |
-| ---- | ---------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
-| FG-1 | ExUnit                             | `parse_remote` for scp-like, https, https with port, ssh with port | owner, name, host correct; `port` is an integer for https with a port, `nil` otherwise |
-| FG-2 | ExUnit                             | `detect` known hosts                                               | GitHub, GitLab, Forgejo (codeberg)                                                     |
-| FG-3 | ExUnit                             | `detect` with policy override                                      | override wins                                                                          |
-| FG-4 | ExUnit                             | unknown host, no override                                          | `{:unknown, host}`, capabilities all false                                             |
-| FG-5 | ExUnit                             | `inspect` and JSON encoding of a handle that holds a token         | no value leaked (C16 I3)                                                               |
-| FG-6 | ExUnit                             | `Vf.Forge.Registry.open/4` with no adapter for the flavour         | `{:error, {:unsupported, message}}` (C16 I2)                                           |
-| FG-7 | conformance (shared ExUnit module) | `release_exists` after `create_release`                            | `{:ok, true}`, every adapter and the fake                                              |
-| FG-8 | conformance (shared ExUnit module) | `upload_asset` re-upload of the same name                          | identical defined behaviour                                                            |
-| FG-9 | conformance (shared ExUnit module) | `capabilities` vs actual behaviour                                 | false capabilities return `{:error, {:unsupported, _}}`                                |
-
-FG-10 (review requests) is in vf_interface §5.10.
-
-### Invariants
-
-- C16 I1: `detect` is deterministic and total.
-- C16 I2: `{:unsupported, _}` is an error value, never a silent no-op.
-- C16 I3: tokens never serialise and never appear in an error message.
-- C16 I4: no adapter module calls or depends on another adapter module.
-- C16 I5: local-only commands (`commit`, `status`) never call a forge. Only `push`, `publish` and `doctor` may.
-- C16 I6: `ForgeRepo.port` comes from the remote URL only. An adapter that builds an HTTP(S) base URL for a self-hosted host uses the port when it is not `nil` (owner ruling, 2026-11-28).
-- C16 I7: `{:usage, _}` is a request the forge cannot take as given (for example a non-ASCII asset name on the CLI transport). `vf` maps it to exit 2 (vf_cli).
-
-### Non-functional requirements
-
-- NFR-C16-1: Requests time out at 20 s. A 5xx reply is retried once, but only for an idempotent method: GET, HEAD, PUT and DELETE. A POST is never retried (decision 5 of 2026-12-01, above). A POST that the forge completed before it answered 5xx would otherwise be sent again and create a duplicate.
-- NFR-C16-2: `Vf.Forge` (the behaviour and its pure functions) has no HTTP client and no process dependency.
-
-### Acceptance
-
-- [ ] FG-1..FG-9 pass, and the app's coverage threshold is met (`mix test --cover`; vf_config D18, ADR-E09 amendment).
-- [ ] Each adapter passes AD-1..AD-11 and FG-7..FG-9 on both transports (see the vf_github section).
-
-### Out of scope
-
-Merge requests, webhooks, forge-side squash (a later version), keychain storage (planned).
-
-### Gaps
-
-- Gaps owned here, stated plainly: the release behaviour of a forge (the forge half of the release gap), the forge part of the publish step, and forge flavour detection.
-- No adapter has been checked against a real forge.
-- The live check needs a throwaway repository, which the owner has not created yet.
-- The endpoints are checked only by recorded output or a local mock server, not against a live host. The CLI transport is not built, so its calls are not checked at all.
-- Open: the exit code that `vf` gives an `:unsupported` forge result is not decided. The stubs refuse with `:not_available`, which exits 2 (vf_interface §3, R7).
-
-## C16 spec: vf_github
-
-### Status
-
-Module `Vf.Forge.GitHub` in app `vf_repo`. Kind: adapter. Built in wave 2 for the api transport (`Vf.Forge.Api`, `:httpc`, to `api.github.com` and `uploads.github.com`). GitHub is the first adapter. The CLI transport is not built in this build, so the `gh` column below is not exercised. Protected branches are unsupported, because the callback carries no branch name (vf_interface §5.1 lists them as planned for a later version). `gh` 2.93.0 is installed on the build machine.
-
-Not verified live: the live check against a throwaway repository has not been run, because the owner has not created that repository yet. The live check before merge is still open.
-
-Amendment, 2026-12-04 (owner decision): the endpoint table gains four pull request rows, and the adapter calls all four. `vf integrate` needs them to open the review request (create; when the forge answers 422 because the request already exists, find it by head and base), to read its state (get), and to read its reviews (list reviews). The CLI column is the `gh api` form of each call. The CLI transport is not built, so those calls are not exercised. None of the four is verified against a live host.
-
-Decision 7, 2026-12-01 (an agent's decision, not an owner ruling): the same-name asset lookup (`GET .../releases/{id}/assets`) and delete (`DELETE .../releases/assets/{asset_id}`) are rows of the endpoint table below. Neither is verified against a live host.
-
-### Purpose and dependencies
-
-The GitHub adapter for `Vf.Forge`. In this build it implements the api transport. The design also covers the cli transport, which is not built. Default host `github.com`. Only `github.com` is built: a repository on another host is refused when the handle is opened.
-
-Depends on: `vf_interface` (the `Vf.Forge` behaviour). No runtime Hex package is used (ADR-E02). The API transport uses `Vf.Forge.Api` (`:httpc`). The CLI transport, when built, uses `gh`, started through `Vf.Exec`.
-
-### Endpoints
-
-| Operation              | CLI (`gh`)                                                                | API                                                                                       |
-| ---------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| create release         | `gh api -X POST repos/{o}/{r}/releases`                                   | `POST /repos/{o}/{r}/releases`                                                            |
-| get by tag             | `gh api repos/{o}/{r}/releases/tags/{tag}`                                | `GET /repos/{o}/{r}/releases/tags/{tag}`                                                  |
-| upload asset           | `gh release upload`                                                       | `POST https://uploads.github.com/repos/{o}/{r}/releases/{id}/assets?name=…`               |
-| list assets            | not used: `gh release upload --clobber` replaces a same-name asset        | `GET /repos/{o}/{r}/releases/{id}/assets` (not verified live)                             |
-| delete asset           | not used (see above)                                                      | `DELETE /repos/{o}/{r}/releases/assets/{asset_id}` (not verified live)                    |
-| protected branches     | `gh api repos/{o}/{r}/branches/{b}/protection`                            | `GET /repos/{o}/{r}/branches/{b}/protection` (update is `PUT`)                            |
-| auth probe             | `gh api user`                                                             | `GET /user`                                                                               |
-| create pull request    | `gh api -X POST repos/{o}/{r}/pulls`                                      | `POST /repos/{o}/{r}/pulls` (not verified live)                                           |
-| find open pull request | `gh api 'repos/{o}/{r}/pulls?state=open&head={o}:{source}&base={target}'` | `GET /repos/{o}/{r}/pulls?state=open&head={o}:{source}&base={target}` (not verified live) |
-| get pull request       | `gh api repos/{o}/{r}/pulls/{number}`                                     | `GET /repos/{o}/{r}/pulls/{number}` (not verified live)                                   |
-| list reviews           | `gh api repos/{o}/{r}/pulls/{number}/reviews`                             | `GET /repos/{o}/{r}/pulls/{number}/reviews` (not verified live)                           |
-
-Verified against GitHub's REST documentation (docs.github.com, 2026-11-27), not against a live host: release create and get-by-tag; asset upload to `uploads.github.com` under `/repos/{owner}/{repo}/releases/{release_id}/assets`; branch protection `GET` and `PUT` on `/repos/{owner}/{repo}/branches/{branch}/protection`.
-
-Not verified against a live host: the asset list and asset delete rows (the API transport's same-name replacement, which lists the release's assets and deletes the one with the name before the upload), and the four pull request rows.
-
-### Token and doctor
-
-- Source: `forge.token_env` (default `VF_FORGE_TOKEN`). The CLI transport, once built, passes it as `GH_TOKEN` to the child only, through the `env` option of `Vf.Exec`.
-- Minimum gh version: `cli/0` names it (2.93.0). Doctor checks it when the CLI transport is built.
-- Doctor auth probe: `GET /user`.
-
-### Public API
-
-`Vf.Forge.GitHub` exports `flavour/0`, `cli/0` (the `gh` binary and its minimum version), `auth_probe/1` and `open/4` (repository, transport, token, options). `vf_cli` registers it through `Vf.Forge.Registry.register/2`. Apart from the `Vf.Forge` callbacks, nothing else is public. Its capabilities are releases and assets true, and protected branches false (D-caps-off, §5).
-
-```elixir
-defmodule Vf.Forge.GitHub do
-  @behaviour Vf.Forge
-
-  @spec flavour() :: :github
-  def flavour, do: :github
-
-  @spec open(Vf.Forge.ForgeRepo.t(), Vf.Forge.transport(), String.t() | nil, keyword()) ::
-          {:ok, Vf.Forge.handle()} | {:error, Vf.Forge.forge_error()}
-end
-```
-
-### Invariants
-
-- GH I1: both transports return the same `ReleaseRef` for the same forge state (AD-8).
-- GH I2: the token reaches the child only through `GH_TOKEN` (CLI) or the `Authorization` header (API), never argv, logs or errors (AD-9, AD-10).
-- GH I3: endpoints and paths are the ones in the table above; changing one is a spec change first.
-
-### Tests
-
-| ID          | Kind                               | Case                                       | Assertion                 |
-| ----------- | ---------------------------------- | ------------------------------------------ | ------------------------- |
-| GH-1        | ExUnit                             | asset upload URL uses `uploads.github.com` | matches the verified path |
-| GH-2        | ExUnit                             | `protected_branches` on `PUT` vs `GET`     | update uses `PUT`         |
-| AD-1..AD-11 | per the vf_forge section above     | shared adapter list, both transports       | pass                      |
-| FG-7..FG-9  | conformance (shared ExUnit module) | via `Vf.Forge`                             | pass                      |
-
-### Non-functional requirements
-
-- NFR-C16-GH-1: requests inherit NFR-C16-1 from `Vf.Forge` (20 s timeout; one retry on 5xx for GET, HEAD, PUT and DELETE, never for POST; decision 5 of 2026-12-01 in the vf_forge section).
-
-### Acceptance
-
-- [ ] GH-1, GH-2, AD-1..AD-11 and FG-7..FG-9 pass on the api transport, and on the CLI transport once it is built; the app's coverage threshold is met (vf_config D18, ADR-E09 amendment).
-- [ ] Live check: one create and one asset upload on a throwaway test repository, with a real token, before merge. This is an owner step, and it is still open.
-
-### Out of scope
-
-Merge requests, webhooks, and forge features beyond release and asset publishing (a later version).
+# vf_repo
+
+Status: partly built. Checked against `apps/vf_repo` on 2026-12-04.
+
+## 1. Purpose
+
+vf_repo is the forge access of `vf`. A forge call reaches one of three transports: the git-level wrapper, which runs over `vf_git`; the api transport, which makes one HTTP request with OTP's `:httpc`; or the cli transport, which is a stub. In this build the diverting function, the api and wrapper transports, the registry and the GitHub adapter are built. The Gitea, Forgejo and GitLab adapters are stubs. The app owns the choice of transport for a call (`Vf.Forge.Access.divert/4`), the HTTP layer (`Vf.Forge.Api`), the registry that finds an adapter for a remote (`Vf.Forge.Registry`), and the adapters: GitHub, and the stubs for the other flavours. It does not own the forge contract, the `Vf.Forge` behaviour and `parse_remote/1` and `detect/2`, which are in `vf_interface`. It does not own the policy: the caller resolves the transport and reads the token, so `vf_config` does not appear in its dependencies.
+
+## 2. Public interface
+
+| Entry point                                                                                           | Kind          | Arguments and result                                                                                                                                                                                                         | Exit code or error |
+| ----------------------------------------------------------------------------------------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `Vf.Forge.Access.divert/4`                                                                            | function      | `(command, transport_for, operation, handlers)`. `transport_for` maps a command name to `:api`, `:wrapper` or `:cli`. `handlers` maps `:api` and `:wrapper` to zero-argument functions. Returns the chosen handler's result. | §5                 |
+| `Vf.Forge.Access.git_level?/1`                                                                        | function      | `(operation)` is true for `notes_fetch_refspec`, `flavour`, `repo` and `capabilities`.                                                                                                                                       | none               |
+| `Vf.Forge.Api.request/3`                                                                              | function      | `(method, url, opts)` returns `{:ok, status, body}` or `{:error, {:auth \| :transport, message}}`. Options: `:token`, `:token_env`, `:body`, `:content_type`, `:timeout`.                                                    | §5                 |
+| `Vf.Forge.Api.ssl_options/1`                                                                          | function      | `(url)` returns the TLS options for `https`, and `[]` for any other URL.                                                                                                                                                     | none               |
+| `Vf.Forge.Wrapper` (`notes_fetch_refspec/1`, `remote_url/1`, `repo/1`, `flavour/1`, `capabilities/1`) | functions     | Each takes the state `%{path, remote, hint}`, with an optional `env`. Each returns a tagged result, and `capabilities/1` returns all false.                                                                                  | §5                 |
+| `Vf.Forge.Registry` (`with_defaults/0`, `register/2`, `put_hint/2`, `lookup/2`, `open/4`, `open/5`)   | functions     | A struct of `adapters` and `hint`. `open/4` parses the remote, detects its flavour with the hint, and asks the adapter for that flavour to open a handle. `options` (`:token_env`) is the fifth argument.                    | §5                 |
+| `Vf.Forge.GitHub` (`flavour/0`, `cli/0`, `open/4`, `auth_probe/2`, and the `Vf.Forge` callbacks)      | adapter       | `open/4` takes `(forge_repo, transport, token, options)`. `auth_probe/2` takes `(handle_state, token)` and sends `GET /user`. The callbacks are the eleven of the `Vf.Forge` behaviour.                                      | §5                 |
+| `use Vf.Forge.Stub, flavour: f, cli: {binary, version}`                                               | macro         | Defines a stub adapter in the using module. Every fallible callback refuses. `repo/1` raises.                                                                                                                                | §5                 |
+| `Vf.Forge.Gitea`, `Vf.Forge.Forgejo`, `Vf.Forge.GitLab`                                               | stub adapters | Each is `use Vf.Forge.Stub`, for its flavour.                                                                                                                                                                                | §5                 |
+
+The app adds no command to `vf`. The commands that use it are `vf publish` (`vf_release`), `vf integrate` (`vf_flow`) and the forge checks of `vf doctor` (`vf_cli`).
+
+## 3. Behaviour
+
+| Rule | Statement                                                                                                                                                                                                                                                                                                                                          | Enforced in                                                                                                | Tested in                                                                                                                                                                                                                                                                       |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1   | On the wrapper transport, `divert/4` runs an operation only when it is git-level: `notes_fetch_refspec`, `flavour`, `repo` or `capabilities`.                                                                                                                                                                                                      | `apps/vf_repo/lib/vf/forge/access.ex` `divert/4` (clause `:wrapper when operation in @git_level`)          | `test/vf/forge/access_test.exs`: "the wrapper runs a git-level call"                                                                                                                                                                                                            |
+| R2   | On the wrapper transport, any other operation is `{:not_available, _}`, and the message names `forge.transport.<command>`. Nothing falls back to another transport.                                                                                                                                                                                | `access.ex` `refused/2`                                                                                    | `access_test.exs`: "the wrapper refuses a non-git call, and the message names the command key"; `wrapper_test.exs`: "through the diverting function, a git-level call runs on the wrapper and a release call is refused"                                                        |
+| R3   | The cli transport is never run. `divert/4` returns `{:not_available, "the cli transport is not built in this build"}`.                                                                                                                                                                                                                             | `access.ex` `divert/4` (clause `:cli`)                                                                     | `access_test.exs`: "the cli transport is not built and is refused, never replaced"                                                                                                                                                                                              |
+| R4   | On the api transport, `divert/4` runs the adapter's `:api` handler. An adapter with no such handler gets `{:not_available, "no api implementation for <operation>"}`.                                                                                                                                                                              | `access.ex` `run/3`                                                                                        | `access_test.exs`: "an adapter with no handler for the transport is not available"                                                                                                                                                                                              |
+| R5   | `divert/4` takes the transport from the function its caller passes, and reads no configuration. The command key wins over the global key in `Vf.Config.forge_transport/2`, which the caller uses.                                                                                                                                                  | `access.ex` `divert/4` (`transport_for.(command)`)                                                         | `access_test.exs`: "the command key wins over the global value"; "the global value is used when the command has no key" (both with a fake function)                                                                                                                             |
+| R6   | `Api.request/3` makes one request with `:httpc`. Redirects are not followed (`autoredirect: false`). The timeout is 20 000 ms unless `:timeout` is given.                                                                                                                                                                                          | `api.ex` `exchange/4`, `@default_timeout`                                                                  | `api_test.exs`: "a redirect is not followed, and is a transport error"; "a request that takes longer than the timeout is a transport error"                                                                                                                                     |
+| R7   | A request is retried once, and only after a 5xx answer. Only `GET`, `HEAD`, `PUT` and `DELETE` are retried. `POST` and `PATCH` are never retried.                                                                                                                                                                                                  | `api.ex` `request/3` (`@idempotent`), `send_attempts/4`                                                    | `api_test.exs`: "a 5xx on an idempotent method is retried once, and a second success is returned"; "PUT and DELETE are idempotent, so a 5xx is retried for them too"; "POST is never retried"; "PATCH is sent with its body and is never retried"                               |
+| R8   | The token is sent only as the `authorization: Bearer` header. A `nil` or empty token sends nothing and returns `{:auth, "no forge token: set <token_env>"}`.                                                                                                                                                                                       | `api.ex` `send_once/3`, `exchange/4`                                                                       | `api_test.exs`: "a GET returns the status and body, and sends the token as a bearer header"; "a missing or empty token sends nothing and names the variable"                                                                                                                    |
+| R9   | A 401 or 403 answer is `{:auth, "the forge refused the token"}`.                                                                                                                                                                                                                                                                                   | `api.ex` `classify/2`                                                                                      | `api_test.exs`: "401 and 403 are auth errors, and the token is absent from the message"                                                                                                                                                                                         |
+| R10  | A 2xx answer, and a 4xx other than 401 and 403, is `{:ok, status, body}`. The adapter maps the status, for example a 404 to "no release".                                                                                                                                                                                                          | `api.ex` `classify/2`                                                                                      | `api_test.exs`: "a 404 is returned for the adapter to map"                                                                                                                                                                                                                      |
+| R11  | A 3xx answer is `{:transport, "the forge redirected the request, and redirects are not followed"}`.                                                                                                                                                                                                                                                | `api.ex` `classify/2`                                                                                      | `api_test.exs`: "a redirect is not followed, and is a transport error"                                                                                                                                                                                                          |
+| R12  | A 5xx that is still there after the retry is `{:transport, "the forge answered <status>"}`. A timeout is `{:transport, "the request timed out"}`. A connection that cannot be made is `{:transport, "the request could not be made"}`.                                                                                                             | `api.ex` `send_attempts/4`, `exchange/4`                                                                   | `api_test.exs`: "a 5xx that persists after one retry is a transport error"; "a request that takes longer than the timeout is a transport error"; "a connection that cannot be made is a transport error"                                                                        |
+| R13  | An `https` URL verifies the server certificate against OTP's store, and checks the host name. Any other URL uses no TLS.                                                                                                                                                                                                                           | `api.ex` `ssl_options/1`                                                                                   | `api_test.exs`: "TLS verifies the peer for https, and uses no TLS otherwise"                                                                                                                                                                                                    |
+| R14  | Error text is fixed: a response body is never in an error, and no error contains the token.                                                                                                                                                                                                                                                        | `api.ex` `classify/2`, `exchange/4`; `apps/vf_repo/lib/vf/forge/github.ex` `status_error/1`, `malformed/0` | `api_test.exs`: "no error message contains the token, whatever the failure"; `github_test.exs`: "every failure path of the adapter leaves the token out of its message"                                                                                                         |
+| R15  | `GitHub.open/4` opens a handle only for the api transport. Any other transport is `{:not_available, "the <transport> transport is not built for github in this build"}`.                                                                                                                                                                           | `github.ex` `open/4` (both clauses)                                                                        | `github_test.exs`: "every transport but api is not available, and the message names it"                                                                                                                                                                                         |
+| R16  | `GitHub.open/4` refuses a host other than `github.com` as `{:unsupported, _}`, and an owner that contains `/` as `{:usage, _}`. A `nil` or empty token is `{:auth, "no forge token: set <token_env>"}`. The adapter reads no environment variable.                                                                                                 | `github.ex` `open/4`, `check_repo/1`                                                                       | `github_test.exs`: "an owner that is a path is a usage error, and a host other than github.com is unsupported"; "a missing or empty token is an auth error that names the variable, and not the token"; "the adapter reads no environment: a token in the variable is not used" |
+| R17  | The handle's `inspect` omits the token.                                                                                                                                                                                                                                                                                                            | `github.ex` `@derive {Inspect, except: [:token]}`                                                          | `github_test.exs`: "inspect of the handle never shows the token (F-I3)"                                                                                                                                                                                                         |
+| R18  | `release_exists/2` is `{:ok, true}` for a 200 and `{:ok, false}` for a 404 from `GET /repos/{o}/{r}/releases/tags/{tag}`. `release_by_tag/2` returns `{:ok, %{id, tag}}`, or `{:usage, "no release for <tag>"}` for a 404.                                                                                                                         | `github.ex` `fetch_release/2`, `release_exists/2`, `release_by_tag/2`, `release_from/2`                    | `github_test.exs`: "a 200 is true, and the tag is a path segment of the release-by-tag endpoint"; "a 404 is false"; "a 404 is a usage error, because the publish recipe creates the release"                                                                                    |
+| R19  | `create_release/3` posts `{tag_name, name, body}` to `POST /repos/{o}/{r}/releases`. A 201 returns the release reference. A 422 is `{:usage, "the forge refused a release for <tag>: it may already exist"}`, and the create is never retried.                                                                                                     | `github.ex` `create_release/3`                                                                             | `github_test.exs`: "POST creates the release with the tag and the notes, and returns its reference"; "a 422 is a usage error that says the release may exist, and no request is retried"                                                                                        |
+| R20  | `upload_asset/4` first lists the release's assets (`GET .../assets?per_page=100`), deletes every asset with the same name (`DELETE .../releases/assets/{id}`), and then posts the bytes to `uploads.github.com`. A 201 is `{:ok, :ok}`. A failed delete stops the upload, so a failed upload can leave no asset of that name.                      | `github.ex` `upload_asset/4`, `remove_same_name/3`, `delete_named/3`, `delete_asset/2`, `upload/4`         | `github_test.exs`: "a same-name asset is deleted, and the bytes are uploaded to the uploads host"; "every asset of the name is deleted, and no request is sent when none has it"; "a failed delete stops the upload, and its failure is returned"                               |
+| R21  | Asset names and tags are percent-encoded with `URI.char_unreserved?/1` in the URL path and query.                                                                                                                                                                                                                                                  | `github.ex` `segment/1`                                                                                    | `github_test.exs`: "a name with characters outside the unreserved set is percent-encoded"                                                                                                                                                                                       |
+| R22  | `create_pr/4` posts `{title, head, base}` to `POST /repos/{o}/{r}/pulls`. A 201 returns `%{id, source, target}`. A 422 returns the open request for the same head and base, or `{:usage, _}` when there is none.                                                                                                                                   | `github.ex` `create_pr/4`, `find_pr/3`, `first_pull/3`, `pull_ref/3`                                       | `github_test.exs`: "POST opens the request from source into target, and returns its reference"; "a 422 returns the request that is already open for the branch"; "a 422 with no open request, or with a reply that is not one, is an error"                                     |
+| R23  | `pr_state/2` is `:closed` for a closed request, without reading its reviews. Otherwise it reads the reviews and returns `:changes_requested` when a reviewer's latest decision is CHANGES_REQUESTED, `:approved` when one is APPROVED and none is CHANGES_REQUESTED, and `:open` when there is none. A 404 is `{:usage, "no review request <n>"}`. | `github.ex` `pr_state/2`, `pull_state/3`, `verdict/1`                                                      | `github_test.exs`: "a closed request is closed, and the reviews are not asked for"; "an approval is approved, and the latest decision of each reviewer counts"; "a request that changes is changes_requested, whoever approved it"; "a missing request is a usage error"        |
+| R24  | `protected_branches/1` is `{:unsupported, "protected branches are not built for github in this build"}`. `capabilities/1` reports releases and assets true, and protected branches false.                                                                                                                                                          | `github.ex` `protected_branches/1`, `capabilities/1`                                                       | `github_test.exs`: "protected branches are unsupported, and the capabilities are the releases and the assets"                                                                                                                                                                   |
+| R25  | The notes refspec is `+refs/notes/vibeflow:refs/notes/vibeflow` for every flavour, in the wrapper, the GitHub adapter and the stubs.                                                                                                                                                                                                               | `wrapper.ex` `notes_fetch_refspec/1`; `github.ex` `notes_fetch_refspec/1`; `stub.ex`                       | `wrapper_test.exs`: "the notes refspec is the fixed vibeflow refspec"                                                                                                                                                                                                           |
+| R26  | `Wrapper.remote_url/1` reads `remote.<name>.url` through `Vf.Git.Wrapper.config_list/2`. A missing key is `{:usage, "no remote named <name> is configured"}`. A failed read is `{:usage, "git config could not be read"}`.                                                                                                                         | `wrapper.ex` `remote_url/1`                                                                                | `wrapper_test.exs`: "the remote URL is read from the remote's url key"; "a named remote other than origin is read"; "a missing remote is a usage error that names it"                                                                                                           |
+| R27  | `Wrapper.capabilities/1` is all false in this build.                                                                                                                                                                                                                                                                                               | `wrapper.ex` `capabilities/1`                                                                              | `wrapper_test.exs`: "every capability is false in this build (D-caps-off)"                                                                                                                                                                                                      |
+| R28  | `Registry.register/2` adds an adapter once, in registration order. `with_defaults/0` registers nothing.                                                                                                                                                                                                                                            | `registry.ex` `register/2`, `with_defaults/0`                                                              | `registry_test.exs`: "with_defaults is empty, and register keeps registration order without duplicates"                                                                                                                                                                         |
+| R29  | `Registry.open/5` parses the remote, detects its flavour with the hint, and calls the adapter for that flavour. A flavour with no adapter, including an unknown host, is `{:unsupported, "no adapter is registered for <flavour>"}`.                                                                                                               | `registry.ex` `open/5`, `lookup/2`, `describe/1`                                                           | `registry_test.exs`: "FG-6: a remote with no adapter for its flavour is unsupported"; "FG-6: an unknown host is unsupported, and the message names the host"; "the policy hint decides the flavour, and a hint with no adapter is unsupported"                                  |
+| R30  | Each stub refuses `open/4` and every fallible callback with `{:not_available, "the <flavour> adapter is not built in this build"}`. Its `repo/1` raises, because a stub never makes a handle. Gitea, Forgejo and GitLab are stubs.                                                                                                                 | `apps/vf_repo/lib/vf/forge/stub.ex` `__using__/1`; `gitea.ex`, `forgejo.ex`, `gitlab.ex`                   | `stub_test.exs`: "IF-6: each stub refuses every call that can fail, with not_available"; "IF-6: a stub's repo/1 raises, because no handle is ever made from a stub"; "each stub serves its own flavour"                                                                         |
+
+## 4. State and files
+
+vf_repo writes no file, no git ref and no git config key. Every row below is a read, or a network call.
+
+| Location                                                         | Kind                                  | Written by                                                           | When                                                                                                                                                   |
+| ---------------------------------------------------------------- | ------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `remote.<remote>.url` in the repository's git config             | git config, read                      | git, outside this app (`git remote add`, `vf clone`)                 | read by `Vf.Forge.Wrapper.remote_url/1` on each forge call that needs the remote                                                                       |
+| `https://api.github.com` and `https://uploads.github.com`        | network, HTTPS                        | not applicable; `Vf.Forge.Api.request/3` sends the requests          | each GitHub call; `github.ex` builds the URLs                                                                                                          |
+| The token variable (`forge.token_env`, default `VF_FORGE_TOKEN`) | environment variable, read by callers | the user                                                             | read by `apps/vf_release/lib/vf/release/publish.ex` and `apps/vf_flow/lib/vf/flow/integrate.ex`, then passed in as an argument. vf_repo never reads it |
+| Application environment `:vf_repo, :forge_http`                  | VM application environment, read      | `Vf.TestMock.FakeGitHub.install/1` and the adapter tests (test only) | read on each GitHub call by `github.ex` `http/0`. Unset in a shipped build, so `Vf.Forge.Api.request/3` is used                                        |
+
+## 5. Errors
+
+The shapes below reach the user through `vf`. `apps/vf_pipeline/lib/vf/pipeline.ex` maps every error tag to exit 2, except `missing_tool` (127), and prints `vf <command>: <message>`. A publish that cannot create its release or upload a file is an outcome, `publish-failed`, which exits 1 (`vf_release`).
+
+| Shape                                                                                                                        | Returned by                                               | Exit code | Notes                                                            |
+| ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | --------- | ---------------------------------------------------------------- |
+| `{:auth, "no forge token: set <token_env>"}`                                                                                 | `Api.send_once/3`, `GitHub.open/4`                        | 2         | Nothing is sent                                                  |
+| `{:auth, "the forge refused the token"}`                                                                                     | `Api.classify/2` (401, 403)                               | 2         | The token is not in the message                                  |
+| `{:transport, "the request timed out"}`, `{:transport, "the request could not be made"}`                                     | `Api.exchange/4`                                          | 2         |                                                                  |
+| `{:transport, "the forge answered <status>"}`                                                                                | `Api.send_attempts/4`, `GitHub.status_error/1`            | 2         | A 5xx after the retry, or any status the adapter does not expect |
+| `{:transport, "the forge redirected the request, and redirects are not followed"}`                                           | `Api.classify/2` (3xx)                                    | 2         |                                                                  |
+| `{:transport, "the forge sent a reply that vf does not read"}`                                                               | `GitHub.malformed/0`                                      | 2         | A reply that is not the JSON object or list the adapter expects  |
+| `{:usage, "no remote named <remote> is configured"}`, `{:usage, "git config could not be read"}`                             | `Wrapper.remote_url/1`                                    | 2         |                                                                  |
+| `{:usage, "no release for <tag>"}`                                                                                           | `GitHub.release_by_tag/2` (404)                           | 2         | `vf publish` reads this as "create the release"                  |
+| `{:usage, "the forge refused a release for <tag>: it may already exist"}`                                                    | `GitHub.create_release/3` (422)                           | 2         | `vf publish` reports it as `publish-failed`, exit 1              |
+| `{:usage, "not a github repository: the owner is one name, not a path"}`                                                     | `GitHub.check_repo/1`, through `open/4`                   | 2         |                                                                  |
+| `{:usage, "no review request <n>"}`, `{:usage, "the forge refused the review request from <source> into <target>"}`          | `GitHub.pr_state/2` (404), `GitHub.first_pull/3`          | 2         |                                                                  |
+| `{:unsupported, "no adapter is registered for <flavour>"}`, `{:unsupported, "no adapter is registered for the host <host>"}` | `Registry.lookup/2`, through `open/5`                     | 2         | `vf doctor` prints a different message for this case (§9)        |
+| `{:unsupported, "only github.com is built for github in this build"}`                                                        | `GitHub.check_repo/1`                                     | 2         |                                                                  |
+| `{:unsupported, "protected branches are not built for github in this build"}`                                                | `GitHub.protected_branches/1`                             | 2         |                                                                  |
+| `{:not_available, "the cli transport is not built in this build"}`                                                           | `Access.divert/4`, for `:cli`                             | 2         |                                                                  |
+| `{:not_available, "<operation> needs the api or cli transport: ... set forge.transport.<command> to api or cli"}`            | `Access.divert/4`, for `:wrapper` and a non-git operation | 2         |                                                                  |
+| `{:not_available, "no api implementation for <operation>"}`                                                                  | `Access.run/3`                                            | 2         |                                                                  |
+| `{:not_available, "the <transport> transport is not built for github in this build"}`                                        | `GitHub.open/4`, for a transport other than `:api`        | 2         |                                                                  |
+| `{:not_available, "the <flavour> adapter is not built in this build"}`                                                       | `Vf.Forge.Stub` callbacks and `open/4`                    | 2         | The stubs of ADR-E11                                             |
+
+## 6. Dependencies
+
+- **Depends on:** `vf_interface` (the `Vf.Forge` behaviour and its types, `Vf.Forge.parse_remote/1`, `Vf.Forge.detect/2`, `Vf.Forge.ForgeRepo`, `Vf.Forge.Capabilities`, and `Vf.Git.Backend`); `vf_git` (`Vf.Git.Wrapper.config_list/2`, the one git call, in `Vf.Forge.Wrapper.remote_url/1`, through a `Vf.Git.Backend` handle). OTP's `:inets`, `:ssl` and `:public_key` are applications, not dependencies (`apps/vf_repo/mix.exs`).
+- **Test only:** `vf_testrepo` (`Vf.TestRepo.Tmp`, for the temporary repositories of `Vf.Forge.TestRepo`); `vf_test_mock` (`Vf.TestMock.FakeGitHub`, for `github_conformance_test.exs`).
+- **Used by:**
+  - `vf_cli`: `Vf.CLI.Doctor.Forge` (`lib/vf/cli/doctor/forge.ex`) uses `Vf.Forge.Registry` and `Vf.Forge.Wrapper` for the forge checks of `vf doctor`.
+  - `vf_flow`: `Vf.Flow.Integrate` (`lib/vf/flow/integrate.ex`) uses `Access`, `GitHub`, `Registry` and `Wrapper` for `vf integrate`.
+  - `vf_release`: `Vf.Release.Publish` (`lib/vf/release/publish.ex`) uses `Access`, `GitHub`, `Registry` and `Wrapper` for `vf publish`.
+
+Both lists match the `mix.exs` files: `vf_cli`, `vf_flow` and `vf_release` list `vf_repo`, and `vf_repo` lists `vf_interface` and `vf_git`, with the two test-only dependencies.
+
+## 7. Decisions
+
+- [ADR-E02](DECISIONS.md): no Hex runtime dependency. The HTTP client is OTP's `:httpc` with `:ssl`. ADR-E02's list does not name `:httpc` (§9).
+- [ADR-E11](DECISIONS.md): the cli transport is not built. Gitea, Forgejo and GitLab are stubs. The api transport and the GitHub adapter over it are built, as the amendment of 2026-12-04 records.
+- [ADR-E12](DECISIONS.md): the notes refspec keeps the name `refs/notes/vibeflow` (R25).
+- [ADR-E16](DECISIONS.md): `test/test_helper.exs` starts `Vf.Exec.Supervisor`, because the wrapper's tests run git through it.
+- [ADR-E17](DECISIONS.md): git-level calls go through the vendored wrapper, and the wrapper transport runs only the four git-level operations (R1, R2).
+- [ADR-E18](DECISIONS.md): the notes that the wrapper's refspec fetches are the attestations that ADR-E18 keeps in git.
+
+## 8. Tests
+
+- Run: `cd apps/vf_repo && MIX_ENV=test mix coveralls` (the gate is 100%; `coveralls.json` skips `test/support/` and `lib/vf/forge/stub.ex`).
+- `test/test_helper.exs`: starts `Vf.Exec.Supervisor` (ADR-E16).
+- `test/vf/forge/access_test.exs`: `divert/4` and `git_level?/1`, with fake transport functions and handlers (R1 to R5).
+- `test/vf/forge/api_test.exs`: `Api.request/3` against a local HTTP server, with the bearer header, the retries, redirects, timeouts and TLS options (R6 to R14).
+- `test/vf/forge/wrapper_test.exs`: the wrapper's functions on a real temporary repository, through `Vf.Forge.TestRepo` (R25 to R27).
+- `test/vf/forge/github_test.exs`: the GitHub adapter's callbacks, with a fake HTTP function set in the `:forge_http` environment (R15 to R24).
+- `test/vf/forge/github_conformance_test.exs`: the shared conformance cases FG-7 and FG-8 against the GitHub adapter over `Vf.TestMock.FakeGitHub`.
+- `test/vf/forge/conformance_test.exs`: FG-7 to FG-10 against `Vf.Forge.Fake`.
+- `test/vf/forge/registry_test.exs`: the registry, `open/5` and the handle's inspect (R28, R29).
+- `test/vf/forge/stub_test.exs`: the stub adapters (R30).
+- `test/support/fake_forge.ex` (`Vf.Forge.Fake`): an in-memory forge that implements the whole behaviour and honours its capabilities.
+- `test/support/test_server.ex` (`Vf.Forge.TestServer`): a local HTTP/1.1 server with a scripted reply per request.
+- `test/support/test_repo.ex` (`Vf.Forge.TestRepo`): temporary git repositories, removed when their test exits.
+- Not covered: the cli transport; any real forge (no test contacts one); a second page of assets or reviews; Gitea, Forgejo and GitLab beyond their refusals; the forge checks of `vf doctor`, which `apps/vf_cli/test/vf/cli/doctor_forge_test.exs` covers outside this app.
+
+## 9. Not built and known gaps
+
+- **Live check.** No adapter call has run against a live forge. The check is one create and one asset upload on a throwaway repository, with a real token. It is an owner step, and it has not been run.
+- **Not verified against a live host:** the asset list and asset delete (`github.ex` `remove_same_name/3`, `delete_asset/2`), and the four pull request calls (`create_pr/4`, `pr_state/2`, `find_pr/3`, `pull_state/3`).
+- **One page only.** The asset list and the reviews are each read as one page of 100 (`github.ex` `remove_same_name/3`, `pull_state/3`). An asset of the same name past the first 100 is not deleted, so the upload is refused as a duplicate. A review past the first 100 is not counted. No test covers a second page.
+- **Not built:** the cli transport (`access.ex` `divert/4`; `github.ex` `open/4`); the Gitea, Forgejo and GitLab adapters (`gitea.ex`, `forgejo.ex`, `gitlab.ex`); protected branches (`github.ex` `protected_branches/1`, whose callback has no branch name); merge requests, webhooks and forge-side squash.
+- **Registry defaults are empty, and `vf doctor` gets no adapter.** `Vf.CLI.Doctor.Forge` uses `Registry.with_defaults()` when no `:registry` option is given (`apps/vf_cli/lib/vf/cli/doctor/forge.ex` `forge_lines/5`), and `apps/vf/lib/vf/main.ex` calls `Doctor.main/3` without that option. So `vf doctor` prints "forge <host>: no github adapter is registered; not checked" for a GitHub remote.
+- **Callers register the adapters.** `vf_release` (`publish.ex` `registry/1`) and `vf_flow` (`integrate.ex` `registry/1`) each register `Vf.Forge.GitHub`. `vf_cli` registers none, so `vf doctor` cannot reach the adapter (above).
+- **Capabilities are not checked before a call.** No adapter consults `capabilities/1` before it acts, and the rule that a call needing a false capability returns `unsupported` is in `test/support/fake_forge.ex` only. The GitHub adapter needs no such check, because its only false capability is protected branches, and that callback returns `unsupported` itself.
+- **`:httpc` is not in ADR-E02.** The HTTP client is OTP's `:httpc`, named only in `apps/vf_repo/mix.exs`.
+- **A missing token with no `:token_env` raises.** `Api.send_once/3` calls `Keyword.fetch!(opts, :token_env)` when the token is missing (`api.ex`), so `Api.request/3` raises `KeyError` instead of returning an error. Every caller in the umbrella passes `:token_env`.
+- **Uploads are held in memory.** `publish.ex` `put_files/4` passes each file as `File.stream!/2`, and `github.ex` `upload/4` joins the stream into one binary (`Enum.into(bytes, "")`) before the request.

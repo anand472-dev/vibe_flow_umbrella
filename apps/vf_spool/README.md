@@ -28,4 +28,4 @@ The spool of `vf`: the directory of event segments. It opens the directory for w
 
 ## Design
 
-No design document covers `vf_spool`. The record step that writes to the spool is described in [vf_pipeline.md](../../design/vf_pipeline.md), and the app's place in the dependency graph is in [ARCHITECTURE.md](../../design/ARCHITECTURE.md) section 1.
+[vf_spool.md](../../design/vf_spool.md) covers the spool's directory and writer lock, the batch frame and its reader, the state-directory lookup and the actor decision.

@@ -1,6 +1,6 @@
 defmodule Vf.Flow.FlowConfig do
   @moduledoc """
-  The branch model of a repository (C11, D1, D4): the base branch, and the topic types with their
+  The branch model of a repository (C11): the base branch, and the topic types with their
   parents, start points and prefixes.
 
   The model is read from the `gitflow.*` keys of the repository (`load/1`) and written by `vf init`

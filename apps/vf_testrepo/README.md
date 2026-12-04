@@ -26,4 +26,4 @@ Test-only support, with no umbrella dependencies. `Vf.TestRepo` builds one git t
 
 ## Design
 
-No design document names this app. The testing architecture is in [ARCHITECTURE.md](../../design/ARCHITECTURE.md) section 9, and the changes of 2026-12-04 at the end of that file record `vf_testrepo` as the test-only app.
+[vf_testrepo.md](../../design/vf_testrepo.md) covers the template repository, the per-test copies and the temporary root of a test run.

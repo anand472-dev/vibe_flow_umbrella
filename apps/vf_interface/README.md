@@ -26,4 +26,4 @@ Definitions shared by the apps: the behaviours (their callback sets), the types 
 
 ## Design
 
-[vf_interface.md](../../design/vf_interface.md) is the design of these behaviours, their structs and their rules.
+[vf_interface.md](../../design/vf_interface.md) covers the six behaviours this app defines, their structs, the plain functions they name, and the rules that keep the app free of processes and I/O.

@@ -1,14 +1,14 @@
 defmodule Vf.Release.Publish do
   @moduledoc """
-  `vf publish TAG` (design/vf_interface §6.3, the forge target; D-forge-target). For a repository
+  `vf publish TAG` (design/vf_interface §6.3, the forge target). For a repository
   whose `release.type` is `forge`, it uploads the files of its `dist/` directory to the forge release
   of TAG, through the forge adapter of `origin` (`Vf.Forge.Access`, the api transport).
 
   When no release exists for TAG, the step creates it through the adapter's `create_release/3`, with
-  the notes `vf release TAG` (D-forge-target). A release that exists is reused. A file replaces the
-  asset of the same name (D-upload-replace, in the adapter).
+  the notes `vf release TAG`. A release that exists is reused. A file replaces the
+  asset of the same name.
 
-  A failed upload, or a create that the forge refuses, is `publish-failed` (D-upload-failure). It
+  A failed upload, or a create that the forge refuses, is `publish-failed`. It
   exits 1 with the file (or `release TAG`) and the forge's message on standard output, and the
   uploads that landed before it stay. A missing or empty `dist/` exits 2 before any forge request,
   so nothing is created or uploaded.

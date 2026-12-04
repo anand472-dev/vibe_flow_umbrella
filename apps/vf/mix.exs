@@ -17,7 +17,7 @@ defmodule Vf.MixProject do
     ]
   end
 
-  # The entry point (ADR-E08). It starts the run tree of every invocation (ADR-E16).
+  # The entry point. It starts the run tree of every invocation (ADR-E16).
   def application do
     [mod: {Vf.Application, []}, extra_applications: [:logger]]
   end

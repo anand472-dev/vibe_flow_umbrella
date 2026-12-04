@@ -4,7 +4,7 @@ defmodule Vf.Config.Flow do
 
   The classes are `root` (master only), `base`, `support`, `release` and `topic`.
   Each class has its own fields. A branch that a layer names, even with a single
-  field, takes the defaults of its class for every other field (design D32).
+  field, takes the defaults of its class for every other field.
   """
 
   @classes ["root", "base", "support", "release", "topic"]

@@ -1,6 +1,6 @@
 defmodule Vf.Pipeline do
   @moduledoc """
-  The one entry point of a command run (C06, D5). A run resolves the repository the action needs,
+  The one entry point of a command run (C06). A run resolves the repository the action needs,
   preflights, runs the reconcile slot, acts, records, and kicks the flush, in that order. It returns
   the exit code (NFR-E6). It prints the output the action added with `Vf.Pipeline.Cx.say/2` on
   standard output whenever `act` ran, whatever the exit code, and the message of a failure on
@@ -9,7 +9,7 @@ defmodule Vf.Pipeline do
   The event id is minted before `act` (I2), and the command event carries it, so the reflog message
   (`Vf.Pipeline.Reflog`) names the event that recorded the change. A state-changing action records one
   batch frame: the trace, the kind events it emitted, the `waka` events, and the `command` event last
-  (I1). A read-only action records nothing (D2).
+  (I1). A read-only action records nothing.
 
   A run that is interrupted before `act` records nothing and exits 130 (PL-3). A first interrupt
   during `act` records an `interrupted` command event and exits 130 (PL-4). A second exits 130 at
@@ -22,7 +22,7 @@ defmodule Vf.Pipeline do
     * `:spool`: `{module, handle}`, a `Vf.Pipeline.Spool` and its open handle. Without it a record fails,
       unless the run writes nothing (a read-only action).
     * `:interrupts`: a function that returns how many interrupts the run has received. Zero is none,
-      one is the first, and two or more is a second, as `Vf.Interrupt` counts them (ADR-E06).
+      one is the first, and two or more is a second, as `Vf.Interrupt` counts them.
     * `:kick`: the flush kick (C05). It is called once after a successful record. Default: nothing.
     * `:reconcile`: the reconcile slot (C10), `cx -> :ok | {:error, error}`. Default: `:ok`.
     * `:waka`: the waka builder (C20), `(command_envelope, policy) -> [Vf.Schema.Kinds.Waka.t()]`. It is

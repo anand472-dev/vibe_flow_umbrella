@@ -9,7 +9,7 @@ defmodule Vf.Git.Wrapper do
   error and never falls back to another implementation (R2).
 
   A ref transaction is written to `git update-ref --stdin`. `Vf.Exec` refuses stdin, so the
-  script runs in `/bin/sh` with the text in an environment variable (D-ref-stdin).
+  script runs in `/bin/sh` with the text in an environment variable.
 
   `show_file/3` returns the text trimmed of surrounding whitespace, because the vendored
   wrapper trims the output of `cat-file -p`.

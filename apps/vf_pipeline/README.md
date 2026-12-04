@@ -26,4 +26,4 @@ The `Vf.Pipeline.Action` behaviour and the `Vf.Pipeline.Cx` context are defined 
 
 ## Design
 
-[vf_pipeline.md](../../design/vf_pipeline.md) covers the run order, the `Action` contract and the record step. [ARCHITECTURE.md](../../design/ARCHITECTURE.md) section 6 gives the data flow of a state-changing command.
+[vf_pipeline.md](../../design/vf_pipeline.md) covers the run order, the exit codes, the record step, the trace and argv sanitising.

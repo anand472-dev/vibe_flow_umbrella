@@ -4,7 +4,7 @@ defmodule Vf.Config.Layer do
 
   Layers come lowest rank first, and a later layer overrides an earlier one. A key
   that the repository policy file locks ignores the local, `.env` and runtime
-  layers. The repository layer is ignored for the agent keys (design D17, D28).
+  layers. The repository layer is ignored for the agent keys.
   Each ignored value adds a warning.
   """
 

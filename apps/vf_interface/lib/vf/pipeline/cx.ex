@@ -3,7 +3,7 @@ defmodule Vf.Pipeline.Cx do
   The context of one pipeline run (vf_interface §9.2).
 
   `event_id` is a UUIDv7, minted once before `act` and never changed (P-I1). `repo`
-  and `policy` are opaque terms here, because their types belong to their apps (D-cx).
+  and `policy` are opaque terms here, because their types belong to their apps.
   `cwd` is the directory the run was started in. It is set for every run, so an action that
   needs no repository, such as `clone`, can resolve its paths.
   `argv` is the arguments the action was run with, the words after `vf` with the command name

@@ -31,4 +31,4 @@ Git access for the umbrella. `Vf.Git.Wrapper` implements the `Vf.Git.Backend` be
 
 ## Design
 
-[vf_git.md](../../design/vf_git.md) is the design of the git behaviour. The vendoring is recorded in [DECISIONS.md](../../design/DECISIONS.md) as ADR-E17. The `git.backend` key, which picks `wrapper` or `cli`, is in [vf_config.md](../../design/vf_config.md) section 12.
+[vf_git.md](../../design/vf_git.md) covers the git backend: the callbacks that `Vf.Git.Wrapper` answers, the `Vf.Exec` process seam, and the error shapes.

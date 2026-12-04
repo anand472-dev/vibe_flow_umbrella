@@ -4,9 +4,9 @@ defmodule Vf.Exec do
 
   `run/3` runs a binary with arguments in a task of `Vf.Exec.Supervisor`, a
   `Task.Supervisor` that the caller starts. The process gets a cleared environment:
-  only the variables in `@allowlist` and the `:env` the caller gives (ADR-E15). When
+  only the variables in `@allowlist` and the `:env` the caller gives. When
   the timeout passes, the process is killed with SIGKILL, so it does not keep running.
-  The children that a process starts are not reached (ADR-E06).
+  The children that a process starts are not reached.
 
   A call that cannot start its process returns `{:error, reason}`. It does not raise.
   The timeout is enforced inside the task, so `run/3` always returns.

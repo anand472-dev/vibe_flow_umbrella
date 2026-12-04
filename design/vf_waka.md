@@ -1,135 +1,78 @@
-# vf_waka: design
+# vf_waka
 
-Status: proposed, as the C21 spec states it. In this build there is no live sink. The `transporter` sink in C05 (vf_delivery) writes the protocol's NDJSON lines to a file instead. The child-process adapter `Vf.Transport.Exec` is a stub: it refuses every batch as not available and starts nothing (ADR-E11; vf_interface §10.4 and §17). The heartbeat builder (C20 (vf_waka)) is not built in this build. The external transporter program is outside this repository. The Design sections below are taken from the C21 spec, which is their source.
+Status: not built. The one module is a stub that refuses every call. Checked against `apps/vf_waka` on 2026-12-04.
 
-## C21 spec: vf_waka
+## 1. Purpose
 
-Module: `Vf.Transport`, a behaviour defined in [vf_interface](vf_interface.md) §10. The live adapter `Vf.Transport.Exec` is in vf_waka. The behaviour is a behaviour rather than a plain module because it has two implementations: the live adapter and the test fake.
+`vf_waka` is meant to be the boundary between vf and an external transporter program that sends waka heartbeats. vf generates the payloads and hands them to the transporter, which owns HTTP, auth, retries, the server protocol and plugin heartbeats. The `Vf.Transport` behaviour that the adapter implements is defined in `vf_interface` (`apps/vf_interface/lib/vf/transport.ex`). It is a behaviour because it has two implementations: this app's adapter and `Vf.TestMock.FakeTransporter` in `vf_test_mock`.
 
-### Purpose
+In this build the app holds one module, `Vf.Transport.Exec`, which refuses every batch as not available and starts no process (ADR-E11). The live adapter, the heartbeat builder and the protocol are planned (§9). The transporter file sink in `vf_delivery` takes the place of the adapter: it writes the lines that the transporter reads. The app does not own HTTP, the WakaTime API, plugin heartbeats, the server or its database, or retries beyond the ack rules.
 
-The boundary between vf and the transporter. vf generates payloads (C20 (vf_waka)) and hands them to the external transporter program. The transporter program owns HTTP, auth, retries, the server protocol, and the plugin heartbeats. This module defines the contract and one adapter that runs the transporter as a child process. Nothing else in vf knows how the server is reached.
+## 2. Public interface
 
-### Depends on and used by
+| Entry point                | Kind     | Arguments and result                                                                                                             | Exit code or error               |
+| -------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| `Vf.Transport.Exec.send/2` | callback | `(transporter, items)`. Returns `{:error, {:not_available, "the live transporter is not built in this build"}}` for every batch. | `{:not_available, message}` (§5) |
+| `Vf.Transport.Exec.name/1` | callback | `(transporter)`. Returns `"exec"`.                                                                                               | None                             |
 
-Depends on: C20 (vf_waka) for the item type (`Vf.Waka.Item`, same app); C01 (vf_schema) for the event id and the machine id.
+The callbacks are those of `Vf.Transport`, which `vf_interface` defines. The `{:not_available, message}` variant of its error type is in the same file. No command is added to `vf`.
 
-Used by: the `transporter` sink kind in C05 (vf_delivery), `Vf.Delivery.TransporterFile`. In this build it writes the file the transporter reads; once the live adapter is built, it adapts this behaviour to the delivery queue. Also C14 (vf_cli): `vf doctor` checks the command.
+## 3. Behaviour
 
-### Public API
+| Rule | Statement                                                                                                                                                                        | Enforced in                         | Tested in                                                                             |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------- |
+| R1   | `send/2` refuses every batch, whatever its items, with `{:error, {:not_available, "the live transporter is not built in this build"}}`. It starts no process and returns no ack. | `lib/vf/transport/exec.ex` `send/2` | `test/vf/transport/exec_test.exs` "IF-6: send refuses every batch with not_available" |
+| R2   | `name/1` returns `"exec"` for any transporter term.                                                                                                                              | `lib/vf/transport/exec.ex` `name/1` | `test/vf/transport/exec_test.exs` "the adapter names itself"                          |
+| R3   | `Vf.Transport.Exec` declares `@behaviour Vf.Transport`.                                                                                                                          | `lib/vf/transport/exec.ex`, line 8  | `test/vf/transport/exec_test.exs` "the adapter implements the transporter behaviour"  |
 
-```elixir
-defmodule Vf.Transport do
-  @type transport_error ::
-          {:unavailable, retry_after_ms :: non_neg_integer() | nil}
-          | {:failed, String.t()}
-          | :timeout
+## 4. State and files
 
-  # Takes at most 25 items (the WakaTime bulk limit). Returns one ack per item it handled.
-  @callback name(transporter :: term()) :: String.t()
-  @callback send(transporter :: term(), [Vf.Waka.Item.t()]) ::
-              {:ok, [Vf.Transport.Ack.t()]} | {:error, transport_error()}
-end
+None. `Vf.Transport.Exec` writes no file, starts no process and keeps no state (`lib/vf/transport/exec.ex`). The transporter file that carries the protocol's stdin lines is written by `Vf.Delivery.TransporterFile` in `vf_delivery`, under `<state>/sinks/` (`design/ARCHITECTURE.md` §7.1).
 
-%Vf.Transport.Ack{id: String.t(), status: :accepted | :duplicate | :retry | :rejected, reason: String.t() | nil}
+## 5. Errors
 
-defmodule Vf.Transport.Exec do                    # the only adapter in this build; a stub (see Status)
-  @behaviour Vf.Transport
-  defstruct [:command, :timeout]                  # command: argv list; timeout in milliseconds
-  @spec new([String.t()], non_neg_integer()) :: {:ok, t()} | {:error, {:failed, String.t()}}
-end
+| Shape                       | When                       | Text the user sees                                                                                                                                                                                                        |
+| --------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `{:not_available, message}` | R1: every call of `send/2` | No command calls `send/2` in this build. `vf doctor` prints `transporter sink KEY: the live transporter is not built in this build` as a WARN for each transporter sink (`apps/vf_cli/lib/vf/cli/doctor/delivery.ex:42`). |
 
-# Vf.TestMock.FakeTransporter (vf_test_mock): test-only; the term it is built with says how it answers, and no process is started
-```
+This app sets no exit code. ADR-E11 says the stubs exit 2 with "not available", but no code path reaches the adapter.
 
-Stubs refuse calls with `{:error, {:not_available, message}}`. The `{:not_available, message}` variant of `transport_error()` is added by [vf_interface](vf_interface.md) §17. In this build `Vf.Transport.Exec` has `name/1` and `send/2` only; `new/2` is the planned constructor.
+## 6. Dependencies
 
-### Transporter protocol
+- **Depends on:** `vf_interface`, for the `Vf.Transport` behaviour (`mix.exs`; `lib/vf/transport/exec.ex` line 8).
+- **Used by:** none. `vf_delivery` writes the transporter file itself and does not list this app (`apps/vf_delivery/lib/vf/delivery/transporter_file.ex` has no reference to it). `vf_cli`'s doctor checks the transporter program on `PATH` itself (`apps/vf_cli/lib/vf/cli/doctor/delivery.ex:34-42`).
 
-vf runs the configured command once per batch with these rules. The transporter program follows them; this section is the stable part of the contract.
+Checked against every `apps/*/mix.exs`. No app lists `vf_waka`.
 
-| Channel        | Format                                                                                                                                            |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| stdin          | NDJSON, one line per item: `{"id": "<event id>", "seq": <n>, "machine": "...", "actor": {...}, "heartbeat": <WakaTime body with "vf" extension>}` |
-| stdout         | NDJSON acks, one line per handled item: `{"id": "<event id>", "status": "accepted" \| "duplicate" \| "retry" \| "rejected", "reason": "..."}`     |
-| stderr         | free text, captured to the delivery log, never parsed                                                                                             |
-| exit 0         | every item has an ack line (missing acks are treated as `retry`)                                                                                  |
-| exit 75        | transporter unavailable; all items `retry`; `Retry-After` may appear as a stderr hint only                                                        |
-| any other exit | the whole batch is `retry`; the reason is the stderr tail                                                                                         |
-| timeout        | the child is killed; the batch is `retry`                                                                                                         |
+## 7. Decisions
 
-Ack meanings for vf:
+- ADR-E11: the live transporter is a stub, and it refuses calls as not available (note of 2026-12-02).
+- ADR-E17: the planned live adapter runs the transporter through `Vf.Exec`, the only spawn site. Not built (§9).
+- ADR-E02: the planned protocol uses the stdlib `JSON` module, and the adapter has no HTTP module or Hex package. Both hold in this build.
 
-- `accepted` and `duplicate`: the row is delivered (done).
-- `retry`: the row stays pending with backoff, as C05 (vf_delivery) defines.
-- `rejected`: the row is dead-lettered (kept, never sent again) and `vf doctor` reports the count.
+## 8. Tests
 
-The transporter is expected to dedupe on `id` (`duplicate` is the answer for a repeated id).
+- Run: `cd apps/vf_waka && MIX_ENV=test mix coveralls` (the gate is 100%; `coveralls.json` skips `test/support/`, which the app does not have).
+- `test/test_helper.exs`: `ExUnit.start()` only.
+- `test/vf/transport/exec_test.exs` (async): the refusal, the name and the behaviour (R1 to R3).
+- No fixtures. The planned suite T-1 to T-14 is not written (§9).
+- Not covered: every planned behaviour in §9. The app's coverage is the one module, `Vf.Transport.Exec`.
 
-### Design
+## 9. Not built and known gaps
 
-- The adapter starts the command through `Vf.Exec` (the only spawn site in the build), as an argv list and never through a shell, with the batch on stdin. No secrets in the argv; the transporter reads its own credentials from its own config.
-- The child's environment is cleared, then set to exactly: `PATH` (copied from the parent), `VF_MACHINE`, `VF_VERSION`, `VF_TRANSPORT_BATCH` (count). Nothing else from the caller's `VF_*` or `*_TOKEN` variables reaches the child.
-- The command is resolved to an absolute path on `PATH` in `Vf.Transport.Exec.new/2` (`System.find_executable/1`). A command that does not resolve fails there with `{:error, {:failed, "command not found: <name>"}}`, so the `vf doctor` check and the flush use the same binary.
-- `machine` in the stdin contract is the machine id that vf_schema (C01 (vf_schema)) emits: a salted hash of the hostname, never the hostname.
-- Timeout default 30 s (30 000 ms). Killing the child on timeout is mandatory.
-- Batches never exceed 25 items (the value that C20 (vf_waka) batching uses).
-- The adapter holds no state. NDJSON is encoded and decoded with the standard `JSON` module.
-- vf never reads editor plugin traffic. Plugins talk to the transporter. vf does not need to know the plugin exists.
+Planned behaviour. Each item is kept, and none is built.
 
-### Invariants
-
-- I1: An item is marked done only after an `accepted` or `duplicate` ack for that id.
-- I2: A missing ack is `retry`, never done.
-- I3: Batch size ≤ 25.
-- I4: The command is never run through a shell.
-- I5: Tokens and `*_TOKEN` variables never reach the child's environment.
-
-### Tests
-
-| ID   | Kind                                | Case                                              | Assertion                                                        |
-| ---- | ----------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------- |
-| T-1  | ExUnit, real OS process (`Vf.Exec`) | fake command echoes accepted acks for each id     | all items done                                                   |
-| T-2  | ExUnit, real OS process             | fake command omits one ack                        | that item `retry` (I2)                                           |
-| T-3  | ExUnit, real OS process             | fake command exits 75                             | all items `retry`, no ack parse                                  |
-| T-4  | ExUnit, real OS process             | fake command exits 1 with stderr                  | batch `retry`, stderr tail kept                                  |
-| T-5  | ExUnit, real OS process             | fake command sleeps past timeout                  | killed, batch `retry` (timeout)                                  |
-| T-6  | ExUnit, real OS process             | ack `rejected`                                    | row dead-lettered, not retried                                   |
-| T-7  | ExUnit, real OS process             | ack `duplicate`                                   | treated as done                                                  |
-| T-8  | ExUnit                              | batch of 26 items                                 | rejected before spawn (I3)                                       |
-| T-9  | ExUnit                              | command given as a string with `;`                | not run through a shell; argv kept verbatim (I4)                 |
-| T-10 | ExUnit, real OS process             | `GITHUB_TOKEN` and `VF_FORGE_TOKEN` set in parent | absent from child env (I5)                                       |
-| T-11 | ExUnit                              | ack for an unknown id                             | ignored, no crash                                                |
-| T-12 | property (StreamData, ADR-E09)      | any ack sequence                                  | done only for `accepted`/`duplicate` (I1)                        |
-| T-13 | ExUnit                              | command name not on `PATH`                        | `new/2` fails with "command not found"; nothing spawned          |
-| T-14 | ExUnit, real OS process             | child env inspected                               | exactly `PATH`, `VF_MACHINE`, `VF_VERSION`, `VF_TRANSPORT_BATCH` |
-
-T-1 to T-14 describe the adapter for when it is built (see Gaps). StreamData, used by T-12, is test-only and optional (ADR-E09).
-
-### Non-functional requirements
-
-- NFR-C21-1: Spawn plus one batch of 25 items round-trip < 100 ms against a local echo command. This is a design budget, not asserted by any test in this build (owner, 2026-11-30).
-- NFR-C21-2: The adapter has no HTTP module or Hex package. All network code lives in the transporter.
-
-### Acceptance
-
-- [ ] T-1..T-14 pass, and the app meets its coverage threshold for lines and functions (`mix test --cover`). The threshold is set per project ([vf_config](vf_config.md) D18; [ADR-E09 amendment](DECISIONS.md)).
-- [x] A reference echo transporter (a test fixture, not product code) passes the contract end to end with C20 payloads. Waived by the owner on 2026-11-28 for heartbeats; see Gaps.
-- [ ] The transporter protocol section is copied verbatim into the transporter program's own documentation; this file is the single source.
-
-### Out of scope
-
-The server, its database, HTTP, auth, the WakaTime API surface, plugin heartbeats, retries beyond the ack rules, and any second transporter kind.
-
-### Gaps
-
-- Owned by this spec (new): the behaviour contract, the child-process adapter, ack handling, and the test transporter.
-- The live adapter is a stub in this build (ADR-E11). T-1 to T-14 describe it for when it is built, and they do not run in this build.
-- No reference echo transporter is in this build's tests, so the acceptance item above is not backed by a fixture here.
-- The end-to-end check does not enable heartbeats through `Vf.Waka.from_envelope/2`, the builder of C20 (vf_waka), which is not built in this build. The owner waived this on 2026-11-28 and has not decided whether the waiver stands.
-- When the live adapter is built, it runs through `Vf.Exec` in vf_git. vf_waka does not yet declare that dependency.
-
-### Decisions
-
-- Owner decision (2026-12-03): T-13 and T-14 are acceptance tests, as the Acceptance section states for T-1..T-14.
-- Machine ids take the `sha256:` prefix (owner, 2026-11-30). The `machine` field carries the value that vf_schema emits.
+- Live adapter: `Vf.Transport.Exec.new/2` and `defstruct [:command, :timeout]`; the child process started through `Vf.Exec` with an argv list and no shell; the child environment cleared and set to exactly `PATH`, `VF_MACHINE`, `VF_VERSION` and `VF_TRANSPORT_BATCH`; the command resolved on `PATH` in `new/2`; a 30 000 ms timeout that kills the child (`lib/vf/transport/exec.ex`, 18 lines).
+- Stdin protocol: one NDJSON line per item with `id`, `seq`, `machine`, `actor` and `heartbeat`. The file sink writes these lines (`apps/vf_delivery/lib/vf/delivery/transporter_file.ex:29-32`), but no code runs a transporter.
+- Stdout protocol: one ack line per item, with status `accepted`, `duplicate`, `retry` or `rejected`. Exit 0 needs an ack for every item, and a missing ack is `retry`. Exit 75 is unavailable and retries the batch. Any other exit retries the batch, with the stderr tail. A timeout kills the child and retries. Nothing reads acks.
+- Ack meanings in the delivery queue: `accepted` and `duplicate` are done, `retry` stays pending, and `rejected` is dead-lettered and counted by `vf doctor`. Not built.
+- Item type: `Vf.Transport.send/2` takes `[map()]` (`apps/vf_interface/lib/vf/transport.ex:19`). The planned item type `Vf.Waka.Item` does not exist.
+- Stdin `id`: the planned contract gives the event id. The file sink writes `<event id>:0` (`apps/vf_delivery/lib/vf/delivery/transporter_file.ex:34-38`). The contract for `id` is open.
+- Heartbeat builder (C20), `Vf.Waka`, is not built. `vf_pipeline` takes a builder function, and its default is no heartbeats (`apps/vf_pipeline/lib/vf/pipeline.ex:28, 89`). `Vf.Waka.Ext` does not exist, although `apps/vf_schema/lib/vf/schema/kinds.ex:11-12` says it lives in this app.
+- Dependencies: `mix.exs` lists `vf_interface` only. `design/ARCHITECTURE.md` §1 (line 42) gives `vf_config` and `vf_schema`, and the live adapter needs `vf_git` for `Vf.Exec`. None of them is declared.
+- The stdin `machine` field carries the `sha256:` id that `Vf.Schema.machine_id/2` returns (`apps/vf_schema/lib/vf/schema.ex:114-115`; owner decision of 2026-11-30). That field is built in `vf_schema`, and nothing here sends it.
+- Invariants of the adapter: I1, an item is done only after an `accepted` or `duplicate` ack for its id; I2, a missing ack is `retry`; I3, a batch has at most 25 items; I4, the command is never run through a shell; I5, tokens and `*_TOKEN` variables never reach the child. None is enforced, because the adapter does not run a child.
+- Tests T-1 to T-14, planned. None is written. T-1 to T-12 need the live adapter. T-12 is a StreamData property, and StreamData is optional under ADR-E09. T-13 (a command not on `PATH` fails in `new/2`, and nothing is spawned) and T-14 (the child's environment is exactly the four variables above) are acceptance tests, by owner decision of 2026-12-03.
+- Acceptance: the reference echo transporter is not in the repository. The owner waived the end-to-end check on 2026-11-28, and the waiver has not been decided.
+- NFR-C21-1, a spawn plus one batch of 25 in under 100 ms, is a design budget that no test measures.
+- The planned acceptance also asks that the protocol be copied into the transporter program's own documentation. That has not been done.

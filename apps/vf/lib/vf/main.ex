@@ -1,6 +1,6 @@
 defmodule Vf.Main do
   @moduledoc """
-  The `vf` command line and the escript entry point (ADR-E08).
+  The `vf` command line and the escript entry point.
 
   `run/3` is the pure seam: it takes the arguments, the working directory and the environment.
   `main/1` is the only function that halts the VM, so the tests call `run/3`.
@@ -184,9 +184,9 @@ defmodule Vf.Main do
   Runs a pipeline action (`Vf.Pipeline.Action`) in the directory `cwd` with the environment `env`,
   and returns its exit code. This is the one place where a pipeline action meets the spool.
 
-  A state-changing action (its mutation is not nil) opens the writable spool (ADR-E03). It builds the
+  A state-changing action (its mutation is not nil) opens the writable spool. It builds the
   spool's path environment from `env`, runs the action with `run_action/3`, and closes the spool. A
-  read-only action opens no spool and passes none, because it records nothing (D2). So it runs even
+  read-only action opens no spool and passes none, because it records nothing. So it runs even
   when the state directory cannot be opened. The spool reads no environment (C04).
 
   A spool that cannot be opened exits 75. The message on standard error names the spool directory,

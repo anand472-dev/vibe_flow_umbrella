@@ -2,7 +2,7 @@ defmodule Vf.Flow.Steps do
   @moduledoc """
   Runs a list of steps in order, each with the step that undoes it. When a step fails, the undo of
   every step that already ran runs, the last one first, and the failure is returned. A verb that
-  writes refs, keys and worktrees in turn uses it, so a failure midway leaves nothing behind (I2, D11).
+  writes refs, keys and worktrees in turn uses it, so a failure midway leaves nothing behind (I2).
   """
 
   @typedoc "A step: what it does, which returns `:ok` or an error, and what undoes it once it has run."

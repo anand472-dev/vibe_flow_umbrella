@@ -1,6 +1,6 @@
 defmodule Vf.Spool do
   @moduledoc """
-  The spool (C04, ADR-E03): the directory of event segments, opened for writing or read-only,
+  The spool (C04): the directory of event segments, opened for writing or read-only,
   and the decision of who is acting.
 
   `open_spool/1` makes the directory, takes the writer lock, and runs the schema migration gate
@@ -12,7 +12,7 @@ defmodule Vf.Spool do
   `open_spool_read_only/1` never creates anything (I1). It is the doctor's path.
 
   Writes are batch frames (`Vf.Spool.Frame`): one `fsync` ends each frame, and a reader drops a torn
-  tail (ADR-E03). Compaction is not built (Q3).
+  tail. Compaction is not built (Q3).
 
   `write_batch/2` is the contract the pipeline uses. `Vf.Pipeline.Spool` in `vf_pipeline` calls
   `module.write_batch(handle, batch)`. This app does not declare that behaviour, so it does not
@@ -114,8 +114,7 @@ defmodule Vf.Spool do
   end
 
   @doc """
-  Writes `events` to the segment as one batch frame, and syncs it to disk before returning (ADR-E03,
-  NFR-E8). Writing no events writes nothing. A read-only handle is refused with
+  Writes `events` to the segment as one batch frame, and syncs it to disk before returning (NFR-E8). Writing no events writes nothing. A read-only handle is refused with
   `{:error, {:read_only, dir}}` and writes nothing, so the caller can exit 75 instead of crashing.
   """
   @spec write_batch(t(), [Envelope.t()]) :: :ok | {:error, term()}

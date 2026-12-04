@@ -1,6 +1,6 @@
 defmodule Vf.Config.Sinks do
   @moduledoc """
-  Loads sink declarations from the user file (design §4, D26). It reads the `sinks`
+  Loads sink declarations from the user file (design §4). It reads the `sinks`
   array of every namespace object. A sink has a `name` and a `kind`, and its key is
   `<namespace>.<name>`. A sink of an unsupported kind is a warning, and is not loaded.
   """

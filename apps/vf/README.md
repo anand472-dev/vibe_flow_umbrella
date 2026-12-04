@@ -34,4 +34,4 @@ The escript is configured in `apps/vf/mix.exs` (`main_module: Vf.Main`, `name: "
 
 ## Design
 
-[ARCHITECTURE.md](../../design/ARCHITECTURE.md): section 4 (the supervision tree) and section 5 (the exit path). The changes of 2026-12-03 make this app the owner of `Vf.Application`.
+[vf.md](../../design/vf.md) covers the command routing of `vf`, the supervision tree of one run, the interrupt flag, the spool path and the exit codes.

@@ -23,4 +23,4 @@ Test-only doubles for the other apps. Nothing in it runs in production. `Vf.Test
 
 ## Design
 
-No design document covers `vf_test_mock`. Its role is recorded in [ARCHITECTURE.md](../../design/ARCHITECTURE.md) section 2, in the changes of 2026-12-03 that add the app.
+[vf_test_mock.md](../../design/vf_test_mock.md) covers the two fakes: the answers that `FakeTransporter` gives, and the GitHub routes and state that `FakeGitHub` answers and keeps.

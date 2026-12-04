@@ -26,4 +26,4 @@ The forge access of `vf`. `Vf.Forge.Access.divert/4` sends each forge call to on
 
 ## Design
 
-[vf_repo.md](../../design/vf_repo.md): sections 2 to 4 cover the diverting function and the api and wrapper transports, and section 8 covers the registry and the stubs.
+[vf_repo.md](../../design/vf_repo.md) covers the forge access: how a call picks its transport, the api and wrapper transports, the adapter registry, the GitHub adapter, and the stubs.

@@ -1,11 +1,11 @@
 defmodule Vf.Pipeline.Record do
   @moduledoc """
   The record step of a run (C06, step 5): the events of the run, as envelopes, written as one batch
-  frame with one call to the spool (ADR-E03, NFR-E8).
+  frame with one call to the spool (NFR-E8).
 
   The batch order is the trace, the kind events the action emitted, the `waka` events, and the
   `command` event last (I1). A state-changing action writes all of them. A read-only action writes
-  nothing (D2), so it writes no batch at all. A policy write writes no trace (D2).
+  nothing, so it writes no batch at all. A policy write writes no trace.
   """
 
   alias Vf.Config
@@ -41,7 +41,7 @@ defmodule Vf.Pipeline.Record do
   end
 
   # A state-changing action writes a command event. Its trace comes unless it is a policy write.
-  # A read-only action writes nothing (D2).
+  # A read-only action writes nothing.
   defp plan(%{mutation: nil}), do: {false, false}
 
   defp plan(%{mutation: _mutation, name: name}) do
