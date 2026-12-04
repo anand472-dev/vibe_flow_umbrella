@@ -16,6 +16,9 @@ defmodule Vf.Composite.FaultsTest do
     origin = TestRepo.init(Path.join(root, "origin"))
     {:ok, clone_path} = Wrapper.clone(TestRepo.handle(root), origin, Path.join(root, "clone"))
     clone = TestRepo.real(clone_path)
+    # A clone takes no identity from the template, and CI has no global one.
+    TestRepo.set_config(clone, "user.name", "vf test")
+    TestRepo.set_config(clone, "user.email", "vf@example.invalid")
     assert %{code: 0} = TestRepo.run(Init, ["init"], clone)
 
     dev = TestRepo.tip(clone, "dev")
