@@ -32,7 +32,9 @@ defmodule VfFlow.MixProject do
       {:vf_ledger, in_umbrella: true},
       {:vf_schema, in_umbrella: true},
       {:vf_config, in_umbrella: true},
+      {:vf_repo, in_umbrella: true},
       {:vf_testrepo, in_umbrella: true, only: :test},
+      {:vf_test_mock, in_umbrella: true, only: :test},
       {:excoveralls, "~> 0.18", only: [:dev, :test], runtime: false}
     ]
   end
