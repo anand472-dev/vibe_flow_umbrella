@@ -1,6 +1,6 @@
 # vf_cli: design
 
-Status: design and code, 2026-12-02. Covers the `vf doctor` command only. The other commands of vf_cli are not designed here. The doctor code is in `apps/vf_cli` (uncommitted). The command-line entry (argv parsing into an escript or mix task) is not built: `Vf.CLI.Doctor.main/4` is its seam, and it returns the exit code, stdout and stderr.
+Status: design and code, 2026-12-04. Covers the `vf doctor` command. The command modules of vf_cli are built in `apps/vf_cli`, and the entry point `vf` (`apps/vf`, `Vf.Main`) is built and routes them (§1). The other commands are not designed here. `Vf.CLI.Doctor.main/4` is the doctor's seam, and it returns the exit code, stdout and stderr.
 
 Sources: the handover and the implementation of `vf doctor` in the earlier Elixir build (`vf_umbrella`: `docs/handover/vf_doctor.md`, `apps/vf_cli/lib/vf/cli/doctor.ex`, its tests), and that build's REQUIREMENTS F-12 (C14). Where this build differs, §7 says so and gives the reason.
 
@@ -11,6 +11,25 @@ Sources: the handover and the implementation of `vf doctor` in the earlier Elixi
 - Owner: vf_cli (ARCHITECTURE §1 gives vf_cli → vf_config and vf_git for doctor).
 - The forge checks add vf_repo. The commit-agent check adds vf_commit.
 - Doctor reads the policy through vf_config. It never resolves policy itself.
+
+### Scope of vf_cli (2026-12-04)
+
+vf_cli is a library (ARCHITECTURE §1 and §4, changes of 2026-12-03). It holds the command modules, and the entry app `vf` (`Vf.Main`, `apps/vf`, the escript of ADR-E08) routes each argv to them. The built command modules are:
+
+| Command | Module | Notes |
+|---|---|---|
+| `doctor` | `Vf.CLI.Doctor` | this document, §2 to §10 |
+| `overview` | `Vf.CLI.Overview` | reads only; the repository view of the flow (§10) |
+| `add`, `unstage` | `Vf.CLI.Add`, `Vf.CLI.Unstage` | pipeline actions |
+| `worktree` | `Vf.CLI.Worktree` | reads only |
+| `git` | `Vf.CLI.Git` | runs git through the wrapper and refuses `push` (§10) |
+| `policy list`, `policy get` | `Vf.CLI.Policy.List`, `Vf.CLI.Policy.Get` | `set`, `add` and `unset` are refused by `Vf.CLI.Policy` |
+| `tag --check` | `Vf.CLI.Tag` | other `tag` forms are refused by `Vf.CLI.Tag.refuse/1` |
+| `completion` | `Vf.CLI.Completion` | prints the completion script |
+| `shell-init` | `Vf.CLI.ShellInit` | prints the shell function |
+| `debug event` | `Vf.CLI.Debug.Event` | records a debug event |
+
+The flow commands (`init`, `clone`, `start`, `status`, `log`, `delete`, `rename`, `promote`) are in vf_flow as `Vf.Flow.*`, and `vf` routes them too. `vf` also answers `help` and `version`, refuses `push` and `finish` as "not available yet", and answers the other commands of ADR-E11 (`commit`, `test`, `sync`, `integrate`, `publish`, `rebase`, `update`, `flush`) with exit 2 and "not available in this build". Each command's `-h` or `--help` prints its usage and runs nothing.
 
 ## 2. Usage
 
@@ -70,7 +89,7 @@ Checks run in the order below. Each check is independent of the others, except w
 
 - **Sinks.** `Vf.Config.sinks/1` reads the user file. Each sink is PASS `sink <key> (<kind>)`. Each warning, such as an unsupported kind, is WARN.
 - **Transporter sinks.** A sink of kind `transporter` declares an argv list, `command`, in the user file (§8.1). The first word must be on PATH: missing is FAIL `transporter sink <key>: command <name> is not on PATH`. A sink with no valid `command` makes `Vf.Config.sinks/1` fail: doctor prints one FAIL `sinks: <key>: a transporter sink needs a command: a non-empty list of strings`, and lists no other sink (D-doctor-sink-shape). Every transporter sink also gets WARN `transporter sink <key>: the live transporter is not built in this build`.
-- **Delivery backlog.** The spool and the sinks' queue are not built in this build. One WARN: `delivery backlog: not built in this build`.
+- **Delivery backlog.** The sinks' queue is not built in this build (`vf flush` is a stub), so the backlog is not read. The spool (`vf_spool`) is built. One WARN: `delivery backlog: not built in this build`.
 - **vfd.** The delivery daemon is outside this repository. One WARN: `vfd: not built in this build`.
 
 ### 5.5 Forge
@@ -110,12 +129,12 @@ Nothing is printed after the last check. The exit code is decided by §4.
 | Token missing for the cli transport | FAIL | No line | The forge CLI reads its own credentials. Only the api transport needs `VF_FORGE_TOKEN` (D-doctor-token). |
 | Forge CLI missing, this build | FAIL or WARN | WARN | The cli transport is a stub and refuses every call, so a missing CLI does not break anything that runs (D-doctor-cli). |
 | Adapters | Real adapters | Stubs | ADR-E11 (the forge adapters are stubs). A stub is never a FAIL (D-doctor-stub). |
-| Spool and vfd | Checked | WARN, not built | Neither exists in this build (§5.4). |
+| Queue and vfd | Checked | WARN, not built | Neither is built in this build (§5.4). The spool itself is built (vf_spool). |
 | git-flow line | None | None | Git-flow is not checked by doctor. The flow keys are validated by vf_config at load (D-doctor-no-gitflow). |
 
 ## 8. Changes needed in other apps
 
-Doctor cannot be built until these exist. They are listed here, so each owner can see what doctor needs.
+These are the calls doctor makes into other apps. Checked on 2026-12-04, each one exists in the code: `Vf.Config.value/2`, `namespace/1` and `sinks/1`; `Vf.Forge.Registry.lookup/2`; `remote_url/1` of `Vf.Forge.Wrapper`; `root/1` of `Vf.Git.Wrapper`; and, in the adapter stubs, `cli/0` and `auth_probe/2`. The agent's `binary/0` is in the commit-agent behaviour (vf_interface §7).
 
 ### 8.1 vf_config
 
@@ -180,9 +199,12 @@ Each check is tested with a PATH the test controls, a temporary repository, and 
 | D-doctor-wrapper | The wrapper transport gets no forge line. It runs git-level calls only (access.ex). |
 | D-doctor-stub | A stub adapter is WARN and never FAIL, and it is recognised by its `not_available` refusal. |
 | D-doctor-probe | In this build, the probe is WARN, because no flavour has an auth endpoint yet. |
-| D-doctor-backlog | The spool and vfd are WARN, not built. |
+| D-doctor-backlog | The delivery queue and vfd are WARN, not built. |
 | D-doctor-no-gitflow | Doctor does not check git-flow. |
 | D-doctor-read-only | Doctor writes nothing, removes nothing, and makes no request without `--probe`. |
+| D-status-overview | `vf status` is the topic-branch status. The repository view (the checked-out branch, the changes and the upstream) is in `vf overview`. | Settled by the owner, 2026-12-04. |
+| D-init-master | `vf init` starts a new `master` at the commit that the remote's default branch names (`refs/remotes/origin/HEAD`, which a clone keeps). Without one, it starts at HEAD. `dev` starts from `master` (vf_config D37). | Settled by the owner, 2026-12-04. |
+| D-git-pass-through | `vf git` runs git through the wrapper backend, and refuses `push` before the spool opens (vf_config D9). | Settled by the owner. Recorded as vf_config D9, 2026-12-03. |
 
 ## 11. To confirm
 

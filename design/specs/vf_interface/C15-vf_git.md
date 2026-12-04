@@ -51,7 +51,7 @@ defmodule Vf.Git.Backend do
   @callback root(repo()) :: Path.t()
   @callback head_branch(repo()) :: {:ok, String.t() | nil} | {:error, Vf.Git.Error.t()}
   @callback rev_parse(repo(), rev :: String.t()) :: {:ok, oid() | nil} | {:error, Vf.Git.Error.t()}
-  @callback config_get(repo(), key :: String.t()) :: {:ok, String.t() | nil} | {:error, Vf.Git.Error.t()}
+  @callback config_get(repo(), key :: String.t()) :: {:ok, String.t() | nil} | {:error, Vf.Git.Error.t()}   # the effective value: the local config, then the global one (2026-12-04)
   @callback config_set(repo(), key :: String.t(), val :: String.t()) :: :ok | {:error, Vf.Git.Error.t()}
   @callback refs(repo(), pattern :: String.t()) :: {:ok, [Vf.Git.RefInfo.t()]} | {:error, Vf.Git.Error.t()}
   @callback reflog(repo(), reference :: String.t(), since :: String.t() | nil) :: {:ok, [Vf.Git.ReflogEntry.t()]} | {:error, Vf.Git.Error.t()}
@@ -94,7 +94,7 @@ These planned callbacks are answered by a built callback with the same meaning a
 
 These are built in `Vf.Git.Wrapper` and return `Vf.Git.Error.t()` errors. The structs `Vf.Git.RefInfo`, `Vf.Git.ReflogEntry`, `Vf.Git.CommitInfo` and `Vf.Git.NumstatRow` are in vf_interface. Their fields are the ones the callback needs, because the spec gives none.
 
-- Vendored library: `config_get/2`, `config_set/3` (local config, as `config_list/2`), `refs/2`, `is_ancestor/3`, `worktrees/1`, `index_tree/1`, `commit_index/3` (`commit-tree` on the index tree), and `worktree_tree/2` (the real index copied to the scratch file, `git add -A` and `git write-tree` with `GIT_INDEX_FILE`).
+- Vendored library: `config_get/2` (the effective config: the local value, then the global one, as git reads it; settled by the owner, 2026-12-04), `config_set/3` (local config), `refs/2`, `is_ancestor/3`, `worktrees/1`, `index_tree/1`, `commit_index/3` (`commit-tree` on the index tree), and `worktree_tree/2` (the real index copied to the scratch file, `git add -A` and `git write-tree` with `GIT_INDEX_FILE`).
 - Raw git through `Vf.Git.Raw`, because the library lacks the option: `reflog/3` (its `--since`, with the library's arguments and parser), `log_range/3` (several revisions, with the library's parser), `numstat/2` (`--no-renames` and `-z`), and `run/2` (stdout and stderr returned apart).
 - `Vf.Git.Errors` maps the error terms: a non-zero exit is `{:failed, code, output}`, a process that could not start is `{:spawn, message}`, a timeout is `:interrupted`, an unreadable output is `{:parse, output}`.
 
@@ -142,7 +142,7 @@ Written as ExUnit in `apps/vf_git/test/conformance/`, against `Vf.Git.Wrapper`, 
 
 | ID | Callback | Assertion | Error case | File |
 | --- | --- | --- | --- | --- |
-| GT-1 | `config_get/2` | the local value; nil for an unset key | a key with no section; outside a repository | `conformance/config_test.exs` |
+| GT-1 | `config_get/2` | the effective value (local, then global); nil for an unset key | a key with no section; outside a repository | `conformance/config_test.exs` |
 | GT-2 | `config_set/3` | writes the local value, and a second write replaces it | outside a repository | `conformance/config_test.exs` |
 | GT-3 | `refs/2` | the refs under the pattern, with their commits; no match is `[]` | outside a repository | `conformance/refs_test.exs` |
 | GT-4 | `reflog/3` | newest first, with the whole subject; `since` keeps the later entries | a missing reference | `conformance/refs_test.exs` |
