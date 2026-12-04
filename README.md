@@ -21,7 +21,7 @@ Snapshot as of 2026-12-03, from the routes in `apps/vf/lib/vf/main.ex`.
 | `vf` | The `vf` escript entry point (`Vf.Main`), and `Vf.Application`, the supervision tree of each run. | built |
 | `vf_changelog` | Changelog entries, writing them to `CHANGELOG.md`, and the release version (highest bump applied to the latest tag). | built |
 | `vf_cli` | The command modules behind `vf`: doctor, overview, add, unstage, git, worktree, completion, policy list and get, debug event, shell-init. | built |
-| `vf_commit` | Commit-message agents. The prompt builder is built; the claude, agy and codex agents are stubs. | stub |
+| `vf_commit` | The `commit` action and the commit-message agents. The action and the fake and exec agents are built; the claude, agy and codex agents are stubs. | built, with stubs |
 | `vf_config` | Policy for a repository: the layers, the base-tip rule, the `vf.*` keys, delivery sinks and `VF_` runtime variables. | built |
 | `vf_flow` | The git-flow model and the flow verbs: init, clone, start, log, delete, rename, promote. | built |
 | `vf_git` | The git backend behaviour, the `Vf.Git.Wrapper` over the vendored library, and the `cli` backend (stub). | built |

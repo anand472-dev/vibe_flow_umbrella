@@ -27,6 +27,7 @@ defmodule Vf.MixProject do
   defp deps do
     [
       {:vf_cli, in_umbrella: true},
+      {:vf_commit, in_umbrella: true},
       {:vf_delivery, in_umbrella: true},
       {:vf_flow, in_umbrella: true},
       {:vf_pipeline, in_umbrella: true},

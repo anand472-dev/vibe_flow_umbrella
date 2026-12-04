@@ -17,14 +17,25 @@ defmodule VfCommit.MixProject do
     ]
   end
 
-  # Stubs only in this build (ADR-E11). No process and no runtime dependency beyond the interface.
+  # The commit action runs its own process only through Vf.Exec (the agent runner) and the git backend.
   def application do
     [extra_applications: [:logger]]
   end
 
+  # The commit action (C19) reads the policy, runs the gate of the quality layer, records the attestation
+  # through the ledger, and writes the commit through the backend. Git is reached through Vf.Git.Backend,
+  # and Vf.Sign makes the signed commit. The agent adapters claude, codex and agy are stubs (ADR-E11).
   defp deps do
     [
       {:vf_interface, in_umbrella: true},
+      {:vf_config, in_umbrella: true},
+      {:vf_git, in_umbrella: true},
+      {:vf_ledger, in_umbrella: true},
+      {:vf_pipeline, in_umbrella: true},
+      {:vf_quality, in_umbrella: true},
+      {:vf_schema, in_umbrella: true},
+      {:vf_sign, in_umbrella: true},
+      {:vf_testrepo, in_umbrella: true, only: :test},
       {:excoveralls, "~> 0.18", only: [:dev, :test], runtime: false}
     ]
   end

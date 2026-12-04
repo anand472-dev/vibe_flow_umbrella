@@ -26,11 +26,18 @@ defmodule Vf.Commit.StubTest do
   test "AG-7: build and parse give the same result for the same input" do
     prompts = [
       %Vf.Commit.Agent.Prompt{subject_max: 72, body_wrap: 72, style: :plain, files: [], diff: ""},
-      %Vf.Commit.Agent.Prompt{subject_max: 50, body_wrap: 72, style: :conventional, files: [], diff: "+x"}
+      %Vf.Commit.Agent.Prompt{
+        subject_max: 50,
+        body_wrap: 72,
+        style: :conventional,
+        files: [],
+        diff: "+x"
+      }
     ]
 
     for stub <- [Claude, Codex, Agy], prompt <- prompts do
       assert stub.build(prompt) == stub.build(prompt)
+
       assert stub.parse(%Vf.Commit.Agent.RawOutput{stdout: "x", stderr: "", exit: 0}) ==
                stub.parse(%Vf.Commit.Agent.RawOutput{stdout: "x", stderr: "", exit: 0})
     end
