@@ -146,6 +146,29 @@ defmodule Vf.Flow.InitTest do
     end
   end
 
+  describe "the start of master" do
+    test "master starts at the commit of the remote's HEAD, when no local branch has its name", %{
+      scratch: scratch
+    } do
+      source = TestRepo.plain(TestRepo.fresh(scratch, "source"))
+      Vf.TestRepo.git!(source, ["branch", "dev"])
+      TestRepo.commit_on(source, "dev", "work on dev")
+      remote = Path.join(scratch, "remote.git")
+      Vf.TestRepo.git!(scratch, ["clone", "--bare", "-q", source, remote])
+
+      dest = TestRepo.fresh(scratch, "cloned")
+      assert {:ok, _dest} = Wrapper.clone(TestRepo.handle(scratch), remote, dest)
+      :ok = Wrapper.switch(TestRepo.handle(dest), "dev")
+      Vf.TestRepo.git!(dest, ["branch", "-D", "main"])
+      assert TestRepo.tip(dest, "main") == nil
+
+      assert %{code: 0} = TestRepo.run(Init, ["init"], dest)
+
+      assert TestRepo.tip(dest, "master") == TestRepo.tip(source, "main")
+      assert TestRepo.tip(dest, "dev") == TestRepo.tip(source, "dev")
+    end
+  end
+
   describe "arguments" do
     test "an argument init does not take is a usage error, and nothing is written", %{
       scratch: scratch

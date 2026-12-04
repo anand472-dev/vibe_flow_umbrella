@@ -7,8 +7,10 @@ defmodule Vf.Flow.Init do
   A repository with hooks gets a warning on stderr. The hooks are not run, and none is installed.
   `dev` takes `autoupdate`, and `downstreamstrategy` is `rebase` when `branches.linear` is set.
 
-  A new `master` starts at HEAD. When HEAD names no commit yet, `master` gets a root commit of the
-  index, made without hooks, and HEAD is pointed at it. The run must be inside a repository: the
+  A new `master` starts at the commit that the remote's HEAD names (`refs/remotes/origin/HEAD`, which a
+  clone keeps), even when no local branch has that name. Without one, `master` starts at HEAD. When
+  neither names a commit, `master` gets a root commit of the index, made without hooks, and HEAD is
+  pointed at it. The run must be inside a repository: the
   pipeline gives an action no directory when it has no repository, so a directory outside one is refused
   (a gap in the pipeline's context, not a choice of this verb).
   """
@@ -98,20 +100,23 @@ defmodule Vf.Flow.Init do
 
   defp create_master(repo, event_id) do
     with {:ok, head} <- Store.head_commit(repo),
-         {:ok, commit} <- master_commit(repo, head),
+         {:ok, remote} <- Store.remote_head(repo),
+         {:ok, commit} <- master_commit(repo, remote, head),
          :ok <- create(repo, FlowConfig.branch_name(:master), commit, event_id),
-         :ok <- point_head(repo, head) do
+         :ok <- point_head(repo, remote, head) do
       {:ok, commit, [moved(FlowConfig.branch_name(:master), commit)]}
     end
   end
 
-  defp master_commit(_repo, head) when is_binary(head), do: {:ok, head}
-  defp master_commit(repo, nil), do: Store.commit_index(repo, "vf: init")
+  # The remote's HEAD is the start of master when the clone knows one. Otherwise master starts at HEAD, and
+  # a HEAD that names no commit gets a root commit of the index.
+  defp master_commit(_repo, remote, _head) when is_binary(remote), do: {:ok, remote}
+  defp master_commit(_repo, nil, head) when is_binary(head), do: {:ok, head}
+  defp master_commit(repo, nil, nil), do: Store.commit_index(repo, "vf: init")
 
-  # HEAD names master when it was unborn, so the root commit is reachable from the branch.
-  defp point_head(_repo, head) when is_binary(head), do: :ok
-
-  defp point_head(repo, nil) do
+  # HEAD names master when master got the root commit, so the root commit is reachable from the branch. A
+  # master that starts at the remote's HEAD leaves an unborn HEAD unborn: the empty index has no tree of it.
+  defp point_head(repo, nil, nil) do
     with {:ok, _output} <-
            Store.run(repo, [
              "symbolic-ref",
@@ -120,6 +125,8 @@ defmodule Vf.Flow.Init do
            ]),
          do: :ok
   end
+
+  defp point_head(_repo, _remote, _head), do: :ok
 
   defp ensure_dev(repo, master, event_id) do
     case Store.tip(repo, FlowConfig.branch_name(:dev)) do
