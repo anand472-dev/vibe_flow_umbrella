@@ -453,7 +453,7 @@ end
 
 ### 7.3 Known agents and implementations
 
-The known names are `agy`, `copilot`, `codex`, `cursor` and `claude`. Policy owns this list, and the commit app reads it from there. The value `codex` is the one that is accepted; the spelling `codes` from the configuration description is not (D-codex).
+The known names are `agy`, `copilot`, `codex`, `cursor` and `claude`. Policy owns this list, and the commit app reads it from there. The value `codex` is the one that is accepted; the spelling `codes`, which the configuration brief used, is not (D-codex).
 
 | Name | Status in this build |
 |---|---|
@@ -766,7 +766,7 @@ Decisions made in this document. Each is dated 2026-12-02.
 | D-tool | the forge tool is fixed per flavour, with no policy key. | Each flavour has one CLI tool. |
 | D-release-ref | `release_ref` is `%{id, tag}`. It is obtained through `release_by_tag/2`. | Decided 2026-12-02. |
 | D-ref | `ref_tx` is an opaque term owned by the implementation. | Callers use only the callbacks, never the transaction's fields. |
-| D-ref-stdin | The transaction is written to `git update-ref --stdin` through `/bin/sh`, with the text in an environment variable, because `Vf.Exec` refuses stdin. This is the spawn method C15 names. | The text is data in the environment, never interpolated into the script. |
+| D-ref-stdin | The transaction is written to `git update-ref --stdin` through `sh`, with the text in an environment variable, because `Vf.Exec` refuses stdin. This is the spawn method named in vf_git.md (C15). | The text is data in the environment, never interpolated into the script. |
 | D-ref-message | One reflog message per commit, not per update, because `update-ref` takes one `-m` per transaction. | `ref_commit/2` takes the message. |
 | D-notes-missing | `notes_read/3` reads a commit with no note as `nil`. Git also exits 1 for a commit it cannot find, so the commit is checked first and an unknown commit is an error. | Callers can tell a missing note from a missing commit. |
 | D-git-error | the planned git callbacks return `Vf.Git.Error.t()`: `{:spawn, message}` (git could not start, or a file it needs could not be written), `{:failed, code, output}` (git exited non-zero), `:interrupted` (the timeout stopped git) and `{:parse, output}`. The `cli` stub refuses with `{:not_available, message}` (R2), which is not a git failure. The built callbacks keep their shapes. | Decided 2026-12-03. C15 gives these shapes. |
@@ -774,6 +774,7 @@ Decisions made in this document. Each is dated 2026-12-02.
 | D-git-numstat | `numstat/2` runs `git diff --numstat --no-renames -z`. A rename is a delete and an add, and paths are not quoted. | Decided 2026-12-03. The vendored diff has no `-z` and cannot turn rename detection off. |
 | D-git-run | `run/2` returns the exit status with the two streams apart. A non-zero status is `{:ok, output}`, and the caller decides what the status means. | Decided 2026-12-03. The escape hatch reports what git did. |
 | D-git-timeout | a git call that reaches its 30-second timeout is `:interrupted`. | Decided 2026-12-03. It is the nearest shape C15 gives to a stopped call. |
+| D-impl-home | `Vf.Git.impl/1` lives in vf_git, not in this app, because this app depends on no app. | Decided 2026-12-03 (§4.2). |
 | D-envelope | the batch elements of the sink are maps. | The event schema is owned by its app, and this interface needs only a map. |
 | D-mutation | `mutation` is an atom, `rule` is a string, `step` is an atom, and `error` is `{tag, message}`. | These types are used in callbacks, and their shapes are needed to implement them. |
 | D-cx | the context's `repo` and `policy` are opaque terms. | The repository and policy types are owned by their apps. |
