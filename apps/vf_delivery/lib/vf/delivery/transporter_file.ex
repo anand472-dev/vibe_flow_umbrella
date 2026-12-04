@@ -1,6 +1,6 @@
 defmodule Vf.Delivery.TransporterFile do
   @moduledoc """
-  The `transporter` sink (C05, C21, ADR-0003): writes each `waka` event to a file that the custom
+  The `transporter` sink (C05, C21): writes each `waka` event to a file that the custom
   transporter reads. The file is NDJSON, one line per item, and an item is the transporter's input line:
   `{"id": "<event id>:0", "seq": 0, "machine", "actor", "heartbeat"}`.
 

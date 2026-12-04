@@ -19,7 +19,7 @@
   "vf_version": "0.1.0",
   "backend": {"git": "cli"},
   "data": {
-    "entity": "src/a.rs",
+    "entity": "lib/a.ex",
     "type": "file",
     "time": 1795000000.25,
     "category": "running tests",
@@ -32,7 +32,7 @@
     "cursorpos": 3,
     "dependencies": ["jason"],
     "human_line_changes": 134,
-    "plugin": "vibeflow/0.1.0",
+    "plugin": "vf/0.5.0",
     "vf": {
       "event_id": "019ab0c0-1111-7222-8333-444455556666",
       "kind": "command",

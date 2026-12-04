@@ -1,8 +1,8 @@
 defmodule Vf.Schema.Actor do
   @moduledoc """
-  Who acted (design §7.1), as recorded on an envelope.
+  Who acted, as recorded on an envelope.
 
-  This build produces `:human`, `:ci` and `:unknown` (ADR-0004). `:agent` and `:mixed` are kept
+  This build produces `:human`, `:ci` and `:unknown`. `:agent` and `:mixed` are kept
   for wire compatibility. `human` is a `user:<hash>` id (`Vf.Schema.human_id/2`), never a raw
   email. `detected_by` lists the signals seen, winner first, and is always written.
 

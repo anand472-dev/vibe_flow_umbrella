@@ -1,6 +1,6 @@
 defmodule Vf.Flow.Clone do
   @moduledoc """
-  `vf clone URL DIR` (C11, handover vf_clone). It clones the repository at `URL` into `DIR`. When the
+  `vf clone URL DIR` (C11). It clones the repository at `URL` into `DIR`. When the
   remote has a `dev` branch, the clone then checks it out, otherwise the clone stays on the remote's
   default branch. Then it runs `vf init` in the new repository.
 

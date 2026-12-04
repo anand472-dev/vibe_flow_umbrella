@@ -28,7 +28,7 @@
     "deleted": 14,
     "files": 2,
     "files_detail": [
-      {"path": "src/a.rs", "added": 120, "deleted": 14, "lines_after": 310},
+      {"path": "lib/a.ex", "added": 120, "deleted": 14, "lines_after": 310},
       {"path": "img/logo.png", "added": 0, "deleted": 0}
     ],
     "step": "ref-transaction",

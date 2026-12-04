@@ -1,8 +1,9 @@
 defmodule Vf.Schema do
   @moduledoc """
-  The wire contract shared by `vf` and `vfd`: the origin, id and hash rules here, the event
-  envelope v1 (`Vf.Schema.Envelope`), the payloads (`Vf.Schema.Kinds`), the actor
-  (`Vf.Schema.Actor`), UUIDv7 ids (`Vf.Schema.UUID`) and the spool schema (`Vf.Schema.Spool`).
+  The wire contract shared by `vf` and the delivery daemon: the origin, id and hash rules
+  here, the event envelope v1 (`Vf.Schema.Envelope`), the payloads (`Vf.Schema.Kinds`), the
+  actor (`Vf.Schema.Actor`), UUIDv7 ids (`Vf.Schema.UUID`) and the spool schema
+  (`Vf.Schema.Spool`).
 
   It does no git I/O and reads no policy. Its only file access is in `Vf.Schema.Spool`.
 

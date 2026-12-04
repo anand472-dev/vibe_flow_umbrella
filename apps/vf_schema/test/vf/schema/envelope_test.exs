@@ -171,7 +171,7 @@ defmodule Vf.Schema.EnvelopeTest do
       assert parsed.ts == ~U[2026-11-23 10:14:03.512Z]
     end
 
-    test "repo and backend are objects, as in the Rust build" do
+    test "repo and backend are objects" do
       json = decoded(load("command-full"))
       assert json["repo"] == %{"id" => "r:0000000000000000"}
       assert json["backend"] == %{"git" => "cli"}

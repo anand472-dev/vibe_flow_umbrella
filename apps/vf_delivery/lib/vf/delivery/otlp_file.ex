@@ -1,6 +1,6 @@
 defmodule Vf.Delivery.OTLPFile do
   @moduledoc """
-  The `otlp` sink (C05, ADR-0003): writes the OTLP/JSON of each `trace` event to a file under the state
+  The `otlp` sink (C05): writes the OTLP/JSON of each `trace` event to a file under the state
   directory, one line per trace, as `{"id", "traces", "logs", "metrics"}`. The export is written, not
   sent: this build makes no network request. The envelope has no git data (C06 I3), so neither does the file.
 
