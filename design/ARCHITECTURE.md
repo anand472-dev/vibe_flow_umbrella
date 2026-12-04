@@ -6,7 +6,7 @@ The text below is copied unchanged, except the app count (§1), the test app's n
 
 ## 1. Shape
 
-One umbrella project, `vibe_flow_ex`, with apps grouped by layer. Each app is a boundary that mirrors one Rust chunk group. The 43 Rust crates collapse into 17 apps (corrected from 19 on 2026-12-04; ADR-E01, amended 2026-11-30 and 2026-12-01 for `vf_semver`, which 2026-12-03 superseded: see below). The Rust crate names stay in the mapping so every spec can be traced.
+One umbrella project, `vf`, with apps grouped by layer. Each app is a boundary that mirrors one Rust chunk group. The 43 Rust crates collapse into 17 apps (corrected from 19 on 2026-12-04; ADR-E01, amended 2026-11-30 and 2026-12-01 for `vf_semver`, which 2026-12-03 superseded: see below). The Rust crate names stay in the mapping so every spec can be traced.
 
 Dependencies between apps run one way only. The graph is acyclic and checked by `mix xref graph --format cycles`.
 
