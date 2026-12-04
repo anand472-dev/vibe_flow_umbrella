@@ -14,11 +14,14 @@ defmodule Vf.Composite.State do
     * `path`: the worktree the rebase runs in. A continue or an abort goes there, wherever it is run from.
     * `branch`: the branch the run rebases, or `nil` when it rebases none.
     * `steps`: the plan, as tuples (see `t:step/0`). `next` counts the steps that are done (I1).
-    * `status`: `:running`, or `{:stopped, at, continue_with}` when a conflict or a failed remap stopped it.
+    * `status`: `:running`, or `{:stopped, at, continue_with}` when a conflict, a failed remap or a failing
+      retest stopped it.
     * `rebase`: `%{branch, head, upstream}` of the rebase, or `nil`. `head` is the commit the branch had
       before the rebase, which an abort puts back.
     * `moved`: the branch moves that the run made before its rebase, each as `%{ref, before, after}`.
       An abort moves them back.
+    * `tip`: the branch's commit when a retest stopped the run, which an abort checks before it puts the
+      branch back. `nil` otherwise.
     * `resumes`: how many times the run was continued.
   """
 
@@ -32,12 +35,18 @@ defmodule Vf.Composite.State do
     "fetch" => :fetch,
     "fast_forward" => :fast_forward,
     "rebase" => :rebase,
+    "retest" => :retest,
     "remap" => :remap
   }
 
-  @typedoc "One step of a plan: fetch origin, fast-forward a branch to a source ref, rebase the run's branch, or remap the attestations."
+  @typedoc "One step of a plan: fetch origin, fast-forward a checked-out branch to its remote branch, fast-forward a branch to a source ref, rebase the run's branch, retest it, or remap the attestations."
   @type step ::
-          {:fetch} | {:fast_forward, String.t(), String.t()} | {:rebase, String.t()} | {:remap}
+          {:fetch}
+          | {:merge_ff, String.t(), String.t()}
+          | {:fast_forward, String.t(), String.t()}
+          | {:rebase, String.t()}
+          | {:retest}
+          | {:remap}
 
   @typedoc "A branch move: the ref, the value it had and the value it got."
   @type move :: %{ref: String.t(), before: String.t(), after: String.t()}
@@ -54,6 +63,7 @@ defmodule Vf.Composite.State do
           status: status(),
           rebase: %{branch: String.t(), head: String.t(), upstream: String.t()} | nil,
           moved: [move()],
+          tip: String.t() | nil,
           resumes: non_neg_integer()
         }
 
@@ -67,6 +77,7 @@ defmodule Vf.Composite.State do
     status: :running,
     rebase: nil,
     moved: [],
+    tip: nil,
     resumes: 0
   ]
 
@@ -115,6 +126,7 @@ defmodule Vf.Composite.State do
       "status" => encode_status(state.status),
       "rebase" => encode_rebase(state.rebase),
       "moved" => Enum.map(state.moved, &encode_move/1),
+      "tip" => state.tip,
       "resumes" => state.resumes
     }
     |> JSON.encode!()
@@ -173,6 +185,7 @@ defmodule Vf.Composite.State do
          {:ok, status} <- decode_status(map["status"]),
          {:ok, rebase} <- decode_rebase(map["rebase"]),
          {:ok, moved} <- list(map, "moved", &decode_move/1),
+         {:ok, tip} <- optional_string(map, "tip"),
          :ok <- within(next, steps) do
       {:ok,
        %__MODULE__{
@@ -185,22 +198,29 @@ defmodule Vf.Composite.State do
          status: status,
          rebase: rebase,
          moved: moved,
+         tip: tip,
          resumes: resumes
        }}
     end
   end
 
   defp encode_step({:fetch}), do: ["fetch"]
+  defp encode_step({:merge_ff, branch, source}), do: ["merge_ff", branch, source]
   defp encode_step({:fast_forward, branch, source}), do: ["fast_forward", branch, source]
   defp encode_step({:rebase, base}), do: ["rebase", base]
+  defp encode_step({:retest}), do: ["retest"]
   defp encode_step({:remap}), do: ["remap"]
 
   defp decode_step(["fetch"]), do: {:ok, {:fetch}}
+
+  defp decode_step(["merge_ff", branch, source]) when is_binary(branch) and is_binary(source),
+    do: {:ok, {:merge_ff, branch, source}}
 
   defp decode_step(["fast_forward", branch, source]) when is_binary(branch) and is_binary(source),
     do: {:ok, {:fast_forward, branch, source}}
 
   defp decode_step(["rebase", base]) when is_binary(base), do: {:ok, {:rebase, base}}
+  defp decode_step(["retest"]), do: {:ok, {:retest}}
   defp decode_step(["remap"]), do: {:ok, {:remap}}
   defp decode_step(_other), do: {:error, :corrupt}
 

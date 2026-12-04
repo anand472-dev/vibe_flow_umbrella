@@ -1,13 +1,17 @@
 defmodule Vf.Composite.Sync do
   @moduledoc """
-  `vf sync [--continue | --abort]` (C12). From a topic branch it fetches `origin`, fast-forwards `master`
-  and `dev` to the remote's branches, fast-forwards `dev` to `master` when `branches.linear` is set, and
-  rebases the topic onto its base. A branch that has diverged from its remote is refused, since only a
-  fast-forward moves a base. It never pushes.
+  `vf sync [--continue | --abort]` (C12). From a topic or a base branch (`master` or `dev`) it fetches
+  `origin`, and brings the checked-out branch up to `origin`'s copy when origin is ahead, by a fast-forward
+  merge in its worktree. It then fast-forwards `master` and `dev` to the remote's branches, and `dev` to
+  `master` when `branches.linear` is set. A branch that has diverged from its remote is refused, since only
+  a fast-forward moves a branch. From a topic it then rebases onto its base; from a base it stops there.
+  It never pushes.
 
-  The retest that C12 names after the rebases is absent. It needs the quality gates (`vf test`), which
-  are not built. The step would sit in `Vf.Composite.Plan.sync/2`, after the rebase step and before the
-  remap, and it would be a step of its own in `Vf.Composite.State`.
+  The retest runs after the rebase and before the attestation remap, in the worktree of the topic. It is
+  the check and test recipes of `vf test` (`Vf.Composite.Retest`). A failing step stops the sync with
+  exit 3, `--continue` runs the retest again, and `--abort` undoes the rebase and the base moves, and it is refused when the branch has moved since the stop. A
+  repository with no justfile skips the retest with a SKIP line, and a `just` that is not on the PATH
+  stops the sync.
   """
 
   @behaviour Vf.Pipeline.Action

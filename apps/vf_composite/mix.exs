@@ -23,8 +23,8 @@ defmodule VfComposite.MixProject do
 
   # The composite verbs `rebase`, `update` and `sync`: a resumable step engine whose state lives in the
   # git directory of the repository. Git is read and written through vf_git (Vf.Git.Backend), the verbs
-  # run through vf_pipeline, the branch model through vf_flow, and the attestations through vf_ledger.
-  # The app starts no process of its own.
+  # run through vf_pipeline, the branch model through vf_flow, the attestations through vf_ledger, and
+  # the retest of sync through vf_quality. The app starts no process of its own.
   defp deps do
     [
       {:vf_interface, in_umbrella: true},
@@ -34,6 +34,7 @@ defmodule VfComposite.MixProject do
       {:vf_schema, in_umbrella: true},
       {:vf_config, in_umbrella: true},
       {:vf_git, in_umbrella: true},
+      {:vf_quality, in_umbrella: true},
       {:vf_testrepo, in_umbrella: true, only: :test},
       {:excoveralls, "~> 0.18", only: [:dev, :test], runtime: false}
     ]

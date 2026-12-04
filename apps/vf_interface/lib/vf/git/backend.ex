@@ -123,4 +123,7 @@ defmodule Vf.Git.Backend do
   @callback rebase_continue(handle :: handle()) :: {:ok, :done | :stopped} | {:error, error()}
   # Undoes a rebase that is in progress, as `git rebase --abort` does. The branch goes back to where it was.
   @callback rebase_abort(handle :: handle()) :: :ok | {:error, error()}
+  # Fast-forwards the branch that HEAD names, in the worktree of the handle, to `upstream`, as
+  # `git merge --ff-only` does. A branch that `upstream` does not extend is git's error, and it does not move.
+  @callback merge_ff(handle :: handle(), upstream :: String.t()) :: :ok | {:error, error()}
 end

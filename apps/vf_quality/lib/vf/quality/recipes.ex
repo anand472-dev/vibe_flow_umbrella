@@ -19,6 +19,10 @@ defmodule Vf.Quality.Recipes do
     end
   end
 
+  @doc "Returns whether the repository at `root` has a justfile, under any of the names `just` reads."
+  @spec justfile?(Path.t()) :: boolean()
+  def justfile?(root), do: Enum.any?(@justfiles, &File.regular?(Path.join(root, &1)))
+
   @doc """
   Returns the names of the recipes of the justfile in `root`. `just` runs with `root` as its
   directory, through `runner`, which takes the arguments of `Vf.Exec.run/3`. A repository with no
@@ -27,7 +31,7 @@ defmodule Vf.Quality.Recipes do
   """
   @spec discover(Path.t(), Path.t(), runner()) :: {:ok, [String.t()]} | {:error, String.t()}
   def discover(root, just, runner) do
-    if Enum.any?(@justfiles, &File.regular?(Path.join(root, &1))) do
+    if justfile?(root) do
       case runner.(just, ["--dump", "--dump-format", "json"], cd: root) do
         {:ok, {json, 0}} -> names(json)
         {:ok, {output, code}} -> {:error, "just --dump exited #{code}: #{String.trim(output)}"}

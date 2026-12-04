@@ -19,12 +19,31 @@ defmodule Vf.Composite.StateTest do
     status: {:stopped, :rebase, "vf sync --continue"},
     rebase: %{branch: "feature/x", head: "aaa", upstream: "bbb"},
     moved: [%{ref: "refs/heads/master", before: "old", after: "new"}],
+    tip: "ccc",
     resumes: 1
   }
 
   describe "encode and decode" do
     test "a state decodes to the state it was encoded from" do
       assert {:ok, @state} = State.decode(State.encode(@state))
+    end
+
+    test "the merge-ff step of a topic or a base, and the tip of a retest stop, round-trip" do
+      state = %State{
+        id: "e",
+        command: "sync",
+        path: "/p",
+        branch: nil,
+        steps: [
+          {:merge_ff, "dev", "refs/remotes/origin/dev"},
+          {:merge_ff, "feature/x", "refs/remotes/origin/feature/x"},
+          {:retest}
+        ],
+        status: {:stopped, :retest, "vf sync --continue"},
+        tip: "ddd"
+      }
+
+      assert {:ok, ^state} = State.decode(State.encode(state))
     end
 
     test "a running state with no rebase and no moves round-trips" do
@@ -34,6 +53,19 @@ defmodule Vf.Composite.StateTest do
         path: "/p",
         branch: "feature/x",
         steps: [{:remap}]
+      }
+
+      assert {:ok, ^state} = State.decode(State.encode(state))
+    end
+
+    test "a base that sync fast-forwards to its remote round-trips" do
+      state = %State{
+        id: "e",
+        command: "sync",
+        path: "/p",
+        branch: nil,
+        steps: [{:fetch}, {:merge_ff, "dev", "refs/remotes/origin/dev"}],
+        next: 1
       }
 
       assert {:ok, ^state} = State.decode(State.encode(state))

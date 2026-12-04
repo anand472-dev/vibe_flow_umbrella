@@ -129,5 +129,8 @@ defmodule Vf.Git.CLI do
   @impl true
   def rebase_abort(_handle), do: refuse()
 
+  @impl true
+  def merge_ff(_handle, _upstream), do: refuse()
+
   defp refuse, do: {:error, {:not_available, @message}}
 end

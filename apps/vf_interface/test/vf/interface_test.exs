@@ -45,7 +45,8 @@ defmodule Vf.InterfaceTest do
       fetch: 2,
       rebase_start: 2,
       rebase_continue: 1,
-      rebase_abort: 1
+      rebase_abort: 1,
+      merge_ff: 2
     ],
     Vf.Forge => [
       flavour: 1,
