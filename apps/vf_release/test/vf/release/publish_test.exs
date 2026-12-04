@@ -65,6 +65,11 @@ defmodule Vf.Release.PublishTest do
 
   defp output({:ok, _outcome, cx}), do: IO.iodata_to_binary(cx.output)
 
+  # The POST requests that create a release. Publish never creates one: the publish recipe does.
+  defp release_creates(fake) do
+    for {"POST", url} <- Fake.requests(fake), URI.parse(url).path =~ ~r{/releases$}, do: url
+  end
+
   test "the action is named publish, needs the repository, and mutates as publish" do
     assert Publish.name() == "publish"
     assert Publish.needs() == :repo
@@ -157,6 +162,14 @@ defmodule Vf.Release.PublishTest do
       assert Fake.asset(fake, "v1", "b.tar") == "B-bytes"
     end
 
+    test "an existing release is reused, and publish creates no release", %{root: root, fake: fake} do
+      Fake.put_release(fake, "v1")
+
+      assert {:ok, :pass, _cx} = publish(root)
+      assert release_creates(fake) == []
+      assert Fake.assets(fake, "v1") == ["a.tar", "b.tar"]
+    end
+
     test "a second publish replaces each asset of the same name", %{root: root, fake: fake} do
       Fake.put_release(fake, "v1")
       assert {:ok, :pass, _cx} = publish(root)
@@ -179,15 +192,39 @@ defmodule Vf.Release.PublishTest do
       assert Fake.asset(fake, "v1", "café.tar") == "C"
     end
 
-    test "a tag with no release is refused, and nothing is uploaded", %{root: root, fake: fake} do
-      Fake.put_release(fake, "v1")
+    test "a tag with no release is created with the notes vf release TAG, and the files go to it",
+         %{root: root, fake: fake} do
+      test_pid = self()
 
-      assert publish(root, ["publish", "v9"]) ==
-               {:error,
-                {:refused,
-                 "no release for v9: the publish recipe creates it, and that recipe is not built in this build"}}
+      Application.put_env(:vf_repo, :forge_http, fn method, url, opts ->
+        if method == :post and String.ends_with?(url, "/releases"),
+          do: send(test_pid, {:create, Keyword.get(opts, :body)})
 
-      assert Fake.assets(fake, "v1") == []
+        Fake.handle(fake, method, url, opts)
+      end)
+
+      assert {:ok, :pass, cx} = publish(root, ["publish", "v9"])
+      assert IO.iodata_to_binary(cx.output) == "published 2 file(s) to v9: a.tar, b.tar\n"
+      assert_received {:create, body}
+      assert JSON.decode!(body) == %{"tag_name" => "v9", "name" => "v9", "body" => "vf release v9"}
+      assert length(release_creates(fake)) == 1
+      assert Fake.assets(fake, "v9") == ["a.tar", "b.tar"]
+    end
+
+    test "a create the forge refuses is publish-failed, and nothing is uploaded",
+         %{root: root, fake: fake} do
+      Application.put_env(:vf_repo, :forge_http, fn method, url, opts ->
+        if method == :post and String.ends_with?(url, "/releases"),
+          do: {:ok, 422, "Validation Failed"},
+          else: Fake.handle(fake, method, url, opts)
+      end)
+
+      assert {:ok, {:error, :publish_failed}, cx} = publish(root, ["publish", "v9"])
+
+      assert IO.iodata_to_binary(cx.output) ==
+               "vf publish: publish-failed: release v9: the forge refused a release for v9: it may already exist\n"
+
+      assert Fake.assets(fake, "v9") == []
     end
 
     test "another failure to read the release is returned as it is", %{root: root, fake: fake} do
@@ -209,6 +246,11 @@ defmodule Vf.Release.PublishTest do
 
       File.rm_rf!(Path.join(root, "dist"))
       assert publish(root) == {:error, {:refused, "dist/ has no files to upload"}}
+
+      # A tag with no release is refused the same way, and no create is sent.
+      assert publish(root, ["publish", "v9"]) == {:error, {:refused, "dist/ has no files to upload"}}
+
+      assert Fake.requests(fake) == []
     end
 
     test "a failed upload is publish-failed: exit 1, the forge's message, and the uploads before it stay",

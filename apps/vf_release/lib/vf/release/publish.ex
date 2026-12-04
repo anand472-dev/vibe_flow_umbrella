@@ -4,13 +4,14 @@ defmodule Vf.Release.Publish do
   whose `release.type` is `forge`, it uploads the files of its `dist/` directory to the forge release
   of TAG, through the forge adapter of `origin` (`Vf.Forge.Access`, the api transport).
 
-  The release of TAG is created by the publish recipe (`just.publish_recipe`, which runs first in the
-  design). That recipe is not built in this build, so a tag with no release is refused, and so is an
-  empty `dist/`. A file replaces the asset of the same name (D-upload-replace, in the adapter).
+  When no release exists for TAG, the step creates it through the adapter's `create_release/3`, with
+  the notes `vf release TAG` (D-forge-target). A release that exists is reused. A file replaces the
+  asset of the same name (D-upload-replace, in the adapter).
 
-  A failed upload is `publish-failed` (D-upload-failure). It exits 1 with the file and the forge's
-  message on standard output, and the uploads that landed before it stay. A refusal exits 2 and
-  uploads nothing.
+  A failed upload, or a create that the forge refuses, is `publish-failed` (D-upload-failure). It
+  exits 1 with the file (or `release TAG`) and the forge's message on standard output, and the
+  uploads that landed before it stay. A missing or empty `dist/` exits 2 before any forge request,
+  so nothing is created or uploaded.
   """
 
   @behaviour Vf.Pipeline.Action
@@ -122,13 +123,16 @@ defmodule Vf.Release.Publish do
 
   defp release(adapter, state, tag) do
     case adapter.release_by_tag(state, tag) do
-      {:error, {:usage, _message}} ->
-        {:error,
-         {:refused,
-          "no release for #{tag}: the publish recipe creates it, and that recipe is not built in this build"}}
+      {:error, {:usage, _message}} -> create(adapter, state, tag)
+      other -> other
+    end
+  end
 
-      other ->
-        other
+  # The notes name the tag, so a release that vf made says where it came from.
+  defp create(adapter, state, tag) do
+    case adapter.create_release(state, tag, "vf release #{tag}") do
+      {:ok, release} -> {:ok, release}
+      {:error, failure} -> {:failed, "release #{tag}", failure}
     end
   end
 
