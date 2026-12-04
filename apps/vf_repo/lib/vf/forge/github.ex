@@ -269,7 +269,7 @@ defmodule Vf.Forge.GitHub do
         repo_path(state.repo) <>
         "/releases/#{release_id}/assets?name=" <> segment(name)
 
-    payload = IO.iodata_to_binary(bytes)
+    payload = if is_binary(bytes), do: bytes, else: Enum.into(bytes, "")
 
     case send_request(state, :post, url, body: payload, content_type: "application/octet-stream") do
       {:ok, 201, _body} -> {:ok, :ok}
