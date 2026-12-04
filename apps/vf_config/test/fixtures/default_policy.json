@@ -79,7 +79,7 @@
   },
   "forge": {
     "flavour": null,
-    "transport": "cli",
+    "transport": "wrapper",
     "token_env": "VF_FORGE_TOKEN"
   }
 }

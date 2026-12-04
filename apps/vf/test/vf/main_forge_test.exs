@@ -97,7 +97,6 @@ defmodule Vf.MainForgeTest do
          %{root: root, env: env, fake: fake} do
       flow!(root, env)
       attest!(root, :pass)
-      set_config(root, "vf.forge.transport.integrate", "api")
 
       assert %{code: 1, out: out} = run(["integrate"], root, env)
       assert out =~ "review request 1 for feature/x into dev is open"
@@ -113,26 +112,12 @@ defmodule Vf.MainForgeTest do
       refute err =~ @token
     end
 
-    test "the default cli transport refuses before the forge is asked", %{
-      root: root,
-      env: env,
-      fake: fake
-    } do
-      flow!(root, env)
-      attest!(root, :pass)
-
-      assert %{code: 2, err: err} = run(["integrate"], root, env)
-      assert err == "vf integrate: the cli transport is not built in this build\n"
-      assert Fake.requests(fake) == []
-    end
-
     test "a commit the gate has not passed on is refused, and the forge is not asked", %{
       root: root,
       env: env,
       fake: fake
     } do
       flow!(root, env)
-      set_config(root, "vf.forge.transport.integrate", "api")
 
       assert %{code: 2, err: err} = run(["integrate"], root, env)
       assert err =~ "the quality gate has not passed on"
@@ -140,8 +125,6 @@ defmodule Vf.MainForgeTest do
     end
 
     test "a repository that vf init has not set up is refused", %{root: root, env: env} do
-      set_config(root, "vf.forge.transport.integrate", "api")
-
       assert %{code: 2, err: err} = run(["integrate"], root, env)
       assert err == "vf integrate: the repository is not initialized: run init first\n"
     end
@@ -160,10 +143,7 @@ defmodule Vf.MainForgeTest do
       File.write!(Path.join(dist, "b.tar"), "B")
     end
 
-    defp forge_release!(root) do
-      set_config(root, "vf.release.type", "forge")
-      set_config(root, "vf.forge.transport.publish", "api")
-    end
+    defp forge_release!(root), do: set_config(root, "vf.release.type", "forge")
 
     test "uploads the dist/ files to the release of the tag", %{root: root, env: env, fake: fake} do
       Fake.put_release(fake, "v1")
@@ -256,13 +236,49 @@ defmodule Vf.MainForgeTest do
       env: env,
       fake: fake
     } do
-      set_config(root, "vf.forge.transport.publish", "api")
-
       assert %{code: 2, err: err} = run(["publish", "v1"], root, env)
 
       assert err ==
                "vf publish: release.type is not forge: there is no forge release to publish to\n"
 
+      assert Fake.requests(fake) == []
+    end
+  end
+
+  describe "the forge transport of publish and integrate" do
+    test "publish and integrate use the api transport with no policy key, under the wrapper default",
+         %{root: root, env: env, fake: fake} do
+      flow!(root, env)
+      attest!(root, :pass)
+
+      assert %{code: 1, out: out} = run(["integrate"], root, env)
+      assert out =~ "review request 1 for feature/x into dev is open"
+      assert Fake.pull_state(fake, 1) == "open"
+
+      Fake.put_release(fake, "v1")
+      dist!(root)
+      forge_release!(root)
+
+      assert %{code: 0, out: out} = run(["publish", "v1"], root, env)
+      assert out == "published 2 file(s) to v1: a.tar, b.tar\n"
+    end
+
+    test "a forge.transport.publish or forge.transport.integrate setting is refused as an unknown key, with exit 2",
+         %{root: root, env: env, fake: fake} do
+      message = "unknown key: vf publish and vf integrate always use the api transport"
+
+      set_config(root, "vf.forge.transport.publish", "api")
+
+      assert %{code: 2, err: err} = run(["publish", "v1"], root, env)
+      assert err == "vf publish: policy: {:invalid, \"forge.transport.publish\", \"#{message}\"}\n"
+
+      {:ok, _out} =
+        Wrapper.run(Backend.handle(root, %{}), ["config", "--unset", "vf.forge.transport.publish"])
+
+      set_config(root, "vf.forge.transport.integrate", "api")
+
+      assert %{code: 2, err: err} = run(["integrate"], root, env)
+      assert err == "vf integrate: policy: {:invalid, \"forge.transport.integrate\", \"#{message}\"}\n"
       assert Fake.requests(fake) == []
     end
   end

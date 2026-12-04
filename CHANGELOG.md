@@ -4,6 +4,7 @@ Each change writes its entry in its own PR, before merge. The release version is
 
 ## Unreleased
 
+- minor: the default of `forge.transport` is `wrapper`, not `cli`. `vf publish` and `vf integrate` always use the api transport, and no `forge.transport` value changes them: a `forge.transport.publish` or `forge.transport.integrate` key is refused as an unknown key, with exit 2 from the policy load. The git-level forge calls keep their transport resolution, so on the default they run on the wrapper.
 - patch: `design/` has one document per app, written to the template in `docs/design-template.md` and checked against the code. The citations of decision numbers that have no record are removed from the code and the documents, and the rules they stated are kept in each app's document.
 - patch: the old doc path is removed: the `docs` alias in `mix.exs`, `scripts/docs_app.sh`, and the `/doc/` ignore. `just sdk` is the only way to build the API docs.
 - patch: `just sdk` builds the API documentation of every app into `docs/sdk`, with an index page, using ex_doc. `scripts/sdk.exs` is written in Elixir, so it runs on every platform Elixir runs on, and the recipes run under PowerShell on Windows.

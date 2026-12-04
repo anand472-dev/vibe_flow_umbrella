@@ -79,14 +79,14 @@ defmodule Vf.Config do
 
   @doc """
   Returns the forge transport for a command: `forge.transport.<command>` when set,
-  then `forge.transport`, then `:cli`.
+  then `forge.transport`, then `:wrapper`.
   """
   @spec forge_transport(Policy.t(), String.t()) :: :cli | :api | :wrapper
   def forge_transport(%Policy{values: values}, command) do
     case Map.get(values, "forge.transport.#{command}") || Map.get(values, "forge.transport") do
       {:str, "api"} -> :api
-      {:str, "wrapper"} -> :wrapper
-      _cli -> :cli
+      {:str, "cli"} -> :cli
+      _wrapper -> :wrapper
     end
   end
 end

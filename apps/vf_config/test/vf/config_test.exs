@@ -163,7 +163,7 @@ defmodule Vf.ConfigTest do
       assert Config.git_backend(TestLoad.load!(root).policy, "log") == :cli
     end
 
-    test "P-43: forge.transport.<command> overrides forge.transport, and the default is cli" do
+    test "P-43: forge.transport.<command> overrides forge.transport, and the default is wrapper" do
       root = TestRepo.new()
 
       TestRepo.write!(
@@ -178,10 +178,11 @@ defmodule Vf.ConfigTest do
       assert Config.forge_transport(policy, "log") == :api
     end
 
-    test "P-43: with no override, the default transport is cli" do
+    test "P-43: with no forge.transport setting, a git-level call resolves to wrapper" do
       policy = TestLoad.load!(TestRepo.new()).policy
 
-      assert Config.forge_transport(policy, "release") == :cli
+      assert Config.forge_transport(policy, "log") == :wrapper
+      assert Config.forge_transport(%Policy{values: %{}, sources: %{}}, "log") == :wrapper
     end
 
     test "forge.transport wrapper and api are returned as atoms" do

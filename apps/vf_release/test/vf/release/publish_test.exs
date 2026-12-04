@@ -13,7 +13,7 @@ defmodule Vf.Release.PublishTest do
 
   @token "tok-SECRET-publish"
   @var "VF_FORGE_TOKEN"
-  @forge %{"release.type" => {:str, "forge"}, "forge.transport.publish" => {:str, "api"}}
+  @forge %{"release.type" => {:str, "forge"}}
 
   setup do
     scratch = Tmp.dir("vf_release_publish_")
@@ -89,10 +89,7 @@ defmodule Vf.Release.PublishTest do
       refused =
         {:error, {:refused, "release.type is not forge: there is no forge release to publish to"}}
 
-      assert Publish.preflight(
-               cx(root, ["publish", "v1"], %{"forge.transport.publish" => {:str, "api"}})
-             ) ==
-               refused
+      assert Publish.preflight(cx(root, ["publish", "v1"], %{})) == refused
 
       assert Publish.preflight(
                cx(root, ["publish", "v1"], Map.put(@forge, "release.type", {:str, "npm"}))
@@ -100,18 +97,12 @@ defmodule Vf.Release.PublishTest do
                refused
     end
 
-    test "the cli transport, which is the default, is not available", %{root: root} do
-      assert Publish.preflight(cx(root, ["publish", "v1"], %{"release.type" => {:str, "forge"}})) ==
-               {:error, {:not_available, "the cli transport is not built in this build"}}
-    end
-
-    test "the wrapper transport refuses, and the message names the command key", %{root: root} do
-      values = %{"release.type" => {:str, "forge"}, "forge.transport" => {:str, "wrapper"}}
-
-      assert {:error, {:not_available, message}} =
-               Publish.preflight(cx(root, ["publish", "v1"], values))
-
-      assert message =~ "forge.transport.publish"
+    test "the global forge.transport does not change publish: cli and wrapper both use the api transport",
+         %{root: root} do
+      for transport <- ["cli", "wrapper"] do
+        values = Map.put(@forge, "forge.transport", {:str, transport})
+        assert {:ok, %Cx{}} = Publish.preflight(cx(root, ["publish", "v1"], values))
+      end
     end
 
     test "a repository with no origin remote is refused, and the message names it", %{root: root} do

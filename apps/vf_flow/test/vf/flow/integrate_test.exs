@@ -13,7 +13,6 @@ defmodule Vf.Flow.IntegrateTest do
   @token "tok-SECRET-integrate"
   @var "VF_FORGE_TOKEN"
   @remote "git@github.com:octo/vf.git"
-  @api %{"forge.transport.integrate" => {:str, "api"}}
 
   setup do
     scratch = TestRepo.scratch()
@@ -35,7 +34,7 @@ defmodule Vf.Flow.IntegrateTest do
     %{dir: dir, fake: fake}
   end
 
-  defp run(dir, values \\ @api),
+  defp run(dir, values \\ %{}),
     do: TestRepo.run(Integrate, ["integrate"], dir, policy: TestRepo.policy(values))
 
   defp head(dir), do: TestRepo.tip(dir, "feature/x-y")
@@ -64,23 +63,22 @@ defmodule Vf.Flow.IntegrateTest do
   describe "preflight" do
     test "an argument is a usage error, and nothing is recorded", %{dir: dir, fake: fake} do
       assert %{code: 2, err: err} =
-               TestRepo.run(Integrate, ["integrate", "dev"], dir, policy: TestRepo.policy(@api))
+               TestRepo.run(Integrate, ["integrate", "dev"], dir, policy: TestRepo.policy())
 
       assert err == "vf integrate: integrate takes no arguments\n"
       assert TestRepo.last_batch() == nil
       assert Fake.requests(fake) == []
     end
 
-    test "the cli transport, which is the default, is not available", %{dir: dir, fake: fake} do
-      assert %{code: 2, err: err} = run(dir, %{})
-      assert err == "vf integrate: the cli transport is not built in this build\n"
-      assert TestRepo.last_batch() == nil
-      assert Fake.requests(fake) == []
-    end
+    test "the global forge.transport does not change integrate: cli and wrapper both use the api transport",
+         %{dir: dir, fake: fake} do
+      attest!(dir, :pass)
 
-    test "the wrapper transport refuses, and the message names the command key", %{dir: dir} do
-      assert %{code: 2, err: err} = run(dir, %{"forge.transport" => {:str, "wrapper"}})
-      assert err =~ "forge.transport.integrate"
+      for transport <- ["cli", "wrapper"] do
+        assert %{code: 1} = run(dir, %{"forge.transport" => {:str, transport}})
+      end
+
+      assert Fake.pull_state(fake, 1) == "open"
     end
 
     test "a detached HEAD is refused", %{dir: dir} do
@@ -118,7 +116,7 @@ defmodule Vf.Flow.IntegrateTest do
     end
 
     test "a flavour with no adapter is refused, as unsupported", %{dir: dir} do
-      assert %{code: 2, err: err} = run(dir, Map.put(@api, "forge.flavour", {:str, "gitlab"}))
+      assert %{code: 2, err: err} = run(dir, %{"forge.flavour" => {:str, "gitlab"}})
       assert err == "vf integrate: no adapter is registered for gitlab\n"
     end
 
@@ -130,11 +128,10 @@ defmodule Vf.Flow.IntegrateTest do
       System.put_env("VF_TEST_OTHER_TOKEN", @token)
       attest!(dir, :pass)
 
-      values =
-        Map.merge(@api, %{
-          "forge.flavour" => {:str, "github"},
-          "forge.token_env" => {:str, "VF_TEST_OTHER_TOKEN"}
-        })
+      values = %{
+        "forge.flavour" => {:str, "github"},
+        "forge.token_env" => {:str, "VF_TEST_OTHER_TOKEN"}
+      }
 
       assert %{code: 1} = run(dir, values)
       assert Fake.pull_state(fake, 1) == "open"

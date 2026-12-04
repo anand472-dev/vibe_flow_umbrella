@@ -769,6 +769,28 @@ defmodule Vf.Config.LoaderTest do
 
       assert loaded.warnings == ["unknown key bogus in the user policy file is ignored"]
     end
+
+    test "a forge.transport.publish or forge.transport.integrate key is refused in every layer" do
+      for name <- ["publish", "integrate"] do
+        key = "forge.transport.#{name}"
+        refused = {:error, {:invalid, key, "unknown key: vf publish and vf integrate always use the api transport"}}
+        var = "ACME__FORGE__TRANSPORT__#{String.upcase(name)}"
+
+        git = ns_repo("acme")
+        TestRepo.set_config!(git, "vf.#{key}", "api")
+        assert TestLoad.load(git) == refused
+
+        assert TestLoad.load(repo_file(ns_repo("acme"), %{key => "api"})) == refused
+        assert TestLoad.load(ns_repo("acme"), %{var => "api"}) == refused
+
+        dotenv = ns_repo("acme")
+        TestRepo.write!(dotenv, ".env", "#{var}=api\n")
+        assert TestLoad.load(dotenv) == refused
+
+        user = TestRepo.user_file!(%{"acme" => %{key => "api"}})
+        assert TestLoad.load(ns_repo("acme"), %{}, user) == refused
+      end
+    end
   end
 
   describe "sinks in the user file" do
