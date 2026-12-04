@@ -1,15 +1,15 @@
 # Decisions (excerpt)
 
-Relevant to `vf_config` and `vf_interface`: ADR-E01, E02, E04, E05, E09, E11, E12, E13, E16 and E17. The other ADR-E records are not included. The text is copied unchanged.
+Relevant to `vf_config` and `vf_interface`: ADR-E01, E02, E04, E05, E09, E11, E12, E13, E16 and E17. The other ADR-E records are not included. The text is copied unchanged, except the 2026-12-04 corrections to ADR-E01 (the app count and the test app's name), which are marked there.
 
 
-## ADR-E01: one umbrella project with 19 apps, not 43 projects
+## ADR-E01: one umbrella project with 17 apps, not 43 projects
 
 **Context.** The Rust build splits 43 crates, each with its own version and test target. An Elixir project per crate would add 43 `../mix.exs` files and 43 compile units with no runtime benefit.
 
-**Decision.** One umbrella, `vibe_flow_ex`, with 19 apps grouped by layer (ARCHITECTURE §2; the four apps for C10 to C13 were added on 2026-11-30, and `vf_semver` on 2026-12-01 as its own app, not folded into `vf_schema`; on 2026-12-03 `vf_semver` was superseded: its semver computation is in `vf_changelog`). An app is the boundary that a Rust crate was. The Rust crate names stay in the mapping table.
+**Decision.** One umbrella, `vibe_flow_ex`, with 17 apps grouped by layer (ARCHITECTURE §2; the four apps for C10 to C13 were added on 2026-11-30, and `vf_semver` on 2026-12-01 as its own app, not folded into `vf_schema`; on 2026-12-03 `vf_semver` was superseded: its semver computation is in `vf_changelog`). The count was 19 until the check of 2026-12-04, which found 17 directories under `apps/`: vf, vf_changelog, vf_cli, vf_commit, vf_config, vf_flow, vf_git, vf_interface, vf_ledger, vf_pipeline, vf_repo, vf_schema, vf_sign, vf_spool, vf_test_mock, vf_testrepo and vf_waka. An app is the boundary that a Rust crate was. The Rust crate names stay in the mapping table.
 
-**Consequence.** Boundaries are enforced by `mix xref graph --format cycles` (no cycles) and by the test-only dependency on `vf_testsupport`, not by Cargo. Apps are tagged `<app>-v<version>` with the same `vf tag` rule as the Rust crates.
+**Consequence.** Boundaries are enforced by `mix xref graph --format cycles` (no cycles) and by the test-only dependency on `vf_testrepo` (corrected from `vf_testsupport` on 2026-12-04), not by Cargo. Apps are tagged `<app>-v<version>` with the same `vf tag` rule as the Rust crates.
 
 
 ## ADR-E02: no runtime dependencies; the standard library only
@@ -138,7 +138,7 @@ Upgrades replace the vendored directory and re-run the checks in `VENDOR.md`.
 
 ## Notes on this excerpt
 
-- ADR-E01 counts 19 apps. This design adds `vf_interface`, which makes 20.
+- ADR-E01 counted 19 apps, which was wrong (corrected 2026-12-04). The umbrella has 17 under `apps/`, and `vf_interface` is one of them, so the earlier note that it made 20 does not hold.
 - ADR-E05's Decision line says a value other than `cli` is an error. Its amendment (owner, 2026-11-30) accepts `wrapper` and `cli`, and the amended line governs.
 - ADR-E09's amendment sets `minimum_coverage: 99` in the tooling. On 2026-12-02 the owner set coverage thresholds per project, with defaults of 99, 0 and 0 (lines, functions, branches) and typical values of 99, 99 and 98. This supersedes the 100% target stated elsewhere.
 - ADR-0004 and ADR-0007 are cited by the specs but are not in this excerpt. They are Rust-build decisions.

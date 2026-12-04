@@ -2,11 +2,11 @@
 
 Relevant to `vf_config` and `vf_interface`. Sections keep their original numbers. Not included: §7 (storage layout) and §8 (packaging).
 
-The text below is copied unchanged. The changes adopted in this design are listed in the last section and are not edited into the text above it.
+The text below is copied unchanged, except the app count (§1), the test app's name (§1, §2, §9) and the `test/e2e` note (§9), which were corrected on 2026-12-04. The changes adopted in this design are listed in the last sections and are not edited into the text above it.
 
 ## 1. Shape
 
-One umbrella project, `vibe_flow_ex`, with apps grouped by layer. Each app is a boundary that mirrors one Rust chunk group. The 43 Rust crates collapse into 19 apps (ADR-E01, amended 2026-11-30 and 2026-12-01 for `vf_semver`, which 2026-12-03 superseded: see below). The Rust crate names stay in the mapping so every spec can be traced.
+One umbrella project, `vibe_flow_ex`, with apps grouped by layer. Each app is a boundary that mirrors one Rust chunk group. The 43 Rust crates collapse into 17 apps (corrected from 19 on 2026-12-04; ADR-E01, amended 2026-11-30 and 2026-12-01 for `vf_semver`, which 2026-12-03 superseded: see below). The Rust crate names stay in the mapping so every spec can be traced.
 
 Dependencies between apps run one way only. The graph is acyclic and checked by `mix xref graph --format cycles`.
 
@@ -22,7 +22,7 @@ vf_cli ─┬─> vf_pipeline ─┬─> vf_spool ──> vf_schema
         │               ├─> vf_ledger ──> vf_git
         │               └─> vf_pipeline
         └─> vf_config ──> vf_schema
-  (vf_testsupport is a test-only dependency of every app)
+  (vf_testrepo is a test-only dependency of most apps; see the 2026-12-04 changes)
 ```
 
 Added 2026-11-30 (ADR-E01), with the edges the four apps need. Each edge points at apps that do not depend back on the new app, so the graph stays acyclic:
@@ -41,17 +41,17 @@ Built with the base-tip rule and `vf doctor` (2026-11-30), with the edges they n
 
 Added with the vf_waka build (wave 2, C20). The spec's Depends on gives `vf_waka` → `vf_config` (the `waka.*` and `privacy.*` keys) and `vf_waka` → `vf_schema` (the envelope), and §1 had neither. The spec's Used by names `vf_pipeline` (C06 writes one `waka` event per heartbeat), so `vf_pipeline` → `vf_waka` is recorded here as well; the `vf_pipeline` mix.exs adds it when C06 is built. Each edge points at apps that do not depend back on the new app, so the graph stays acyclic.
 
-Built with the test runner (C08, wave 2), with the edges it needs. `vf_quality` depends on the three apps its spec names, and `vf_testsupport` is its test-only dependency (§9). The `vf_reconcile` edge listed above belongs to C09 and is not added here:
+Built with the test runner (C08, wave 2), with the edges it needs. `vf_quality` depends on the three apps its spec names, and `vf_testrepo` is its test-only dependency (§9). The `vf_reconcile` edge listed above belongs to C09 and is not added here:
 
 - `vf_quality` → `vf_config`, `vf_git`, `vf_schema`
-- `vf_quality` → `vf_testsupport` (test only)
+- `vf_quality` → `vf_testrepo` (test only)
 
 ## 2. App mapping
 | Elixir app       | Replaces (Rust crates)                                                                                                                               | Responsibility                                                                                                                                                                                                                                                                                                                                                                                                   | Runtime processes                          |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
 | `vf_config`      | `vibe_config` (C03), `vibe_policy`                                                                                                                   | Policy layers (defaults < user < repo < local < runtime), the base-tip rule and the local `vf.*` layer (`Vf.Config.GitSource`, read through `vf_git`), the per-namespace `sinks` loader (JSON, ADR-E13), `VF_` runtime variables, and the agent name list `KNOWN_AGENTS` (owner, 2026-11-30).                                                                                                                    | none                                       |
 | `vf_git`         | `vibe_git` (C15 trait), `vibe_repo` as the CLI backend (C02)                                                                                         | `Vf.Git.Backend` behaviour; `Vf.Git.Wrapper` (git_wrapper_ex, MVP) and `Vf.Git.CLI` (stub, not in MVP). Git is spawned only through `Vf.Exec` (NFR-4, ADR-E17). Reflog reasons and ref transactions.                                                                                                                                                                                                             | Exec tasks                                 |
-| `vf_testsupport` | `vibe_testenv` (C14), `vibe_git_fake` (C15), `vibe_agent_fake` (C18)                                                                                 | Test-only. Built: `TestEnv` (hermetic `HOME`, XDG and state dirs, git identity, scrubbed children) and `FakeGit` (in-memory backend and ref-transaction applier). Planned: `FakeSink`. The agent fake stays in `vf_commit`'s test support. Never in a release.                                                                                                                                                   | `vf_git`, `vf_schema`                      |
+| `vf_testrepo` | `vibe_testenv` (C14), `vibe_git_fake` (C15), `vibe_agent_fake` (C18)                                                                                 | Test-only (checked 2026-12-04). Built: `Vf.TestRepo` (a template repository, copied per test) and `Vf.TestRepo.Tmp` (temporary paths). Not built: `TestEnv`, `FakeGit` and `FakeSink`. The agent fake is in `apps/vf_cli/test/support/fake_agent.ex`. Never in a release.                                                                                                                                                   | none                                       |
 Planned in the Rust specs but not built, and therefore not in this build's first milestone: `vibe_git2` (ADR-0007), the forge adapters `vibe_forge*` and `vibe_gitea`/`vibe_forgejo`/`vibe_github`/`vibe_gitlab` (C16), and the agent adapters `vibe_agent_agy`, `vibe_agent_claude`, `vibe_agent_codex` (C18). Each keeps its seam: a behaviour in the owning app, with a stub that exits 2 "not available in this build". Choosing one of them at runtime is a loud error, never a silent fallback (ADR-0007, runtime exit 2).
 
 ## 3. Behaviours (the Rust traits)
@@ -106,8 +106,8 @@ Read-only commands skip 2 to 5 of the recording and still produce a `trace` even
 ## 9. Testing architecture
 
 - Each app has its own `test/` directory and a 100% coverage threshold (`mix test --cover` per app).
-- `vf_testsupport` is a test-only path dependency of every app. It provides a hermetic `TestEnv` that pins `VF_STATE_DIR` and `HOME` to a temporary directory, so no test touches the real state (NFR-E3).
-- End-to-end tests run the built `vf` against real temporary git repositories in `test/e2e/` at the root, one golden path per shipped command (the equivalent of the Rust `tests/smoke.rs`).
+- `vf_testrepo` is a test-only path dependency of most apps (not `vf_commit`, `vf_interface`, `vf_test_mock` or `vf_waka`). It provides `Vf.TestRepo`, a template repository copied per test, and `Vf.TestRepo.Tmp`, temporary paths. The hermetic `TestEnv` that pins `VF_STATE_DIR` and `HOME` to a temporary directory, so no test touches the real state (NFR-E3), is not built.
+- End-to-end tests run the built `vf` against real temporary git repositories in `test/e2e/` at the root (no such directory exists on 2026-12-04), one golden path per shipped command (the equivalent of the Rust `tests/smoke.rs`).
 - Golden fixtures come from the Rust build (REQUIREMENTS §4).
 
 ## Changes adopted in this design (2026-12-02)
@@ -138,3 +138,26 @@ These supersede the sections above where they differ. They are not applied to th
 - §2: `vf_semver` (added 2026-12-01) is not an app. Its semver computation is in `vf_changelog`, which owns the changelog entries and the release bump (2026-12-03).
 - §1: `vf_ledger` depends on `vf_interface`, and reaches git through the `Vf.Git.Backend` behaviour, as `vf_config` does. It does not depend on `vf_git` (2026-12-03).
 - Backlog: CI that runs the quality gates on every PR. The gates run on the developer's machine until it is built.
+
+## Changes checked against the apps (2026-12-04)
+
+Checked against each app's `mix.exs`, `lib` and `test` on 2026-12-04. These supersede the sections above where they differ. Only the app count and the test app's name were edited into the text (see the top of this file).
+
+- **Apps.** The umbrella has 17 apps under `apps/`: vf, vf_changelog, vf_cli, vf_commit, vf_config, vf_flow, vf_git, vf_interface, vf_ledger, vf_pipeline, vf_repo, vf_schema, vf_sign, vf_spool, vf_test_mock, vf_testrepo and vf_waka. Two built apps are not in §1 or §2: `vf_flow` (the flow commands: init, clone, start, status, log, delete, rename and promote) and `vf_sign` (signed-commit flags). The apps named in §1 but not built (no directory under `apps/`) are `vf_branch`, `vf_composite`, `vf_release`, `vf_reconcile`, `vf_quality`, `vf_delivery` and `vf_telemetry`.
+- **Runtime dependencies, from each `mix.exs`.**
+  - `vf_waka` → `vf_interface` only. The `vf_config` and `vf_schema` edges of the wave 2 text are not in its `mix.exs`, and neither is the `vf_pipeline` → `vf_waka` edge.
+  - `vf_commit` → `vf_interface` only. Not `vf_quality`, `vf_ledger` or `vf_pipeline`.
+  - `vf_pipeline` → `vf_interface`, `vf_schema`, `vf_config`, `vf_git`. Not `vf_spool`, `vf_delivery` or `vf_repo`.
+  - `vf_git` → `vf_interface`. Not `vf_schema`.
+  - `vf_ledger` → `vf_interface`, `vf_schema`. It has a test-only dependency on `vf_git` (`only: :test`). The 2026-12-03 statement that it does not depend on `vf_git` holds for runtime only.
+  - `vf_repo` → `vf_interface`, `vf_git`. No `vf_config`, as the 2026-12-02 change says.
+  - `vf_config` → `vf_interface`, `vf_git`, as the 2026-12-02 change says.
+  - `vf_cli` → `vf_interface`, `vf_config`, `vf_git`, `vf_repo`, `vf_commit`, `vf_pipeline`. Not the planned `vf_branch`, `vf_composite`, `vf_release` or `vf_reconcile`, and not `vf_flow`.
+  - `vf_flow` → `vf_interface`, `vf_git`, `vf_pipeline`, `vf_ledger`, `vf_schema`, `vf_config`. The `vf_config` edge is the one `vf_config.md` §3 now records.
+  - `vf` (the entry) → `vf_cli`, `vf_flow`, `vf_pipeline`, `vf_spool`.
+  - `vf_spool` → `vf_schema`, as §1 says. `vf_sign` → `vf_interface`, with a test-only `vf_git`.
+  - `vf_interface`, `vf_schema`, `vf_changelog` and `vf_testrepo` have no runtime dependency. `vf_test_mock` → `vf_interface`, and no app depends on `vf_test_mock` yet.
+- **Test-only dependency.** `vf_testrepo` (named `vf_testsupport` in §1, §2 and §9 before this check) is a test-only dependency of 12 of the other 16 apps. It is not a test dependency of `vf_commit`, `vf_interface`, `vf_test_mock` or `vf_waka`.
+- **Test app contents.** `vf_testrepo` holds `Vf.TestRepo` and `Vf.TestRepo.Tmp`. The `TestEnv`, `FakeGit` and `FakeSink` of the §2 row are not built. The transporter fake is `Vf.TestMock.FakeTransporter` in `vf_test_mock`.
+- **vf_waka is a stub.** `apps/vf_waka` holds one module, `Vf.Transport.Exec`, which refuses every batch as not available (vf_interface §10.4, ADR-E11). It is not a built transporter, and §1's "built with the vf_waka build" does not describe the code.
+- **§9 e2e.** The `test/e2e/` directory named in §9 does not exist in the repository.

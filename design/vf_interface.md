@@ -1,6 +1,6 @@
 # vf_interface: design
 
-Status: design, 2026-12-02. Nothing is built yet. This document is complete on its own: it holds every callback, type, rule, decision and test that the interfaces need.
+Status: design, 2026-12-02; built in part, checked against `apps/vf_interface` on 2026-12-04. The app holds the behaviour modules of §4, §5, §7, §8, §9 and §10 (`Vf.Git.Backend`, `Vf.Forge`, `Vf.Commit.Agent`, `Vf.Delivery.Sink`, `Vf.Pipeline.Action`, `Vf.Transport`), their structs, and the plain functions that §1 allows. It has no implementation and no process: the implementations are in their owning apps (vf_git, vf_repo, vf_commit, vf_pipeline, vf_waka). Its tests are in `apps/vf_interface/test`. The callbacks of `Vf.Git.Backend` in code are the ones §4.1 lists, plus `switch/2`, `commit_index_signed/4` and `commit_signature/2`, which §4.1 now also describes. This document is complete on its own: it holds every callback, type, rule, decision and test that the interfaces need.
 
 ## 1. Purpose and scope
 
@@ -14,7 +14,7 @@ The app contains:
 
 Each implementation lives in the app that owns it. An implementation passes the conformance cases of this document (§14) for its behaviour.
 
-Not in this app: plain functions that are not callbacks (for example `impl/1`, `detect/2`, `parse_remote/1`, `validate/2-3`), the adapter registry, the delivery queue, and the pipeline's run order. Their contracts are stated where they are used (§4.3, §5.3, §7.4).
+Plain functions that are not callbacks are in this app when they belong to a callback set: `Vf.Forge.parse_remote/1`, `detect/2` and `flavour_from_name/1`, `Vf.Commit.Agent.validate/2-3`, and `Vf.Git.Backend.handle/2` (checked 2026-12-04). Not in this app: `Vf.Git.impl/1` (vf_git, D-impl-home), the adapter registry (vf_repo), the delivery queue, and the pipeline's run order. Their contracts are stated where they are used (§4.3, §5.3, §7.4).
 
 ## 2. Interfaces and the options that select them
 
@@ -148,7 +148,7 @@ Their meanings, the 11 built callbacks first and then the 12 planned ones:
 - `root/1`: the top-level directory of the repository that contains `path`. Outside a repository it is an error.
 - `head/1`: the checked-out branch. `branch` is `nil` when HEAD is detached with no rebase. During a stopped rebase, `branch` is read from the rebase's head name. `linked?` is true when the git directory differs from the common directory (a linked worktree). `rebasing?` is true while a rebase is stopped. It works on a repository with no commits.
 - `ref_tip/2`: the commit id of a ref, or an error when the ref is missing.
-- `config_list/2`: the config entries whose names match the pattern.
+- `config_list/2`: the local config entries whose names match the pattern. It is the reader of the local layer.
 - `show_file/3`: the file's contents at a ref, or an error when the file is missing.
 - `ref_tx/1`: an empty transaction. It writes nothing.
 - `ref_update/4`: adds an update to the transaction. `old` is `:absent` to create the ref, or the commit id the ref must be at.
@@ -160,12 +160,14 @@ Their meanings, the 11 built callbacks first and then the 12 planned ones:
 - `notes_add/4`: replaces the note on a commit. It makes one commit on the notes ref, and it is not atomic with other refs.
 - `init/2`: creates the repository at the handle's path, on the initial branch `branch`. The directory is created first, and an error when it cannot be.
 - `clone/3`: clones `url` into `dest`, an absolute path, and returns `{:ok, dest}`. The handle's path is the directory git runs in.
+- `switch/2`: makes the branch the checked-out one, as `git switch` does. A local branch of that name that does not exist yet is created from the one remote-tracking branch of that name (added 2026-12-04, from the code).
 - `add/2`: stages the paths. A path that does not exist is an error.
 - `unstage/2`: removes the paths from the index. The working tree is not changed.
 - `commit/3`: commits the index with `message`, and returns the commit id of the new HEAD. With nothing staged, it is an error unless `allow_empty` is true.
 - `detach/2`: detaches HEAD at the commit, so `head/1` reports `branch: nil`.
 - `cherry_pick/2`: applies the commit onto HEAD, and returns the commit id of the new HEAD. A conflict is an error, and the pick is left in progress.
-- `config_get/2` and `config_set/3`: the value of a key in the local config (nil when it is not set), and a write to the local config.
+- `config_get/2`: the effective value of a key, the local config first and then the global one, as git reads it (nil when it is not set). Readers that need only the local layer use `config_list/2`.
+- `config_set/3`: a write to the local config.
 - `refs/2`: each ref under the pattern, with the object it points to.
 - `reflog/3`: the entries of a reference, newest first. `since` is a date that git accepts; nil lists every entry.
 - `log_range/3`: the commits reachable from `include` and not from `exclude`. An empty `include` lists nothing.
@@ -173,6 +175,8 @@ Their meanings, the 11 built callbacks first and then the 12 planned ones:
 - `is_ancestor/3`: whether the first commit is an ancestor of the second.
 - `worktrees/1`: the path of each worktree of the repository, the main one included.
 - `commit_index/3`: one commit whose tree is the index's tree, on `parent` (nil for a root commit). No ref moves.
+- `commit_index_signed/4`: the same commit, made with the signing flags `flags` (`-S`, `-S<keyid>` or `--no-gpg-sign`, as `Vf.Sign.commit_tree_flag/3` gives them). No ref moves (added 2026-12-04, from the code).
+- `commit_signature/2`: the signature status of a commit, as git's `%G?` letter: `G`, `B`, `U`, `X`, `Y`, `R`, `E` or `N` (added 2026-12-04, from the code).
 - `index_tree/1`: the tree of the index, as `git write-tree` records it.
 - `worktree_tree/2`: the tree of the working tree, built in a scratch index file. The real index is not changed.
 - `run/2`: runs git with the arguments. The result has git's exit status and its stdout and stderr apart. A non-zero status is still `{:ok, _}`.
@@ -767,7 +771,7 @@ Decisions made in this document. Each is dated 2026-12-02.
 | D-ref-message | One reflog message per commit, not per update, because `update-ref` takes one `-m` per transaction. | `ref_commit/2` takes the message. |
 | D-notes-missing | `notes_read/3` reads a commit with no note as `nil`. Git also exits 1 for a commit it cannot find, so the commit is checked first and an unknown commit is an error. | Callers can tell a missing note from a missing commit. |
 | D-git-error | the planned git callbacks return `Vf.Git.Error.t()`: `{:spawn, message}` (git could not start, or a file it needs could not be written), `{:failed, code, output}` (git exited non-zero), `:interrupted` (the timeout stopped git) and `{:parse, output}`. The `cli` stub refuses with `{:not_available, message}` (R2), which is not a git failure. The built callbacks keep their shapes. | Decided 2026-12-03. C15 gives these shapes. |
-| D-git-config-scope | `config_get/2` and `config_set/3` use the local config, as `config_list/2` does. | Decided 2026-12-03. The `vf.*` layer is local (C15). |
+| D-git-config-scope | `config_get/2` reads the effective config: the local value, then the global one, as git reads it. `config_set/3` and `config_list/2` use the local config. The readers that need the local layer, such as the `vf.*` layer, use `config_list/2`. | Settled by the owner, 2026-12-04. It replaces the decision of 2026-12-03, which made `config_get/2` local. |
 | D-git-numstat | `numstat/2` runs `git diff --numstat --no-renames -z`. A rename is a delete and an add, and paths are not quoted. | Decided 2026-12-03. The vendored diff has no `-z` and cannot turn rename detection off. |
 | D-git-run | `run/2` returns the exit status with the two streams apart. A non-zero status is `{:ok, output}`, and the caller decides what the status means. | Decided 2026-12-03. The escape hatch reports what git did. |
 | D-git-timeout | a git call that reaches its 30-second timeout is `:interrupted`. | Decided 2026-12-03. It is the nearest shape C15 gives to a stopped call. |

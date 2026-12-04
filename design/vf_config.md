@@ -1,6 +1,6 @@
 # vf_config: design
 
-Status: design, confirmed by the owner on 2026-12-02. Nothing is built yet. This document stands on its own: every key, rule, test and decision it depends on is stated here.
+Status: design, confirmed by the owner on 2026-12-02. Built in `apps/vf_config`, checked on 2026-12-04: the key table, the layers and the load, the user and repository files, `.env`, the runtime variables, the namespace, the sinks loader, the branch-flow keys, the size-exclude rule, the fingerprint, and the git-backend and forge-transport resolution. Its tests are in `apps/vf_config/test`. Not built: the `vf policy` set, add and unset forms (`vf` refuses them), and the delivery behaviour, whose app does not exist yet (its behaviour is in vf_interface §8). This document stands on its own: every key, rule, test and decision it depends on is stated here.
 
 ## 1. Purpose and scope
 
@@ -12,7 +12,7 @@ vf_config owns:
 - layer precedence, the rule for locked keys, and the rule for agent keys (§6, §7);
 - the base-tip rule: a topic branch reads the repository policy file from the tip of its base branch (§7);
 - the runtime variables and the `env:` references (§9);
-- the sinks loader, which reads sink declarations from the user file. The sink behaviour and delivery belong to vf_delivery;
+- the sinks loader, which reads sink declarations from the user file. The sink behaviour is in vf_interface (§8, D15); the delivery app, vf_delivery, is not built;
 - the list of known commit-message agents (§11.1);
 - the branch-flow keys: the long-running branches, the topic types, their parents, formats and version bumps (§11.3). The branch app owns what they do;
 - the policy fingerprint (§13).
@@ -34,13 +34,14 @@ Dependencies of vf_config:
 
 - `vf_config` → `vf_interface`: the git behaviour (`Vf.Git.Backend`, §18).
 - `vf_config` → `vf_git`: builds the git backend for `namespace/1` and `load/3`.
-- Test only: `vf_testsupport`, which provides a temporary repository and an isolated environment.
+- Test only: `vf_testrepo`, which provides `Vf.TestRepo`, a template repository copied for each test, and `Vf.TestRepo.Tmp`, temporary paths (checked 2026-12-04).
 - No other umbrella dependency. vf_config does not depend on vf_schema, because its API uses no vf_schema type.
 
 Consumers and how they receive policy:
 
 - `vf_pipeline` resolves policy once, at preflight, and passes the resolved policy down in its run context. Edge: `vf_pipeline` → `vf_config`.
 - `vf_cli` resolves policy for the policy command and the doctor command. Edge: `vf_cli` → `vf_config`.
+- `vf_flow` reads the branch-flow keys (§11.3) for the flow commands. Edge: `vf_flow` → `vf_config` (checked 2026-12-04; `mix.exs` of vf_flow).
 - Every other app that needs a value receives it as an argument. They do not depend on vf_config. This includes the spool, delivery, quality and commit apps.
 - `vf_repo` does not depend on vf_config. Its branch-name check takes the name pattern as an argument.
 - `vf_reconcile`, `vf_branch`, `vf_composite` and `vf_release` receive their policy values as arguments, the same way. They do not depend on vf_config.
@@ -395,7 +396,7 @@ Fingerprints are SHA-256, not BLAKE3, and they are not byte-compatible with any 
 
 ## 16. Test plan
 
-Tests are ExUnit unless marked. "Real git" means a temporary repository created by `vf_testsupport`. "Tempdir" means temporary files with no repository.
+Tests are ExUnit unless marked. "Real git" means a temporary repository created by `vf_testrepo`. "Tempdir" means temporary files with no repository.
 
 | ID | Kind | Case | Assertion |
 |---|---|---|---|
@@ -475,7 +476,7 @@ The other behaviours in `vf_interface` are used by other apps: the forge behavio
 
 ## 19. Gaps
 
-The gaps below are the work this design must close. Nothing is built, so each gap is open until its tests pass. The status column shows design coverage only.
+The gaps below are the work this design must close. The status column shows design coverage only. The code for these gaps is in `apps/vf_config` (see the status line above).
 
 | # | Gap | What it covers | Design coverage | Status |
 |---|---|---|---|---|
@@ -497,7 +498,7 @@ Each decision was taken by the owner on the date given, unless marked as a desig
 - **D4. Key schema (2026-12-02).** The dotted keys of §11, written as nested JSON objects. The camelCase example from an earlier draft is retired.
 - **D5. User file location (2026-12-02).** `~/.config/vibeflow.json` on all three operating systems, with `XDG_CONFIG_HOME` honoured when it is set.
 - **D6. Entry points (2026-12-02).** `load(repo_root, user_file, env)`, `namespace(repo_root)`, and `sinks(user_file)`.
-- **D7. The pipeline resolves policy once (2026-12-02).** It passes the result down. Other apps do not depend on vf_config.
+- **D7. The pipeline resolves policy once (2026-12-02).** It passes the result down. Other apps do not depend on vf_config, except vf_flow, which reads the flow keys (§3).
 - **D8. `vf_repo` does not depend on vf_config (2026-12-02).** The branch-name check takes the pattern as an argument.
 - **D9. `vf git` runs git through the wrapper, and refuses `push` (2026-12-03).** It always uses the `wrapper` backend, and each call is recorded. A `push` subcommand is refused with "vf git: not available yet", exit 2, before the spool opens, so nothing runs. This changes the decision of 2026-12-02, which made `vf git` exit 2 on the `cli` backend.
 - **D10. No dependency on vf_schema (2026-12-02).** The API uses no vf_schema type.
@@ -527,6 +528,7 @@ Each decision was taken by the owner on the date given, unless marked as a desig
 - **D34. Git-flow rules are checked in pipeline preflight (2026-12-02).** Every state-changing command checks the rules against the flow values before it acts. A violation exits 2 and records nothing. The rules are: no direct commit to a long-running branch; a long-running branch moves only through the integrate action; no merge commit; a branch name passes both name checks; a topic branch is created from its `branched_from` and lives in its own worktree.
 - **D35. Policy errors name the file and the reason (2026-12-02).** A malformed policy file is reported with its path and the decoder's reason, and with a line and column when the decoder gives them. Any other error names its key (§14).
 - **D36. The assumptions of §21 are confirmed (2026-12-02).** A1 to A10 stand as stated there, and they are not open.
+- **D37. `dev` starts from `master` (settled by the owner, 2026-12-04).** `dev`'s `branched_from` and `integrate_into` are both `master` (§11.3). `vf init` creates a missing `dev` from `master`.
 
 ## 21. Decided assumptions and risks
 
