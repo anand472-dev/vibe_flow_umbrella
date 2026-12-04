@@ -5,6 +5,7 @@ Each change writes its entry in its own PR, before merge. The release version is
 ## Unreleased
 
 - patch: `design/` has one document per app, written to the template in `docs/design-template.md` and checked against the code. The citations of decision numbers that have no record are removed from the code and the documents, and the rules they stated are kept in each app's document.
+- patch: `just sdk` builds the API documentation of every app into `docs/sdk`, with an index page, using ex_doc. `scripts/sdk.exs` is written in Elixir, so it runs on every platform Elixir runs on, and the recipes run under PowerShell on Windows.
 - patch: every app README has one structure, and the root README covers why, what, how, installation and setup.
 - patch: the help of each command, which `vf <command> -h` and `--help` print, is one text in `Vf.Help` with one shape: a usage line, a paragraph, the options, two to four examples, and a note when the command is refused or not built yet. `vf help` lists the commands as before.
 - minor: `vf start` writes the new worktree's absolute path, with no newline, into the file that `VF_CD` names when `VF_CD` is set, so the shell function of `vf shell-init` moves into the worktree. The write is the last step, so a refused or failed start writes nothing; with `VF_CD` unset or empty, nothing changes.
