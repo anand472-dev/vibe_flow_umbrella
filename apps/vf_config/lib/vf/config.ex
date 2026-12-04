@@ -33,7 +33,8 @@ defmodule Vf.Config do
 
   @doc """
   Returns the user file path (design A9). It is `$XDG_CONFIG_HOME/vibeflow.json` when
-  `XDG_CONFIG_HOME` is set, and `~/.config/vibeflow.json` otherwise.
+  `XDG_CONFIG_HOME` is set, and `~/.config/vibeflow.json` otherwise. This is the name vf
+  writes. `load/3` and `sinks/1` also read the vf name in the same directory.
   """
   @spec user_file(%{String.t() => String.t()}) :: Path.t()
   def user_file(env), do: Files.user_file(env)

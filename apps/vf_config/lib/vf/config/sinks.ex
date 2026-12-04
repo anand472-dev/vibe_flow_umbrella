@@ -12,7 +12,7 @@ defmodule Vf.Config.Sinks do
   @doc "Reads the sinks of every namespace object in the user file."
   @spec load(Path.t()) :: {:ok, SinkLoad.t()} | {:error, Vf.Config.config_error()}
   def load(user_file) do
-    with {:ok, document} <- Files.read_json(user_file) do
+    with {:ok, document} <- Files.read_user(user_file) do
       Enum.reduce_while(document || %{}, {:ok, %SinkLoad{}}, &add_namespace_step/2)
     end
   end

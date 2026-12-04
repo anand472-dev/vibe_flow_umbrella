@@ -529,6 +529,7 @@ Each decision was taken by the owner on the date given, unless marked as a desig
 - **D35. Policy errors name the file and the reason (2026-12-02).** A malformed policy file is reported with its path and the decoder's reason, and with a line and column when the decoder gives them. Any other error names its key (§14).
 - **D36. The assumptions of §21 are confirmed (2026-12-02).** A1 to A10 stand as stated there, and they are not open.
 - **D37. `dev` starts from `master` (settled by the owner, 2026-12-04).** `dev`'s `branched_from` and `integrate_into` are both `master` (§11.3). `vf init` creates a missing `dev` from `master`.
+- **D38. Policy file names (2026-12-04, exception to ADR-E12).** vf writes `vibeflow.json` for the user file and `.vibeflow.json` for the repository file. It also reads `vf.json`, `.vf.json` and `.config/vf.json`, because users already have files under the vibeflow names, and a user who renames a file to the vf name must still be read. When more than one of these names exists, the policy is a precondition error, as before.
 
 ## 21. Decided assumptions and risks
 
