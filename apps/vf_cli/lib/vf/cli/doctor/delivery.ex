@@ -1,7 +1,8 @@
 defmodule Vf.CLI.Doctor.Delivery do
   @moduledoc """
   The delivery checks of `vf doctor` (design §5.4): the sinks in the user file, the program of
-  each transporter sink, and the lines for what this build does not have (the backlog and vfd).
+  each transporter sink, and the lines for what this build does not have (the backlog and the
+  delivery daemon).
   """
 
   alias Vf.CLI.Doctor
@@ -12,7 +13,10 @@ defmodule Vf.CLI.Doctor.Delivery do
   @spec checks(Path.t(), map()) :: [Vf.CLI.Doctor.check()]
   def checks(user_file, env) do
     sink_lines(user_file, env) ++
-      [{:warn, "delivery backlog: not built in this build"}, {:warn, "vfd: not built in this build"}]
+      [
+        {:warn, "delivery backlog: not built in this build"},
+        {:warn, "delivery daemon: not built in this build"}
+      ]
   end
 
   defp sink_lines(user_file, env) do

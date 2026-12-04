@@ -4,11 +4,11 @@ defmodule Vf.Schema.Kinds do
 
   The kinds are `Vf.Schema.Kinds.Command`, `Debug`, `Flow`, `Commit`, `Gate`, `TestRun`,
   `Reconcile`, `Trace` and `Waka`. The nested structs (`Step`, `Release`, `Finding` and so on)
-  mirror the Rust `kinds.rs` records. Each field is named as in Rust, and the wire names and
-  presence rules are declared in `Vf.Schema.Envelope`, which reads and writes these structs.
+  mirror the wire records. Each field is named as it is on the wire, and the presence rules are
+  declared in `Vf.Schema.Envelope`, which reads and writes these structs.
 
-  `Trace` is the Rust `heartbeat` payload under its new kind name (F-1). `Waka` has no Rust
-  payload. Its fields follow C20's `Vf.Waka.Heartbeat`, because the wire contract has to carry
+  `Trace` is the payload of the former `heartbeat` kind, under its new kind name (F-1). The
+  fields of `Waka` follow C20's `Vf.Waka.Heartbeat`, because the wire contract has to carry
   them. `Vf.Waka.Ext` lives in `vf_waka`, which depends on this app, so the `vf` extension is
   kept as a map here.
 
@@ -166,7 +166,7 @@ end
 defmodule Vf.Schema.Kinds.Trace do
   @moduledoc """
   The `trace` event: vf's own report after a command that changes state, with the run's
-  telemetry (the Rust `heartbeat`, F-1). The three telemetry fields are OTLP/JSON export requests,
+  telemetry (the former `heartbeat`, F-1). The three telemetry fields are OTLP/JSON export requests,
   so an OTLP tool can read them unchanged. C06 builds them.
   """
 
@@ -348,9 +348,9 @@ defmodule Vf.Schema.Kinds.Commit do
   @moduledoc """
   The `commit` event: one per `vf commit` that got past its preconditions (C1), or one per
   commit that reconcile classified (C5). `message_source` records where the message came from
-  (`human` or `agent:<name>`, ADR-0004). It is new in this contract and has no Rust field.
+  (`human` or `agent:<name>`). It is new in this contract.
 
-  The struct has 32 flat fields, as the Rust record does. The wire is flat too, so the count is
+  The struct has 32 flat fields. The wire is flat too, so the count is
   kept rather than split into nested structs.
   """
 

@@ -1,9 +1,7 @@
 defmodule Vf.CLI.ShellInit do
   @moduledoc """
   `vf shell-init <shell>`: prints a shell function that runs `vf` and moves the shell into the
-  worktree that the command reports. The handover for it is in the sibling project
-  (`docs/handover/vf_shell_init.md`); the reference it ports is not on disk, so the function
-  body is this app's own.
+  worktree that the command reports.
 
   The function gives `vf` a file through the `VF_CD` variable. A command that moves into a
   worktree writes that worktree's path into the file. After the command, the function changes into

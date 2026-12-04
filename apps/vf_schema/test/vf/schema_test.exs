@@ -35,7 +35,7 @@ defmodule Vf.SchemaTest do
       assert values == ["host/o/r", "host/o/r", "host/o/r"]
     end
 
-    test "a numeric port is kept, as the Rust build keeps it" do
+    test "a numeric port is kept" do
       assert Vf.Schema.normalise_origin("ssh://host:2222/o/r") == "host:2222/o/r"
     end
 

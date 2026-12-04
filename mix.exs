@@ -20,11 +20,10 @@ defmodule Vf.Umbrella.MixProject do
     ]
   end
 
-  # Quality, docs and coverage run in the test env (Elixir 1.20 reads preferred_envs from cli/0).
+  # Docs and coverage run in the test env (Elixir 1.20 reads preferred_envs from cli/0).
   def cli do
     [
       preferred_envs: [
-        quality: :test,
         docs: :test,
         coveralls: :test,
         "coveralls.html": :test
@@ -74,16 +73,10 @@ defmodule Vf.Umbrella.MixProject do
     end
   end
 
-  # `ex_doc` is run as an executable by scripts/docs.sh, not as a dependency.
-  # The vf.* tooling lives in scripts/ and is outside the coverage gate (it is not an app).
+  # `ex_doc` is run as an executable by scripts/docs_app.sh, not as a dependency.
   defp aliases do
     [
-      docs: ["compile", "cmd sh ../../scripts/docs_app.sh"],
-      quality: ["run --no-start scripts/quality.exs"],
-      "vf.smoke": ["run --no-start scripts/vf_smoke.exs"],
-      "vf.cover": ["run --no-start scripts/vf_cover.exs"],
-      "vf.timing": ["run --no-start scripts/vf_timing.exs"],
-      "scripts.test": ["run --no-start scripts/run_tests.exs"]
+      docs: ["compile", "cmd sh ../../scripts/docs_app.sh"]
     ]
   end
 end

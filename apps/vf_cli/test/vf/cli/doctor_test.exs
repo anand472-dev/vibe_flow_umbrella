@@ -264,12 +264,12 @@ defmodule Vf.CLI.DoctorTest do
   end
 
   describe "delivery (§5.4)" do
-    test "the backlog and vfd are WARN lines, since neither is built" do
+    test "the backlog and the delivery daemon are WARN lines, since neither is built" do
       env = env(bin(%{"git" => :git}))
 
       assert {0, report} = run(tmp("outside"), env)
       assert report =~ "WARN delivery backlog: not built in this build"
-      assert report =~ "WARN vfd: not built in this build"
+      assert report =~ "WARN delivery daemon: not built in this build"
     end
 
     test "an otlp sink passes, and an unsupported sink kind is a WARN" do

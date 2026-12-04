@@ -1,25 +1,24 @@
 defmodule Vf.Schema.Envelope do
   @moduledoc """
-  The event envelope v1 (design §11.1): the fields every event carries, and its JSON encoding.
+  The event envelope v1: the fields every event carries, and its JSON encoding.
 
   ## Wire format
 
-    * Keys are the Rust build's field names. An optional field that is not measured is omitted,
-      never written as `null`. A list that is empty, or a flag that is `false`, is omitted where
-      the Rust build omits it. Optional fields keep the Rust `skip_serializing_if` rules.
+    * Keys are the wire field names. An optional field that is not measured is omitted,
+      never written as `null`. A list that is empty, or a flag that is `false`, is omitted
+      where the field's rule says so.
     * `ts` and `recorded_at` are ISO 8601 in UTC with millisecond precision, for example
-      `2026-11-23T10:14:03.512Z`. That is the Rust build's RFC 3339 form. A `DateTime` with finer
+      `2026-11-23T10:14:03.512Z`. That is the RFC 3339 form. A `DateTime` with finer
       precision is truncated on write, so a value round-trips only at millisecond precision.
-    * `repo` is the object `{"id": "r:<hash>"}` and `backend` the object `{"git": "cli"}`, as in
-      the Rust build. The in-memory values are the id text and the atom. The Rust `name` and
-      `fallbacks` fields are not carried.
+    * `repo` is the object `{"id": "r:<hash>"}` and `backend` the object `{"git": "cli"}`.
+      The in-memory values are the id text and the atom. The `name` and `fallbacks` fields
+      are not carried.
     * `kind` and enum values are snake case, except the reflog operation, the started-at source
-      and the report source, which are kebab case, as in Rust. The `waka` category uses the
-      WakaTime strings, such as `"running tests"`.
+      and the report source, which are kebab case. The `waka` category uses the WakaTime
+      strings, such as `"running tests"`.
     * `data` is the payload object. A `debug` payload is the object as given.
-    * Keys are not written in Rust field order. Elixir maps do not keep field order, and the
-      output order is not fixed. Byte-for-byte comparison with Rust output does not hold, so
-      the golden fixtures compare decoded values.
+    * Keys are not written in a fixed order. Elixir maps do not keep field order, and the
+      output order is not fixed, so the golden fixtures compare decoded values.
 
   ## Reading
 

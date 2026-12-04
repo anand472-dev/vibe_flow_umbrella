@@ -19,7 +19,7 @@ defmodule Vf.Spool do
   depend on `vf_pipeline`.
 
   `detect/1` decides the actor from its input alone. The caller sets the human id (Q2), and agent
-  markers are never read (ADR-0004, I5).
+  markers are never read (I5).
   """
 
   alias Vf.Schema.{Actor, Envelope}

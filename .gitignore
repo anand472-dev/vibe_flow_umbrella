@@ -9,7 +9,11 @@ erl_crash.dump
 /config/*.secret.exs
 .elixir_ls/
 .lexical/
+/.expert/
 /.idea/
+
+# ExUnit tmp_dir output and other scratch directories
+tmp/
 
 # Local secrets: forge tokens and telemetry keys live here, never in git
 .env

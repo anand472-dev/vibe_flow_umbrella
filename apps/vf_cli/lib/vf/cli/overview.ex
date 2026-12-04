@@ -8,7 +8,7 @@ defmodule Vf.CLI.Overview do
   The flow model comes from the `gitflow.branch.*` keys (`type`, `parent`, `prefix`). A topic
   branch belongs to the topic type whose prefix its name starts with. The branches come from
   `refs`, and each worktree's branch from `head`. When the model cannot be read, the defaults
-  of the flow apply (`master`, `dev` and the topic types), as the handover says. The repository
+  of the flow apply (`master`, `dev` and the topic types). The repository
   sections come from `head`, `status`, `ref_tip` and `log_range`: a tracking name that does not
   resolve is no upstream. Any other failed git call is reported on stderr with exit 1.
 
