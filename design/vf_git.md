@@ -8,7 +8,7 @@ Status: built in part, as the spec states. It was amended by the owner on 2026-1
 
 App: vf_git. Kind: behaviour (`Vf.Git.Backend`).
 
-The git behaviour surface. The behaviour module does no process spawn and no filesystem I/O. Every app that needs git depends on this app, not on an implementation: the wrapper backend (`Vf.Git.Wrapper`, the MVP, ADR-E17) or the CLI backend (`Vf.Git.CLI`, a stub that refuses every call in this build, ADR-E05). The git2 backend is dropped (ADR-E05).
+The git behaviour surface. The behaviour module does no process spawn and no filesystem I/O. Every app that needs git depends on this app, not on an implementation: the wrapper backend (`Vf.Git.Wrapper`, the MVP, ADR-E17) or the CLI backend (`Vf.Git.CLI`, a stub that refuses every call in this build). The git2 backend is dropped. The parity tests for the backend switch (flip `git.backend`, same input, same result) cannot run in this build, because the `cli` backend refuses every call; they run once it works.
 
 ### Depends on and used by
 
@@ -77,10 +77,10 @@ These are built in `Vf.Git.Wrapper` and return `Vf.Git.Error.t()` errors. The st
 
 - Callers pass the repository path and the backend module, so a test can pass a fake once one exists (not built).
 - `Vf.Git.Wrapper` runs git through `Vf.Git.Runner`, which runs every process through `Vf.Exec` (ADR-E17).
-- `Vf.Git.CLI` refuses every callback with `{:error, {:not_available, _}}` (ADR-E05, exit 2 upstream).
+- `Vf.Git.CLI` refuses every callback with `{:error, {:not_available, _}}` (exit 2 upstream).
 - Errors are tagged tuples.
 - The reflog reason is `vf: <command> <id>`.
-- Git tree ids are git object ids, compared exactly. They are not ADR-E04 hashes, so GT-13 checks exact equality.
+- Git tree ids are git object ids, compared exactly. They are not the `sha256:` hashes that vf emits, so GT-13 checks exact equality.
 - The ref transaction (`Vf.Git.RefTx`; the spec's Design marks it built, see Gaps): `update/5` stages a ref change and writes nothing, and returns the new transaction. `commit/1` takes the transaction by value and hands it to its applier, so nothing is applied until `commit/1`. The default applier, `Vf.Git.RefTx.UpdateRef`, runs one `git update-ref --create-reflog -m <message> --stdin`, which compare-and-swaps every ref, so a miss, a held lock or a git failure changes no ref. The test double `FakeGit` supplies an in-memory applier with the same rule. `:absent` means the ref must not exist. `delete/4` removes a ref that is still at the expected oid; git reads the zero id as the new value. Errors are `{:moved, ref}`, `:locked` and `{:git, {output, code}}`. Stdin reaches git through `Vf.Exec` (see its moduledoc).
 
 ### Vf.Exec (process seam)
@@ -139,7 +139,7 @@ Written as ExUnit in `apps/vf_git/test/conformance/`, against `Vf.Git.Wrapper`, 
 
 ### Non-functional requirements
 
-- NFR-C15-1: Compiles with `mix compile --warnings-as-errors`; no native code (ADR-E05).
+- NFR-C15-1: Compiles with `mix compile --warnings-as-errors`; no native code.
 - NFR-C15-3: Source ≤ 1,500 lines.
 
 ### Acceptance (built subset)
@@ -152,7 +152,7 @@ Written as ExUnit in `apps/vf_git/test/conformance/`, against `Vf.Git.Wrapper`, 
 
 ### Out of scope (this build)
 
-The planned callback names listed under Mapped, not built (each has a built answer above), the git2 backend (dropped, ADR-E05), any git process outside `Vf.Git.Wrapper`, and policy reads. Also not built from the planned surface: the `Vf.Git.RefTx` module (see Gaps: the Design marks it built), the helpers `Vf.Git.Lifecycle`, `Vf.Git.reflog_message/2` and `Vf.Git.ErrorLine.strip_hints/1`, the shared conformance macro (`Vf.Git.Conformance`), and the `FakeGit` test double. `:interrupted` is returned only when the timeout stops git; an interrupt from the user is not handled.
+The planned callback names listed under Mapped, not built (each has a built answer above), the git2 backend (dropped), any git process outside `Vf.Git.Wrapper`, and policy reads. Also not built from the planned surface: the `Vf.Git.RefTx` module (see Gaps: the Design marks it built), the helpers `Vf.Git.Lifecycle`, `Vf.Git.reflog_message/2` and `Vf.Git.ErrorLine.strip_hints/1`, the shared conformance macro (`Vf.Git.Conformance`), and the `FakeGit` test double. `:interrupted` is returned only when the timeout stops git; an interrupt from the user is not handled.
 
 ### Gaps
 

@@ -7,7 +7,7 @@ defmodule Vf.Schema do
 
   It does no git I/O and reads no policy. Its only file access is in `Vf.Schema.Spool`.
 
-  ## Hashed ids (ADR-E04)
+  ## Hashed ids
 
     * `repo_id/2` is `"r:"` plus the first 16 lowercase hex digits of SHA-256 over the root
       commit, a NUL byte and the normalised origin.

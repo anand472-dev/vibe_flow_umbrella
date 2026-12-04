@@ -132,4 +132,4 @@ The server, its database, HTTP, auth, the WakaTime API surface, plugin heartbeat
 ### Decisions
 
 - Owner decision (2026-12-03): T-13 and T-14 are acceptance tests, as the Acceptance section states for T-1..T-14.
-- Machine ids take the `sha256:` prefix (owner, 2026-11-30; ADR-E04). The `machine` field carries the value that vf_schema emits.
+- Machine ids take the `sha256:` prefix (owner, 2026-11-30). The `machine` field carries the value that vf_schema emits.

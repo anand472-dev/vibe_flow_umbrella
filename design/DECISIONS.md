@@ -1,6 +1,6 @@
 # Decisions
 
-Records of the Elixir build's decisions. This file holds ADR-E01, E02, E04, E05, E09, E11, E12, E13, E16 and E17. Its references resolve to records in this file, and § numbers point at ARCHITECTURE.md.
+Records of the Elixir build's decisions. This file holds ADR-E01, E02, E09, E11, E12, E16, E17 and E18. Its references resolve to records in this file, and § numbers point at ARCHITECTURE.md.
 
 
 ## ADR-E01: one umbrella project with 17 apps, not 43 projects
@@ -14,48 +14,20 @@ Records of the Elixir build's decisions. This file holds ADR-E01, E02, E04, E05,
 
 ## ADR-E02: no runtime dependencies; the standard library only
 
-**Context.** The owner asked for dev dependencies only. The runtime needs are met by the standard library, listed below, except git (ADR-E17). Hashing is covered by ADR-E04.
+**Context.** The owner asked for dev dependencies only. The runtime needs are met by the standard library, listed below, except git (ADR-E17).
 
 **Decision.**
 
 - JSON: the `JSON` module that ships with Elixir 1.18.
 - UUIDv7: a small module over `:crypto.strong_rand_bytes/1` and `System.system_time/1`.
 - Time: `DateTime` and `System`.
-- Hashing: `:crypto` (SHA-256), see ADR-E04.
+- Hashing: `:crypto` (SHA-256).
 - Durability: `:file.sync/1` on an open file.
 - Processes: `System.cmd/3` for short calls, `Port` for long-running ones.
 - Logging: `Logger`.
 - Git: the vendored `git_wrapper_ex` v0.7.0 (MIT, pinned, unmodified; ADR-E17). It is the only code in the build that is not stdlib.
 
 **Consequence.** The BEAM start time is the largest risk to the 50 ms overhead target. It is measured in milestone 1 with the release and the escript, and the result is recorded in this file.
-
-
-## ADR-E04: hashing uses SHA-256, not BLAKE3
-
-**Context.** BLAKE3 is the candidate hash for the machine id (`m:` plus 16 hex characters) and for policy and test fingerprints (`b3:<hex16>`, C03, C08). BLAKE3 is not in OTP. A pure-Elixir BLAKE3 would be stdlib-only but adds code that must itself meet its app's coverage threshold and match the reference vectors.
-
-**Decision.** Use SHA-256 from `:crypto` for this build. Every hash the build emits is prefixed `sha256:`, path hashes included (owner, 2026-11-30).
-
-**Consequence.** A fixture that contains a hash is compared by structure and length. Byte-for-byte comparison holds only for fixtures without a hash. The golden fixtures are kept in each app's test/fixtures folder.
-
-**Owner decision (2026-11-30).** SHA-256 is accepted. No BLAKE3-compatible port is built.
-
-**Width (agent decision, 2026-12-01, C03 Decision 4).** The digest is cut to 16 hex digits after the prefix, as C01's MachineId is. `Vf.Config.fingerprint/1` wrote 64 digits until then.
-
-
-## ADR-E05: git backends are wrapper (MVP) and cli (stub); git2 is dropped
-
-**Context.** A `git2` backend beside the CLI, selected by `git.backend`, was planned. The Elixir equivalent of libgit2 is a NIF, which is a runtime dependency and conflicts with ADR-E02.
-
-**Decision.** `Vf.Git.Backend` is the seam (see the amendment below). `git.backend` is read from policy. A value other than `cli` (including `git2`) is an exit-2 error that names the key and says the backend is not available in this build. This is a loud failure, not a silent fallback. `Vf.Git.Backend` keeps the seam for a later implementation.
-
-**Consequence.** The parity tests for the backend switch (flip the key, same input, same result) cannot run here. They run once a second backend exists.
-
-**Amended by ADR-E17.** `Vf.Git.Wrapper` now calls the vendored `git_wrapper_ex` rather than the git binary directly. The spawn-site, environment and kill consequences are in ADR-E17.
-
-**Owner decision.** Confirm that a NIF-free build is acceptable, and whether a Port-based helper (a separate binary) would count as a second backend later.
-
-**Amended (owner, 2026-11-30).** Two backends are named by `git.backend`: `wrapper` (the vendored git_wrapper_ex, the MVP backend, ADR-E17) and `cli` (the git binary directly, not in this build). The seam is `Vf.Git.Backend`; `Vf.Git.CLI` is the `cli` stub. `git2` is dropped.
 
 
 ## ADR-E09: quality tools
@@ -91,20 +63,6 @@ Records of the Elixir build's decisions. This file holds ADR-E01, E02, E04, E05,
 **Exception (2026-12-04): git notes ref.** The git notes ref `refs/notes/vibeflow` is kept, not renamed, because renaming it would make the existing attestations unreadable.
 
 
-## ADR-E13: policy files are JSON, not TOML
-
-**Context.** The standard library has no TOML parser. Elixir 1.18 ships the `JSON` module (ADR-E02).
-
-**Decision.** Owner decision (2026-11-30): policy files are JSON in this build.
-
-- Repository policy: `.vibeflow.json` or `.config/vibeflow.json`. Both present is still a precondition error (exit 2).
-- User file: JSON, in the user config directory (ADR-E12).
-- Tables become objects. `[acme.commit]` becomes `{"acme": {"commit": {...}}}`. `[[<ns>.sinks]]` becomes a `sinks` array under the namespace object. `locked = [...]` becomes `"locked": [...]`.
-- Keys, defaults, layer order and merge rules are as vf_config defines them.
-
-**Consequence.** TOML policy files are not read by this build. The policy-merge fixture takes JSON inputs and keeps the same expected output, and it is kept in the app's test/fixtures folder.
-
-
 ## ADR-E16: only the app that owns `Vf.Application` is a supervised OTP application
 
 **Context.** `mix new` generates a plain library. `mix new --sup` also adds `mod:` to `mix.exs` and an Application module that starts a supervisor. ARCHITECTURE §4 has one supervision tree: `Vf.Application`, started by `vf_cli` for every invocation, with `Vf.Run.Supervisor` below it. `Vf.Exec.Supervisor` is a child of that run supervisor, not a root of its own. The exec specs run real OS processes through `Vf.Exec` in ExUnit, so `vf_git`'s tests need a running `Task.Supervisor` without the CLI's tree.
@@ -116,7 +74,7 @@ Records of the Elixir build's decisions. This file holds ADR-E01, E02, E04, E05,
 
 ## ADR-E17: git runs through the vendored `git_wrapper_ex`, unmodified
 
-**Context.** The owner chose the Elixir wrapper `git_wrapper_ex` (v0.7.0, MIT) for git instead of calling the git binary directly, and asked for it to be vendored and pinned. Its default runner needs the optional `forcola` package, a native shim that conflicts with ADR-E02 and ADR-E05, so forcola is dropped. The wrapper also calls `System.cmd/3` directly in nine places (`branches.ex`, `remotes.ex`, `stashes.ex`), outside its runner. The owner asked that the wrapper not be patched.
+**Context.** The owner chose the Elixir wrapper `git_wrapper_ex` (v0.7.0, MIT) for git instead of calling the git binary directly, and asked for it to be vendored and pinned. Its default runner needs the optional `forcola` package, a native shim that conflicts with ADR-E02, so forcola is dropped. The wrapper also calls `System.cmd/3` directly in nine places (`branches.ex`, `remotes.ex`, `stashes.ex`), outside its runner. The owner asked that the wrapper not be patched.
 
 **Decision.**
 
@@ -133,18 +91,54 @@ Records of the Elixir build's decisions. This file holds ADR-E01, E02, E04, E05,
 
 The nine direct `System.cmd` sites in `branches.ex`, `remotes.ex` and `stashes.ex` bypass the runner, so `Vf.Git.Wrapper` does not expose them.
 
-**Forcola later.** Add `forcola` as a dependency of `vf_git` and set `runner: :forcola`. The wrapper already loads its forcola runner when `Forcola` is present. That replaces `Vf.Exec` for those calls, and it needs an amendment to ADR-E02 and ADR-E05 for its native shim.
+**Forcola later.** Add `forcola` as a dependency of `vf_git` and set `runner: :forcola`. The wrapper already loads its forcola runner when `Forcola` is present. That replaces `Vf.Exec` for those calls, and it needs an amendment to ADR-E02 for its native shim.
 
 Upgrades replace the vendored directory and re-run the checks in `VENDOR.md`.
 
 **Synced.** ARCHITECTURE §2 and §3, C15 and C03 now describe the wrapper design.
 
 
+## ADR-E18: vf keeps its state in git and the git directory, with no database
+
+**Status.** Accepted, 2026-12-04, as the store the built code uses. No owner decision is recorded for it.
+
+**Context.** The state could sit in a database, in files under a state directory, or in git. The code keeps what a repository shares in git, and what one machine needs in a state directory outside git. The reasons it gives:
+
+- Attestations are git notes. A staged note sits at `refs/notes/vf-tmp/<event id>`, and `Vf.Ledger.write_in_tx/3` moves the notes ref in the same ref transaction as the branch, so "the branch and the note move together" (I2, `Vf.Ledger`, with `Vf.Commit.Write` as the caller). The forge's notes are fetched with `+refs/notes/vibeflow:refs/notes/vibeflow`.
+- The branch model is read from the `gitflow.*` keys of the local git config, which `vf init` and `vf start` write (`Vf.Flow.FlowConfig`). `vf init` sets `core.logAllRefUpdates` to `always`, and each ref transaction carries the reflog message `vf: <command> <event id>` (`Vf.Pipeline.Reflog`).
+- The composite run state is `vf-composite.json` in the common git directory, "so every worktree of the repository sees the same run". It is "not in the user's config and not in the spool" (`Vf.Composite.State`).
+- The spool is written as batch frames, and a frame is durable before the write returns (NFR-E8, `Vf.Spool.write_batch/2`). The writer lock is created with `O_EXCL`, so exactly one writer gets it. The code gives no other reason for keeping the spool out of git.
+
+**Decision.** vf keeps its state in git: refs, notes and the git directory. It has no database. The notes ref keeps its name (ADR-E12). The state lives in these places (ARCHITECTURE §7 gives the layout, the writers and the locks):
+
+- In git:
+  - branches, tags, worktrees and commits: `refs/heads/*`, `refs/tags/*` and the worktree list, moved by vf's ref transactions;
+  - attestations: `refs/notes/vibeflow`, one note per attested commit, one attestation per line (`Vf.Ledger`);
+  - staged attestations: `refs/notes/vf-tmp/<event id>`, deleted when its write lands or is discarded;
+  - the branch model and the topic keys: `gitflow.*` in the local config. `vf init --namespace` writes `vf.namespace` there; the other `vf.*` keys are read, not written;
+  - the `.wt/` exclusion: `info/exclude` of the repository;
+  - the composite run in progress: `vf-composite.json` in the common git directory, present only while a run is open.
+- In the state directory, outside git: `VF_STATE_DIR`, else `XDG_STATE_HOME/vf`, else `~/.local/state/vf` (`LOCALAPPDATA\vf` on Windows):
+  - the spool: `spool/segments/events.ndjson` and `spool/schema`;
+  - the spool's writer lock: `spool/writer.lock`;
+  - delivery state and output: `sink-state/<key>.json`, `sinks/<key>.<kind>.ndjson`, and the flush lock `flush.lock`;
+  - the attested cache: `state/attested.json`, a derived index that `Vf.Ledger.Cache.rebuild/2` makes again from the notes. No command writes it yet.
+- Outside git, elsewhere: the user policy file, `vibeflow.json` or `vf.json` in `$XDG_CONFIG_HOME` (or in `~/.config` when that is unset). The repository policy file, `.vibeflow.json`, `.vf.json`, `.config/vibeflow.json` or `.config/vf.json`, is read from the working tree, and under the base-tip rule from the tip of the base branch. vf never writes it.
+
+The spool, the writer lock, the delivery state, the flush lock, the attested cache and the user policy file are not in git. The writer lock is never cleared automatically (`Vf.Spool`).
+
+**Consequence.**
+
+- A branch and its attestation move together or not at all. A refused note write is discarded, so no staging ref is left behind.
+- What the repository shares (branches, notes, the composite run and the flow keys) is held by the repository, so every worktree of it sees the same state.
+- The spool, the locks and the delivery state belong to one state directory. Fetching or pushing does not move them.
+- No database: nothing needs a driver or a server, which ADR-E02 (no runtime dependencies) already requires. The only migrations are the spool's (`Vf.Schema.Spool`).
+- A corrupt `vf-composite.json` is refused with its path, never crashed on. The message says to remove it from the git directory by hand.
+- The attested cache is derived and never the source of truth (I5), so losing it loses no attestation.
+
+
 ## Notes
 
-- ADR-E05's Decision line says a value other than `cli` is an error. Its amendment (owner, 2026-11-30) accepts `wrapper` and `cli`, and the amended line governs.
 - ADR-E09's amendment sets `minimum_coverage: 99` in the tooling. On 2026-12-02 the owner set coverage thresholds per project, with defaults of 99, 0 and 0 (lines, functions, branches) and typical values of 99, 99 and 98 (vf_config D18). This supersedes the single threshold of 99 above.
-- ADR-E05 (2026-12-02): the vendored git wrapper may serve the git-level forge calls when `forge.transport` is `wrapper`. Every other forge call needs an explicit override. Nothing falls back silently.
 - ADR-E11 (2026-12-02): the forge adapters, the commit-agent adapters and the transporter's live adapter are stubs in this build. Each exits 2 with not-available.
-- ADR-E13 (2026-12-02): the release target, the branch-flow keys and the forge transport overrides are JSON policy keys. A per-command override is a literal dotted key, because a key that holds a value cannot also be an object.
 - ADR-E17 (2026-12-02): the vendored wrapper serves only the git-level forge calls. Release, asset, review and merge calls go through the forge's own tools or its API.
