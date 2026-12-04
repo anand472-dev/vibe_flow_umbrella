@@ -48,25 +48,25 @@ Built with the test runner (C08, wave 2), with the edges it needs. `vf_quality` 
 
 ## 2. App mapping
 
-| Elixir app | Responsibility | Runtime processes |
-|---|---|---|
-| `vf_config` | Policy layers (defaults < user < repo < local < runtime), the base-tip rule and the local `vf.*` layer (`Vf.Config.GitSource`, read through `vf_git`), the per-namespace `sinks` loader (JSON), `VF_` runtime variables, and the agent name list `KNOWN_AGENTS` (owner, 2026-11-30). | none |
-| `vf_git` | `Vf.Git.Backend` behaviour; `Vf.Git.Wrapper` (git_wrapper_ex, MVP) and `Vf.Git.CLI` (stub, not in MVP). Git is spawned only through `Vf.Exec` (ADR-E17). Reflog reasons and ref transactions. | Exec tasks |
-| `vf_testrepo` | Test-only (checked 2026-12-04). Built: `Vf.TestRepo` (a template repository, copied per test) and `Vf.TestRepo.Tmp` (temporary paths). Not built: `TestEnv`, `FakeGit` and `FakeSink`. The agent fake is in `apps/vf_cli/test/support/fake_agent.ex`. Never in a release. | none |
+| Elixir app    | Responsibility                                                                                                                                                                                                                                                                       | Runtime processes |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------- |
+| `vf_config`   | Policy layers (defaults < user < repo < local < runtime), the base-tip rule and the local `vf.*` layer (`Vf.Config.GitSource`, read through `vf_git`), the per-namespace `sinks` loader (JSON), `VF_` runtime variables, and the agent name list `KNOWN_AGENTS` (owner, 2026-11-30). | none              |
+| `vf_git`      | `Vf.Git.Backend` behaviour; `Vf.Git.Wrapper` (git_wrapper_ex, MVP) and `Vf.Git.CLI` (stub, not in MVP). Git is spawned only through `Vf.Exec` (ADR-E17). Reflog reasons and ref transactions.                                                                                        | Exec tasks        |
+| `vf_testrepo` | Test-only (checked 2026-12-04). Built: `Vf.TestRepo` (a template repository, copied per test) and `Vf.TestRepo.Tmp` (temporary paths). Not built: `TestEnv`, `FakeGit` and `FakeSink`. The agent fake is in `apps/vf_cli/test/support/fake_agent.ex`. Never in a release.            | none              |
 
 Planned, not built, and therefore not in this build's first milestone: `git2`, the forge adapters for Gitea, Forgejo, GitHub and GitLab (C16), and the agent adapters for agy, Claude and Codex (C18). Each keeps its seam: a behaviour in the owning app, with a stub that exits 2 "not available in this build". Choosing one of them at runtime is a loud error, never a silent fallback (runtime exit 2).
 
 ## 3. Behaviours
 
-| Spec | Elixir behaviour | Module that defines it | Implementations |
-|---|---|---|---|
-| `GitRepo` (C15) | `Vf.Git.Backend` | `vf_git` | `Vf.Git.Wrapper` (built); `Vf.Git.CLI` (stub); git2 dropped |
-| `Sink` (C05) | `Vf.Delivery.Sink` | `vf_delivery` | `Vf.Delivery.OTLPFile`, `Vf.Delivery.TransporterFile`, test `FakeSink` |
-| `Action` (C06) | `Vf.Pipeline.Action` | `vf_pipeline` | one per state-changing command module |
-| `AgentRunner` (C18) | `Vf.Commit.Agent` | `vf_commit` | `Vf.Commit.Agent.Exec`, `Vf.Commit.Agent.Fake`; others planned |
-| `Forge` (C16) | `Vf.Forge` | `vf_repo` | planned only |
-| `Confirm` (C19) | a plain function passed in the options | `vf_commit` | CLI prompt, test stub |
-| `ProcessRunner` (C18/C08) | `Vf.Exec` (a module, not a behaviour) | `vf_git` | one; wrapper git calls, recipes, agents and the transporter run through it (ADR-E17) |
+| Spec                      | Elixir behaviour                       | Module that defines it | Implementations                                                                      |
+| ------------------------- | -------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------ |
+| `GitRepo` (C15)           | `Vf.Git.Backend`                       | `vf_git`               | `Vf.Git.Wrapper` (built); `Vf.Git.CLI` (stub); git2 dropped                          |
+| `Sink` (C05)              | `Vf.Delivery.Sink`                     | `vf_delivery`          | `Vf.Delivery.OTLPFile`, `Vf.Delivery.TransporterFile`, test `FakeSink`               |
+| `Action` (C06)            | `Vf.Pipeline.Action`                   | `vf_pipeline`          | one per state-changing command module                                                |
+| `AgentRunner` (C18)       | `Vf.Commit.Agent`                      | `vf_commit`            | `Vf.Commit.Agent.Exec`, `Vf.Commit.Agent.Fake`; others planned                       |
+| `Forge` (C16)             | `Vf.Forge`                             | `vf_repo`              | planned only                                                                         |
+| `Confirm` (C19)           | a plain function passed in the options | `vf_commit`            | CLI prompt, test stub                                                                |
+| `ProcessRunner` (C18/C08) | `Vf.Exec` (a module, not a behaviour)  | `vf_git`               | one; wrapper git calls, recipes, agents and the transporter run through it (ADR-E17) |
 
 Rule: a behaviour exists only where a second implementation exists or is planned in the specs. Otherwise it is a plain module. This keeps the code small and composable without a GenServer per concern.
 
@@ -119,15 +119,15 @@ The state directory is the first of these that is set. An empty variable counts 
 
 A command that writes needs the directory. Without one it exits 75 and names the variables to set. A read-only command opens no spool, so it runs without one.
 
-| Path under the state directory | Written by | Format | Lock and write rule |
-|---|---|---|---|
-| `spool/segments/events.ndjson` | `Vf.Spool.write_batch/2` | batch frames: a JSON array of the run's envelopes, then a marker `{"frame": n, "sha256": ...}` | appended, with one `fsync` per frame; a reader drops a torn tail and accepts a frame only when both lines match |
-| `spool/schema` | `Vf.Schema.Spool.migrate/1` | one decimal number and a newline: the migrations run so far | replaced through `schema.tmp`, synced and renamed; a newer version is never written |
-| `spool/writer.lock` | `Vf.Spool.open_spool/1` | empty file | created with `O_EXCL`, removed on close, never cleared automatically; while it exists a writer exits 75 and names it |
-| `sink-state/<key>.json` | `Vf.Delivery.State` | one JSON document per sink: the cursor, the claim lease and the breaker | replaced as a whole through a temporary file, synced and renamed |
-| `sinks/<key>.<kind>.ndjson` | the file sinks `otlp` and `transporter` | one line per event | appended as whole lines and synced before the sink acknowledges |
-| `flush.lock` | `Vf.Delivery.Lock`, held by a background flush | file | created with `O_EXCL`; a lock older than five minutes is stale and removed when found |
-| `state/attested.json` | `Vf.Ledger.Cache` | one JSON document: one row per attested commit, keyed by repository and commit | replaced as a whole; no lock; derived from the notes and never the source of truth, so `rebuild/2` makes it again |
+| Path under the state directory | Written by                                     | Format                                                                                         | Lock and write rule                                                                                                  |
+| ------------------------------ | ---------------------------------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `spool/segments/events.ndjson` | `Vf.Spool.write_batch/2`                       | batch frames: a JSON array of the run's envelopes, then a marker `{"frame": n, "sha256": ...}` | appended, with one `fsync` per frame; a reader drops a torn tail and accepts a frame only when both lines match      |
+| `spool/schema`                 | `Vf.Schema.Spool.migrate/1`                    | one decimal number and a newline: the migrations run so far                                    | replaced through `schema.tmp`, synced and renamed; a newer version is never written                                  |
+| `spool/writer.lock`            | `Vf.Spool.open_spool/1`                        | empty file                                                                                     | created with `O_EXCL`, removed on close, never cleared automatically; while it exists a writer exits 75 and names it |
+| `sink-state/<key>.json`        | `Vf.Delivery.State`                            | one JSON document per sink: the cursor, the claim lease and the breaker                        | replaced as a whole through a temporary file, synced and renamed                                                     |
+| `sinks/<key>.<kind>.ndjson`    | the file sinks `otlp` and `transporter`        | one line per event                                                                             | appended as whole lines and synced before the sink acknowledges                                                      |
+| `flush.lock`                   | `Vf.Delivery.Lock`, held by a background flush | file                                                                                           | created with `O_EXCL`; a lock older than five minutes is stale and removed when found                                |
+| `state/attested.json`          | `Vf.Ledger.Cache`                              | one JSON document: one row per attested commit, keyed by repository and commit                 | replaced as a whole; no lock; derived from the notes and never the source of truth, so `rebuild/2` makes it again    |
 
 The `reconcile_state` migration (`Vf.Schema.Spool`) has no file yet, because `vf_reconcile` is not built.
 
@@ -135,16 +135,16 @@ The `reconcile_state` migration (`Vf.Schema.Spool`) has no file yet, because `vf
 
 These paths are inside the repository. Git's own paths come from `git rev-parse --git-dir` and `--git-common-dir`.
 
-| Item | Where | Written by | Rule |
-|---|---|---|---|
-| branches, tags, worktrees and commits | `refs/heads/*`, `refs/tags/*`, the worktree list | vf's ref transactions (`Vf.Git.Backend`) | a ref moves only if its old value still matches (`git update-ref --stdin`), otherwise the transaction is refused as `moved`; the reflog message is `vf: <command> <event id>` |
-| attestations | `refs/notes/vibeflow` | `Vf.Ledger` | one note per attested commit, one attestation per line; it moves with the branch in one transaction |
-| staged attestation | `refs/notes/vf-tmp/<event id>` | `Vf.Ledger.stage_note/2` | deleted when its transaction lands, or by `discard/2` when it does not |
-| branch model and topic keys | `gitflow.*` in the local config (`.git/config`) | `vf init`, `vf start`, `vf rename` and `vf delete` (`Vf.Flow.Store`) | read by the flow verbs; shared by every worktree |
-| namespace | `vf.namespace` in the local config | `vf init --namespace` | read by `Vf.Config`; the other `vf.*` keys are only read |
-| worktree exclusion | `.wt/` in `info/exclude` | `vf init` | git's own exclude file |
-| topic worktrees | `.wt/<branch>` (`gitflow.branch.<type>.worktreepath`) | `vf start` | removed with the topic by `vf delete` |
-| composite run | `vf-composite.json` in the common git directory | `Vf.Composite.State` | written as `vf-composite.json.tmp` and renamed; present only while a run is open; a file that does not decode is refused, never crashed on |
+| Item                                  | Where                                                 | Written by                                                           | Rule                                                                                                                                                                          |
+| ------------------------------------- | ----------------------------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| branches, tags, worktrees and commits | `refs/heads/*`, `refs/tags/*`, the worktree list      | vf's ref transactions (`Vf.Git.Backend`)                             | a ref moves only if its old value still matches (`git update-ref --stdin`), otherwise the transaction is refused as `moved`; the reflog message is `vf: <command> <event id>` |
+| attestations                          | `refs/notes/vibeflow`                                 | `Vf.Ledger`                                                          | one note per attested commit, one attestation per line; it moves with the branch in one transaction                                                                           |
+| staged attestation                    | `refs/notes/vf-tmp/<event id>`                        | `Vf.Ledger.stage_note/2`                                             | deleted when its transaction lands, or by `discard/2` when it does not                                                                                                        |
+| branch model and topic keys           | `gitflow.*` in the local config (`.git/config`)       | `vf init`, `vf start`, `vf rename` and `vf delete` (`Vf.Flow.Store`) | read by the flow verbs; shared by every worktree                                                                                                                              |
+| namespace                             | `vf.namespace` in the local config                    | `vf init --namespace`                                                | read by `Vf.Config`; the other `vf.*` keys are only read                                                                                                                      |
+| worktree exclusion                    | `.wt/` in `info/exclude`                              | `vf init`                                                            | git's own exclude file                                                                                                                                                        |
+| topic worktrees                       | `.wt/<branch>` (`gitflow.branch.<type>.worktreepath`) | `vf start`                                                           | removed with the topic by `vf delete`                                                                                                                                         |
+| composite run                         | `vf-composite.json` in the common git directory       | `Vf.Composite.State`                                                 | written as `vf-composite.json.tmp` and renamed; present only while a run is open; a file that does not decode is refused, never crashed on                                    |
 
 ### 7.3 Policy files (read only)
 

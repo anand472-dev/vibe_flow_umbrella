@@ -20,31 +20,31 @@ Plain functions that are not callbacks are in this app when they belong to a cal
 
 The policy configuration lists five option families. This design also covers four further behaviours that other apps use.
 
-| Interface | Values | Policy key | Behaviour | Status |
-|---|---|---|---|---|
-| forge | `github`, `gitlab`, `gitea`, `forgejo` (`codeberg` is not accepted; the host `codeberg.org` is detected as forgejo) | `forge.flavour` | `Vf.Forge` (§5) | Specified; stubs in this build |
-| forge-access | `cli`, `api`, `wrapper` (git-level calls only, §5.5) | `forge.transport`, with `forge.transport.<command>` overrides | `Vf.Forge` transport (§5.5) | Specified; stubs in this build |
-| forge-tool | `gh`, `glab`, `tea` | none, fixed per flavour | `Vf.Forge` CLI transport (§5.6) | Specified |
-| release | `npm`, `hex`, `forge` | `release.type` (new key, §6) | release target (§6), run by `vf_release` | Specified |
-| commit message | `claude`, `codex`, `agy`, `copilot`, `cursor` | `commit.message.agent` | `Vf.Commit.Agent` (§7) | Specified; `claude`, `codex` and `agy` are stubs in this build |
-| git backend | `wrapper`, `cli` | `git.backend` | `Vf.Git.Backend` (§4) | Specified |
-| delivery sink | kinds `otlp`, `transporter` | `sinks` array in the user file | `Vf.Delivery.Sink` (§8) | Specified |
-| pipeline action | one per state-changing command | none | `Vf.Pipeline.Action` (§9) | Specified |
-| transporter | the command named by a `transporter` sink | sink declaration | `Vf.Transport` (§10) | Specified; the live adapter is a stub in this build |
-| branch flow | `master`, `dev`, `release/<version>`, `support/<version>` and topic types (§2.1) | `flow.<class>.<branch>.<field>`, `flow.topic.<type>.<field>` | none; data for the branch app (§2.1) | Specified |
+| Interface       | Values                                                                                                              | Policy key                                                    | Behaviour                                | Status                                                         |
+| --------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ---------------------------------------- | -------------------------------------------------------------- |
+| forge           | `github`, `gitlab`, `gitea`, `forgejo` (`codeberg` is not accepted; the host `codeberg.org` is detected as forgejo) | `forge.flavour`                                               | `Vf.Forge` (§5)                          | Specified; stubs in this build                                 |
+| forge-access    | `cli`, `api`, `wrapper` (git-level calls only, §5.5)                                                                | `forge.transport`, with `forge.transport.<command>` overrides | `Vf.Forge` transport (§5.5)              | Specified; stubs in this build                                 |
+| forge-tool      | `gh`, `glab`, `tea`                                                                                                 | none, fixed per flavour                                       | `Vf.Forge` CLI transport (§5.6)          | Specified                                                      |
+| release         | `npm`, `hex`, `forge`                                                                                               | `release.type` (new key, §6)                                  | release target (§6), run by `vf_release` | Specified                                                      |
+| commit message  | `claude`, `codex`, `agy`, `copilot`, `cursor`                                                                       | `commit.message.agent`                                        | `Vf.Commit.Agent` (§7)                   | Specified; `claude`, `codex` and `agy` are stubs in this build |
+| git backend     | `wrapper`, `cli`                                                                                                    | `git.backend`                                                 | `Vf.Git.Backend` (§4)                    | Specified                                                      |
+| delivery sink   | kinds `otlp`, `transporter`                                                                                         | `sinks` array in the user file                                | `Vf.Delivery.Sink` (§8)                  | Specified                                                      |
+| pipeline action | one per state-changing command                                                                                      | none                                                          | `Vf.Pipeline.Action` (§9)                | Specified                                                      |
+| transporter     | the command named by a `transporter` sink                                                                           | sink declaration                                              | `Vf.Transport` (§10)                     | Specified; the live adapter is a stub in this build            |
+| branch flow     | `master`, `dev`, `release/<version>`, `support/<version>` and topic types (§2.1)                                    | `flow.<class>.<branch>.<field>`, `flow.topic.<type>.<field>`  | none; data for the branch app (§2.1)     | Specified                                                      |
 
 Mapping of the other keys named in the policy configuration:
 
-| Configuration key | Meaning | Where it is defined here |
-|---|---|---|
-| `forge.type` | forge flavour | `forge.flavour` (§5.4) |
-| `forge.tool` | CLI tool | not a key; fixed per flavour (§5.6) |
-| `forge.access` | cli, api or wrapper | `forge.transport` (§5.5) |
-| `forge.token` | token source | `forge.token_env` (§5.7) |
-| `forge.sshAlias` | SSH host alias | not supported (§11) |
+| Configuration key                        | Meaning                    | Where it is defined here                      |
+| ---------------------------------------- | -------------------------- | --------------------------------------------- |
+| `forge.type`                             | forge flavour              | `forge.flavour` (§5.4)                        |
+| `forge.tool`                             | CLI tool                   | not a key; fixed per flavour (§5.6)           |
+| `forge.access`                           | cli, api or wrapper        | `forge.transport` (§5.5)                      |
+| `forge.token`                            | token source               | `forge.token_env` (§5.7)                      |
+| `forge.sshAlias`                         | SSH host alias             | not supported (§11)                           |
 | `forge.url`, `forge.owner`, `forge.repo` | host, owner and repository | taken from the remote URL (`ForgeRepo`, §5.2) |
-| `release.type` | release target | `release.type` (§6) |
-| `commitMessage.type` | commit-message agent | `commit.message.agent` (§7) |
+| `release.type`                           | release target             | `release.type` (§6)                           |
+| `commitMessage.type`                     | commit-message agent       | `commit.message.agent` (§7)                   |
 
 These items in the policy configuration are not interfaces, and this design does not define them: the GPG signing block (signing belongs to the commit action), the branch model (its keys are data for the branch app, §2.1), and the roles of `just`, `mise` and `mix` (tooling).
 
@@ -54,28 +54,28 @@ The branch flow is a set of policy keys that describes the branch model. The bra
 
 Key pattern: `flow.root.<branch>.<field>` (master only), `flow.base.<branch>.<field>` (dev), `flow.support.<branch>.<field>`, `flow.release.<branch>.<field>` and `flow.topic.<type>.<field>`. The master branch has only `upstream_strategy`, `downstream_strategy`, `tag` and `worktree`. The other branches have every field below.
 
-| Field | Type | Values |
-|---|---|---|
-| `branched_from` | branch name | `master`, `dev`, `release/<version>` or `support/<version>`: the long-running branches of the flow. Any other name is invalid at load (D-flow-refs). |
-| `integrate_into` | branch name | as `branched_from` (D-flow-refs) |
-| `upstream_strategy` | str | `ff` or `rebase` (D-strategies) |
-| `downstream_strategy` | str | `ff` or `rebase`. Neither strategy produces a merge commit (D-strategies). |
-| `prefix` | str | the prefix of the branch name, such as `feature` |
-| `format` | regex | a regular expression, checked as a regex at load |
-| `tag` | bool | `true` or `false` (D-tag-bool) |
-| `default_version_bump` | str | `major`, `minor` or `patch` |
-| `worktree` | bool | `true` or `false` |
+| Field                  | Type        | Values                                                                                                                                               |
+| ---------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `branched_from`        | branch name | `master`, `dev`, `release/<version>` or `support/<version>`: the long-running branches of the flow. Any other name is invalid at load (D-flow-refs). |
+| `integrate_into`       | branch name | as `branched_from` (D-flow-refs)                                                                                                                     |
+| `upstream_strategy`    | str         | `ff` or `rebase` (D-strategies)                                                                                                                      |
+| `downstream_strategy`  | str         | `ff` or `rebase`. Neither strategy produces a merge commit (D-strategies).                                                                           |
+| `prefix`               | str         | the prefix of the branch name, such as `feature`                                                                                                     |
+| `format`               | regex       | a regular expression, checked as a regex at load                                                                                                     |
+| `tag`                  | bool        | `true` or `false` (D-tag-bool)                                                                                                                       |
+| `default_version_bump` | str         | `major`, `minor` or `patch`                                                                                                                          |
+| `worktree`             | bool        | `true` or `false`                                                                                                                                    |
 
 Defaults:
 
-| Branch | Class | branched_from | integrate_into | Strategies | prefix | format | tag | default_version_bump | worktree |
-|---|---|---|---|---|---|---|---|---|---|
-| `master` | root | none | none | ff / rebase | none | none | true | none | false |
-| `dev` | base | master | master | ff / rebase | none | none | true | none | false |
-| `support` | support | master | master | ff / rebase | `support` | `^v(0\|[1-9][0-9]*)([.](0\|[1-9][0-9]*))?$` | true | none | false |
-| `release` | release | dev | master | ff / rebase | `release` | `^v(0\|[1-9][0-9]*)([.](0\|[1-9][0-9]*))?$` | true | none | false |
-| `feature` | topic | dev | dev | ff / rebase | `feature` | `^[a-z][a-z0-9]*([-_][a-z0-9]+)*$` | false | minor | true |
-| `bugfix`, `doc`, `chore`, `test`, `ci`, `nfr`, `refactor` | topic | dev | dev | ff / rebase | the type name | `^[a-z][a-z0-9]*([-_][a-z0-9]+)*$` | false | patch | true |
+| Branch                                                    | Class   | branched_from | integrate_into | Strategies  | prefix        | format                                      | tag   | default_version_bump | worktree |
+| --------------------------------------------------------- | ------- | ------------- | -------------- | ----------- | ------------- | ------------------------------------------- | ----- | -------------------- | -------- |
+| `master`                                                  | root    | none          | none           | ff / rebase | none          | none                                        | true  | none                 | false    |
+| `dev`                                                     | base    | master        | master         | ff / rebase | none          | none                                        | true  | none                 | false    |
+| `support`                                                 | support | master        | master         | ff / rebase | `support`     | `^v(0\|[1-9][0-9]*)([.](0\|[1-9][0-9]*))?$` | true  | none                 | false    |
+| `release`                                                 | release | dev           | master         | ff / rebase | `release`     | `^v(0\|[1-9][0-9]*)([.](0\|[1-9][0-9]*))?$` | true  | none                 | false    |
+| `feature`                                                 | topic   | dev           | dev            | ff / rebase | `feature`     | `^[a-z][a-z0-9]*([-_][a-z0-9]+)*$`          | false | minor                | true     |
+| `bugfix`, `doc`, `chore`, `test`, `ci`, `nfr`, `refactor` | topic   | dev           | dev            | ff / rebase | the type name | `^[a-z][a-z0-9]*([-_][a-z0-9]+)*$`          | false | patch                | true     |
 
 Rules:
 
@@ -127,18 +127,18 @@ end
 The planned callbacks of C15 are added below. They are built in `Vf.Git.Wrapper` (vf_git), and return `Vf.Git.Error.t()` errors (D-git-error). Their structs are in this app (`Vf.Git.RefInfo`, `Vf.Git.ReflogEntry`, `Vf.Git.CommitInfo`, `Vf.Git.NumstatRow`, `Vf.Git.Error`).
 
 ```elixir
-  @callback config_get(handle :: handle(), key :: String.t()) :: {:ok, String.t() | nil} | {:error, Vf.Git.Error.t()}
-  @callback config_set(handle :: handle(), key :: String.t(), value :: String.t()) :: :ok | {:error, Vf.Git.Error.t()}
-  @callback refs(handle :: handle(), pattern :: String.t()) :: {:ok, [Vf.Git.RefInfo.t()]} | {:error, Vf.Git.Error.t()}
-  @callback reflog(handle :: handle(), reference :: String.t(), since :: String.t() | nil) :: {:ok, [Vf.Git.ReflogEntry.t()]} | {:error, Vf.Git.Error.t()}
-  @callback log_range(handle :: handle(), include :: [oid()], exclude :: [oid()]) :: {:ok, [Vf.Git.CommitInfo.t()]} | {:error, Vf.Git.Error.t()}
-  @callback numstat(handle :: handle(), range :: range()) :: {:ok, [Vf.Git.NumstatRow.t()]} | {:error, Vf.Git.Error.t()}
-  @callback is_ancestor(handle :: handle(), ancestor :: oid(), descendant :: oid()) :: {:ok, boolean()} | {:error, Vf.Git.Error.t()}
-  @callback worktrees(handle :: handle()) :: {:ok, [path()]} | {:error, Vf.Git.Error.t()}
-  @callback commit_index(handle :: handle(), parent :: oid() | nil, message :: String.t()) :: {:ok, oid()} | {:error, Vf.Git.Error.t()}
-  @callback index_tree(handle :: handle()) :: {:ok, oid()} | {:error, Vf.Git.Error.t()}
-  @callback worktree_tree(handle :: handle(), scratch :: path()) :: {:ok, oid()} | {:error, Vf.Git.Error.t()}
-  @callback run(handle :: handle(), args :: [String.t()]) :: {:ok, output()} | {:error, Vf.Git.Error.t()}
+@callback config_get(handle :: handle(), key :: String.t()) :: {:ok, String.t() | nil} | {:error, Vf.Git.Error.t()}
+@callback config_set(handle :: handle(), key :: String.t(), value :: String.t()) :: :ok | {:error, Vf.Git.Error.t()}
+@callback refs(handle :: handle(), pattern :: String.t()) :: {:ok, [Vf.Git.RefInfo.t()]} | {:error, Vf.Git.Error.t()}
+@callback reflog(handle :: handle(), reference :: String.t(), since :: String.t() | nil) :: {:ok, [Vf.Git.ReflogEntry.t()]} | {:error, Vf.Git.Error.t()}
+@callback log_range(handle :: handle(), include :: [oid()], exclude :: [oid()]) :: {:ok, [Vf.Git.CommitInfo.t()]} | {:error, Vf.Git.Error.t()}
+@callback numstat(handle :: handle(), range :: range()) :: {:ok, [Vf.Git.NumstatRow.t()]} | {:error, Vf.Git.Error.t()}
+@callback is_ancestor(handle :: handle(), ancestor :: oid(), descendant :: oid()) :: {:ok, boolean()} | {:error, Vf.Git.Error.t()}
+@callback worktrees(handle :: handle()) :: {:ok, [path()]} | {:error, Vf.Git.Error.t()}
+@callback commit_index(handle :: handle(), parent :: oid() | nil, message :: String.t()) :: {:ok, oid()} | {:error, Vf.Git.Error.t()}
+@callback index_tree(handle :: handle()) :: {:ok, oid()} | {:error, Vf.Git.Error.t()}
+@callback worktree_tree(handle :: handle(), scratch :: path()) :: {:ok, oid()} | {:error, Vf.Git.Error.t()}
+@callback run(handle :: handle(), args :: [String.t()]) :: {:ok, output()} | {:error, Vf.Git.Error.t()}
 ```
 
 Their meanings, the 11 built callbacks first and then the 12 planned ones:
@@ -294,12 +294,12 @@ An `{:unknown, host}` flavour has only git-level operations. Its capabilities ar
 
 ### 5.6 Forge tool (forge-tool)
 
-| Flavour | CLI tool | Token variable for the tool | Default host |
-|---|---|---|---|
-| `github` | `gh` | `GH_TOKEN` | `github.com` |
-| `gitlab` | `glab` | `GITLAB_TOKEN` | `gitlab.com` |
-| `gitea` | `tea` | `TEA_TOKEN` | none; self-hosted, host from the remote URL |
-| `forgejo` | `tea` | `TEA_TOKEN` | `codeberg.org` |
+| Flavour   | CLI tool | Token variable for the tool | Default host                                |
+| --------- | -------- | --------------------------- | ------------------------------------------- |
+| `github`  | `gh`     | `GH_TOKEN`                  | `github.com`                                |
+| `gitlab`  | `glab`   | `GITLAB_TOKEN`              | `gitlab.com`                                |
+| `gitea`   | `tea`    | `TEA_TOKEN`                 | none; self-hosted, host from the remote URL |
+| `forgejo` | `tea`    | `TEA_TOKEN`                 | `codeberg.org`                              |
 
 - The token reaches the tool only through that one child's environment, never through argv (R4).
 - A tool that is not on `PATH` fails the check with exit 127 (R7), and the doctor check names the tool.
@@ -333,34 +333,34 @@ With the `api` transport and no token set, the doctor check fails and names the 
 
 Every adapter passes these on both transports, once it is built. In this build each forge adapter is a stub that exits 2 with not-available, so these cases apply when the adapter is built (IF-6 covers the stubs).
 
-| ID | Case | Assertion |
-|---|---|---|
-| AD-1 | request path and method for `create_release` | matches the flavour's endpoint table |
-| AD-2 | response parsing of a release | `release_ref` is populated |
-| AD-3 | 401 response | `{:error, {:auth, message}}`; token absent from the message |
-| AD-4 | 404 on `release_exists` | `{:ok, false}` |
-| AD-5 | upload with a non-ASCII name | API: percent-encoded. CLI: `{:usage, _}`, exit 2 |
-| AD-6 | conformance | FG-7 to FG-9 |
-| AD-7 | adapters are not in the default registry | absent until the CLI app registers them |
-| AD-8 | both transports, `release_exists` | same result |
-| AD-9 | API transport, token in env | bearer header sent; token absent from logs and errors |
-| AD-10 | CLI transport | token in the child's environment, never in argv |
-| AD-11 | `transport = api` with no token source | doctor fails, naming `VF_FORGE_TOKEN` |
+| ID    | Case                                         | Assertion                                                   |
+| ----- | -------------------------------------------- | ----------------------------------------------------------- |
+| AD-1  | request path and method for `create_release` | matches the flavour's endpoint table                        |
+| AD-2  | response parsing of a release                | `release_ref` is populated                                  |
+| AD-3  | 401 response                                 | `{:error, {:auth, message}}`; token absent from the message |
+| AD-4  | 404 on `release_exists`                      | `{:ok, false}`                                              |
+| AD-5  | upload with a non-ASCII name                 | API: percent-encoded. CLI: `{:usage, _}`, exit 2            |
+| AD-6  | conformance                                  | FG-7 to FG-9                                                |
+| AD-7  | adapters are not in the default registry     | absent until the CLI app registers them                     |
+| AD-8  | both transports, `release_exists`            | same result                                                 |
+| AD-9  | API transport, token in env                  | bearer header sent; token absent from logs and errors       |
+| AD-10 | CLI transport                                | token in the child's environment, never in argv             |
+| AD-11 | `transport = api` with no token source       | doctor fails, naming `VF_FORGE_TOKEN`                       |
 
 Behaviour cases:
 
-| ID | Kind | Case | Assertion |
-|---|---|---|---|
-| FG-1 | ExUnit | `parse_remote` for scp-like, https, https with port, ssh with port | owner, name and host correct; `port` is an integer for an https remote with a port, `nil` otherwise |
-| FG-2 | ExUnit | `detect` known hosts | GitHub, GitLab, Forgejo (`codeberg.org`) |
-| FG-3 | ExUnit | `detect` with a policy override | override wins |
-| FG-4 | ExUnit | unknown host, no override | `{:unknown, host}`; capabilities all false |
-| FG-5 | ExUnit | `inspect` and JSON encoding of a handle that holds a token | no token shown (F-I3) |
-| FG-6 | ExUnit | `open/4` with no adapter for the flavour | `{:error, {:unsupported, message}}` (F-I2) |
-| FG-7 | conformance | `release_exists` after `create_release` | `{:ok, true}` |
-| FG-8 | conformance | `upload_asset` of the same name twice | identical defined behaviour |
-| FG-9 | conformance | `capabilities` against actual behaviour | a false capability returns `{:error, {:unsupported, _}}` |
-| FG-10 | conformance | `create_pr`, then `pr_state` before and after approval | `:open`, then `:approved`; the forge has not merged the branch |
+| ID    | Kind        | Case                                                               | Assertion                                                                                           |
+| ----- | ----------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| FG-1  | ExUnit      | `parse_remote` for scp-like, https, https with port, ssh with port | owner, name and host correct; `port` is an integer for an https remote with a port, `nil` otherwise |
+| FG-2  | ExUnit      | `detect` known hosts                                               | GitHub, GitLab, Forgejo (`codeberg.org`)                                                            |
+| FG-3  | ExUnit      | `detect` with a policy override                                    | override wins                                                                                       |
+| FG-4  | ExUnit      | unknown host, no override                                          | `{:unknown, host}`; capabilities all false                                                          |
+| FG-5  | ExUnit      | `inspect` and JSON encoding of a handle that holds a token         | no token shown (F-I3)                                                                               |
+| FG-6  | ExUnit      | `open/4` with no adapter for the flavour                           | `{:error, {:unsupported, message}}` (F-I2)                                                          |
+| FG-7  | conformance | `release_exists` after `create_release`                            | `{:ok, true}`                                                                                       |
+| FG-8  | conformance | `upload_asset` of the same name twice                              | identical defined behaviour                                                                         |
+| FG-9  | conformance | `capabilities` against actual behaviour                            | a false capability returns `{:error, {:unsupported, _}}`                                            |
+| FG-10 | conformance | `create_pr`, then `pr_state` before and after approval             | `:open`, then `:approved`; the forge has not merged the branch                                      |
 
 ### 5.11 Out of scope
 
@@ -455,13 +455,13 @@ end
 
 The known names are `agy`, `copilot`, `codex`, `cursor` and `claude`. Policy owns this list, and the commit app reads it from there. The value `codex` is the one that is accepted; the spelling `codes`, which the configuration brief used, is not (D-codex).
 
-| Name | Status in this build |
-|---|---|
-| `claude` | adapter planned; stub exits 2 (R2) |
-| `codex` | adapter planned; stub exits 2 |
-| `agy` | adapter planned; stub exits 2; needs a pseudo-terminal |
-| `copilot` | no adapter; policy accepts it; cannot run |
-| `cursor` | no adapter; policy accepts it; cannot run |
+| Name      | Status in this build                                   |
+| --------- | ------------------------------------------------------ |
+| `claude`  | adapter planned; stub exits 2 (R2)                     |
+| `codex`   | adapter planned; stub exits 2                          |
+| `agy`     | adapter planned; stub exits 2; needs a pseudo-terminal |
+| `copilot` | no adapter; policy accepts it; cannot run              |
+| `cursor`  | no adapter; policy accepts it; cannot run              |
 
 A test runner fake and the process-runner command runner are test support and the process seam. They are not implementations of this behaviour.
 
@@ -491,17 +491,17 @@ A test runner fake and the process-runner command runner are test support and th
 
 ### 7.7 Conformance cases
 
-| ID | Kind | Case | Assertion |
-|---|---|---|---|
-| AG-1 | dependency check | call graph of the behaviour module | no adapter reachable from it (A-I4) |
-| AG-2 | ExUnit | `validate` strips fences and blank lines | expected text |
-| AG-3 | ExUnit | `validate` on empty and whitespace-only input | `{:error, :empty}` |
-| AG-4 | ExUnit | subject of 73 characters | `{:error, {:too_long, 72}}`, not truncated |
-| AG-5 | ExUnit | `Co-Authored-By:` present | rejected with the flag off; accepted with it on |
-| AG-6 | ExUnit | conventional style, subject `Fix stuff` | `{:error, {:malformed, _}}` |
-| AG-7 | property | any prompt | `build` is deterministic (A-I1) |
-| AG-8 | ExUnit | diff of 300 KB | summarised by file facts; the prompt says so |
-| AG-9 | dependency check | argv of any adapter for a large diff | no diff bytes in argv (A-I3) |
+| ID   | Kind             | Case                                          | Assertion                                       |
+| ---- | ---------------- | --------------------------------------------- | ----------------------------------------------- |
+| AG-1 | dependency check | call graph of the behaviour module            | no adapter reachable from it (A-I4)             |
+| AG-2 | ExUnit           | `validate` strips fences and blank lines      | expected text                                   |
+| AG-3 | ExUnit           | `validate` on empty and whitespace-only input | `{:error, :empty}`                              |
+| AG-4 | ExUnit           | subject of 73 characters                      | `{:error, {:too_long, 72}}`, not truncated      |
+| AG-5 | ExUnit           | `Co-Authored-By:` present                     | rejected with the flag off; accepted with it on |
+| AG-6 | ExUnit           | conventional style, subject `Fix stuff`       | `{:error, {:malformed, _}}`                     |
+| AG-7 | property         | any prompt                                    | `build` is deterministic (A-I1)                 |
+| AG-8 | ExUnit           | diff of 300 KB                                | summarised by file facts; the prompt says so    |
+| AG-9 | dependency check | argv of any adapter for a large diff          | no diff bytes in argv (A-I3)                    |
 
 ### 7.8 Non-functional requirements
 
@@ -552,13 +552,13 @@ The delivery app that calls the sink owns these rules, and they are stated here 
 
 ### 8.5 Conformance cases
 
-| ID | Case | Assertion |
-|---|---|---|
-| S-1 | `kind/1` | a non-empty string |
-| S-2 | `key/1` | `"<namespace>.<name>"` |
-| S-3 | `send` with a sync failure injected | `{:error, _}`; no `:ok` |
+| ID  | Case                                         | Assertion                               |
+| --- | -------------------------------------------- | --------------------------------------- |
+| S-1 | `kind/1`                                     | a non-empty string                      |
+| S-2 | `key/1`                                      | `"<namespace>.<name>"`                  |
+| S-3 | `send` with a sync failure injected          | `{:error, _}`; no `:ok`                 |
 | S-4 | `send` with the lock held by another process | `{:error, _}` within the timeout (S-I3) |
-| S-5 | `send` | removes no event (S-I2) |
+| S-5 | `send`                                       | removes no event (S-I2)                 |
 
 ## 9. Pipeline action
 
@@ -633,13 +633,13 @@ Argument sanitising (redacting values of `-m`, `--message`, `-F`, `--file`, `--a
 
 Preflight of every state-changing action checks these rules against the flow values (§2.1). Read-only actions are not checked. A violation returns `{:error, {:blocked, message}}`, where the message begins with the rule id. The command exits 2 and records nothing (IF-P3, IF-P6).
 
-| Rule id | Refused when |
-|---|---|
-| `flow-direct-commit` | a commit would target `master`, `dev`, a `release/<version>` or a `support/<version>` branch directly |
-| `flow-direct-move` | a long-running branch would move other than through the integrate action (§9.7) |
-| `flow-merge-commit` | the action would create a merge commit |
-| `flow-branch-name` | a branch name fails `branches.name_pattern` or its type's `format` (D30) |
-| `flow-topic-placement` | a topic branch is created from a branch other than its `branched_from`, or outside its own worktree |
+| Rule id                | Refused when                                                                                          |
+| ---------------------- | ----------------------------------------------------------------------------------------------------- |
+| `flow-direct-commit`   | a commit would target `master`, `dev`, a `release/<version>` or a `support/<version>` branch directly |
+| `flow-direct-move`     | a long-running branch would move other than through the integrate action (§9.7)                       |
+| `flow-merge-commit`    | the action would create a merge commit                                                                |
+| `flow-branch-name`     | a branch name fails `branches.name_pattern` or its type's `format` (D30)                              |
+| `flow-topic-placement` | a topic branch is created from a branch other than its `branched_from`, or outside its own worktree   |
 
 ### 9.7 Integration sequence
 
@@ -688,15 +688,15 @@ end
 
 The transporter is an external program that vf runs once per batch:
 
-| Channel | Format |
-|---|---|
-| stdin | NDJSON, one line per item: `{"id": "<event id>", "seq": <n>, "machine": "...", "actor": {...}, "heartbeat": {...}}` |
-| stdout | NDJSON acks, one line per handled item: `{"id": "<event id>", "status": "accepted" \| "duplicate" \| "retry" \| "rejected", "reason": "..."}` |
-| stderr | free text, kept in the delivery log, never parsed |
-| exit 0 | every item has an ack line. A missing ack counts as `retry`. |
-| exit 75 | transporter unavailable. Every item is `retry`. A `Retry-After` value may appear as a hint on stderr. |
-| any other exit | the whole batch is `retry`. The reason is the stderr tail. |
-| timeout | the child is killed, and the batch is `retry` |
+| Channel        | Format                                                                                                                                        |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| stdin          | NDJSON, one line per item: `{"id": "<event id>", "seq": <n>, "machine": "...", "actor": {...}, "heartbeat": {...}}`                           |
+| stdout         | NDJSON acks, one line per handled item: `{"id": "<event id>", "status": "accepted" \| "duplicate" \| "retry" \| "rejected", "reason": "..."}` |
+| stderr         | free text, kept in the delivery log, never parsed                                                                                             |
+| exit 0         | every item has an ack line. A missing ack counts as `retry`.                                                                                  |
+| exit 75        | transporter unavailable. Every item is `retry`. A `Retry-After` value may appear as a hint on stderr.                                         |
+| any other exit | the whole batch is `retry`. The reason is the stderr tail.                                                                                    |
+| timeout        | the child is killed, and the batch is `retry`                                                                                                 |
 
 Ack meanings for vf:
 
@@ -728,22 +728,22 @@ Plugin traffic never reaches vf. Editor plugins talk to the transporter.
 
 ### 10.5 Conformance cases
 
-| ID | Kind | Case | Assertion |
-|---|---|---|---|
-| T-1 | ExUnit, real process | a fake command that echoes accepted acks | all items done |
-| T-2 | ExUnit, real process | a fake command that omits one ack | that item is `retry` (T-I2) |
-| T-3 | ExUnit, real process | a fake command that exits 75 | all items `retry`; no ack is parsed |
-| T-4 | ExUnit, real process | a fake command that exits 1 with stderr | batch `retry`; stderr tail kept |
-| T-5 | ExUnit, real process | a fake command that sleeps past the timeout | killed; batch `retry` |
-| T-6 | ExUnit, real process | an ack `rejected` | row dead-lettered, not retried |
-| T-7 | ExUnit, real process | an ack `duplicate` | treated as done |
-| T-8 | ExUnit | a batch of 26 items | rejected before anything starts (T-I3) |
-| T-9 | ExUnit | a command given as one string with `;` | not run through a shell; argv kept as given (T-I4) |
-| T-10 | ExUnit, real process | `GITHUB_TOKEN` and `VF_FORGE_TOKEN` set in the parent | absent from the child's environment (T-I5) |
-| T-11 | ExUnit | an ack for an unknown id | ignored; no crash |
-| T-12 | property | any ack sequence | done only for `accepted` and `duplicate` (T-I1) |
-| T-13 | ExUnit | command name not on `PATH` | creation fails with "command not found"; nothing started |
-| T-14 | ExUnit, real process | the child's environment | exactly `PATH`, `VF_MACHINE`, `VF_VERSION`, `VF_TRANSPORT_BATCH` |
+| ID   | Kind                 | Case                                                  | Assertion                                                        |
+| ---- | -------------------- | ----------------------------------------------------- | ---------------------------------------------------------------- |
+| T-1  | ExUnit, real process | a fake command that echoes accepted acks              | all items done                                                   |
+| T-2  | ExUnit, real process | a fake command that omits one ack                     | that item is `retry` (T-I2)                                      |
+| T-3  | ExUnit, real process | a fake command that exits 75                          | all items `retry`; no ack is parsed                              |
+| T-4  | ExUnit, real process | a fake command that exits 1 with stderr               | batch `retry`; stderr tail kept                                  |
+| T-5  | ExUnit, real process | a fake command that sleeps past the timeout           | killed; batch `retry`                                            |
+| T-6  | ExUnit, real process | an ack `rejected`                                     | row dead-lettered, not retried                                   |
+| T-7  | ExUnit, real process | an ack `duplicate`                                    | treated as done                                                  |
+| T-8  | ExUnit               | a batch of 26 items                                   | rejected before anything starts (T-I3)                           |
+| T-9  | ExUnit               | a command given as one string with `;`                | not run through a shell; argv kept as given (T-I4)               |
+| T-10 | ExUnit, real process | `GITHUB_TOKEN` and `VF_FORGE_TOKEN` set in the parent | absent from the child's environment (T-I5)                       |
+| T-11 | ExUnit               | an ack for an unknown id                              | ignored; no crash                                                |
+| T-12 | property             | any ack sequence                                      | done only for `accepted` and `duplicate` (T-I1)                  |
+| T-13 | ExUnit               | command name not on `PATH`                            | creation fails with "command not found"; nothing started         |
+| T-14 | ExUnit, real process | the child's environment                               | exactly `PATH`, `VF_MACHINE`, `VF_VERSION`, `VF_TRANSPORT_BATCH` |
 
 ## 11. Refused or not supported
 
@@ -757,50 +757,50 @@ Plugin traffic never reaches vf. Editor plugins talk to the transporter.
 
 Decisions made in this document. Each is dated 2026-12-02.
 
-| ID | Decision | Reason |
-|---|---|---|
-| D-codeberg | `codeberg` is not an accepted `forge.flavour` value. The host `codeberg.org` is still detected as `:forgejo`. | Decided 2026-12-02. |
-| D-codex | the commit agent is `codex`. The spelling `codes` is not accepted. | The name `codex` is the one the commit app validates. |
-| D-wrapper | `wrapper` is a forge access mode for the git-level calls only. Every other call needs an explicit override (§5.5). | Decided 2026-12-02. The wrapper is the vendored git library. |
-| D-release-key | `release.type` is a policy key, with values `npm`, `hex` and `forge`, and default unset. | The release target needs a policy value. |
-| D-tool | the forge tool is fixed per flavour, with no policy key. | Each flavour has one CLI tool. |
-| D-release-ref | `release_ref` is `%{id, tag}`. It is obtained through `release_by_tag/2`. | Decided 2026-12-02. |
-| D-ref | `ref_tx` is an opaque term owned by the implementation. | Callers use only the callbacks, never the transaction's fields. |
-| D-ref-stdin | The transaction is written to `git update-ref --stdin` through `sh`, with the text in an environment variable, because `Vf.Exec` refuses stdin. This is the spawn method named in vf_git.md (C15). | The text is data in the environment, never interpolated into the script. |
-| D-ref-message | One reflog message per commit, not per update, because `update-ref` takes one `-m` per transaction. | `ref_commit/2` takes the message. |
-| D-notes-missing | `notes_read/3` reads a commit with no note as `nil`. Git also exits 1 for a commit it cannot find, so the commit is checked first and an unknown commit is an error. | Callers can tell a missing note from a missing commit. |
-| D-git-error | the planned git callbacks return `Vf.Git.Error.t()`: `{:spawn, message}` (git could not start, or a file it needs could not be written), `{:failed, code, output}` (git exited non-zero), `:interrupted` (the timeout stopped git) and `{:parse, output}`. The `cli` stub refuses with `{:not_available, message}` (R2), which is not a git failure. The built callbacks keep their shapes. | Decided 2026-12-03. C15 gives these shapes. |
-| D-git-config-scope | `config_get/2` reads the effective config: the local value, then the global one, as git reads it. `config_set/3` and `config_list/2` use the local config. The readers that need the local layer, such as the `vf.*` layer, use `config_list/2`. | Settled by the owner, 2026-12-04. It replaces the decision of 2026-12-03, which made `config_get/2` local. |
-| D-git-numstat | `numstat/2` runs `git diff --numstat --no-renames -z`. A rename is a delete and an add, and paths are not quoted. | Decided 2026-12-03. The vendored diff has no `-z` and cannot turn rename detection off. |
-| D-git-run | `run/2` returns the exit status with the two streams apart. A non-zero status is `{:ok, output}`, and the caller decides what the status means. | Decided 2026-12-03. The escape hatch reports what git did. |
-| D-git-timeout | a git call that reaches its 30-second timeout is `:interrupted`. | Decided 2026-12-03. It is the nearest shape C15 gives to a stopped call. |
-| D-impl-home | `Vf.Git.impl/1` lives in vf_git, not in this app, because this app depends on no app. | Decided 2026-12-03 (§4.2). |
-| D-envelope | the batch elements of the sink are maps. | The event schema is owned by its app, and this interface needs only a map. |
-| D-mutation | `mutation` is an atom, `rule` is a string, `step` is an atom, and `error` is `{tag, message}`. | These types are used in callbacks, and their shapes are needed to implement them. |
-| D-cx | the context's `repo` and `policy` are opaque terms. | The repository and policy types are owned by their apps. |
-| D-release-by-tag | the Forge behaviour gains `release_by_tag/2`, which finds the release a recipe created for a tag. | Decided 2026-12-02. |
-| D-forge-target | for `release.type` forge, the publish recipe runs first and makes the `dist/` files. vf then creates the release of the tag when none exists, with the notes `vf release <tag>`, and uploads the `dist/` files from the checkout, before it is removed. | Decided 2026-12-02. Changed 2026-12-04 by the owner: vf creates a missing release. |
-| D-owner | `vf_release` runs the release phases and the forge upload. | Decided 2026-12-02. |
-| D-stubs | the forge adapters, the commit-agent adapters and the transporter's live adapter are stubs in this build. | Decided 2026-12-02. |
-| D-sinks | the sink kinds are `otlp` and `transporter`. There is no generic file kind. | Decided 2026-12-02. |
-| D-types | the type decisions D-ref, D-envelope, D-mutation and D-cx stand as stated. | Confirmed 2026-12-02. |
-| D-tool-confirm | the forge tool is fixed per flavour, with no policy key. | Confirmed 2026-12-02. |
-| D-publish-name | the publish recipe is named `publish`, so the default of `just.publish_recipe` is `publish`. | Stated by the owner 2026-12-02. |
-| D-upload-failure | a failed upload fails the publish step loudly with `publish-failed`. A failure is never only a warning. | Stated by the owner 2026-12-02: a failing recipe fails loudly. |
-| D-flow-data | the branch flow is data for the branch app. No behaviour or callback is defined for it. | Decided 2026-12-02 (R6). |
-| D-flow-owner | the policy owns the flow keys, and the branch app owns what they do. | Confirmed 2026-12-02. |
-| D-enforce | the git-flow rules are checked in pipeline preflight of every state-changing action (§9.6). | Stated by the owner 2026-12-02. |
-| D-pr | the Forge behaviour gains `create_pr` and `pr_state`. It never merges. | Decided 2026-12-02. |
-| D-pr-ref | `pr_ref` is `%{id, source, target}`. Callers use it only through the Forge callbacks. | Decided 2026-12-02. The fields are what the integrate action needs. |
-| D-pr-approval | integration refuses unless the review request is `:approved`. | Stated by the owner 2026-12-02. |
-| D-integrate-local | vf rebases or fast-forwards the topic onto the target and pushes it. The forge does not merge. | Stated by the owner 2026-12-02. |
-| D-gate-commit | the quality gate must have passed on the exact commit being integrated. | Stated by the owner 2026-12-02. |
-| D-integrate-after | integrate deletes the branch and its worktree, writes the changelog and records the bump type, in one action. | Stated by the owner 2026-12-02. |
-| D-flow-defaults | a new topic type takes the topic defaults; a new base branch takes the base defaults; topic types integrate into `dev`. | Decided 2026-12-02. |
-| D-flow-refs | `branched_from` and `integrate_into` take only `master`, `dev`, `release/<version>` or `support/<version>`. | Decided 2026-12-02. |
-| D-strategies | `upstream_strategy` and `downstream_strategy` take `ff` or `rebase` only. Neither produces a merge commit. | Decided 2026-12-02. |
-| D-tag-bool | `tag` is a boolean: true for master, dev, support and release, false for topic types. | Decided 2026-12-02. |
-| D-name-checks | a branch name must pass both the global name pattern and its type's format, checked in preflight. | Decided 2026-12-02. |
+| ID                 | Decision                                                                                                                                                                                                                                                                                                                                                                                    | Reason                                                                                                     |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| D-codeberg         | `codeberg` is not an accepted `forge.flavour` value. The host `codeberg.org` is still detected as `:forgejo`.                                                                                                                                                                                                                                                                               | Decided 2026-12-02.                                                                                        |
+| D-codex            | the commit agent is `codex`. The spelling `codes` is not accepted.                                                                                                                                                                                                                                                                                                                          | The name `codex` is the one the commit app validates.                                                      |
+| D-wrapper          | `wrapper` is a forge access mode for the git-level calls only. Every other call needs an explicit override (§5.5).                                                                                                                                                                                                                                                                          | Decided 2026-12-02. The wrapper is the vendored git library.                                               |
+| D-release-key      | `release.type` is a policy key, with values `npm`, `hex` and `forge`, and default unset.                                                                                                                                                                                                                                                                                                    | The release target needs a policy value.                                                                   |
+| D-tool             | the forge tool is fixed per flavour, with no policy key.                                                                                                                                                                                                                                                                                                                                    | Each flavour has one CLI tool.                                                                             |
+| D-release-ref      | `release_ref` is `%{id, tag}`. It is obtained through `release_by_tag/2`.                                                                                                                                                                                                                                                                                                                   | Decided 2026-12-02.                                                                                        |
+| D-ref              | `ref_tx` is an opaque term owned by the implementation.                                                                                                                                                                                                                                                                                                                                     | Callers use only the callbacks, never the transaction's fields.                                            |
+| D-ref-stdin        | The transaction is written to `git update-ref --stdin` through `sh`, with the text in an environment variable, because `Vf.Exec` refuses stdin. This is the spawn method named in vf_git.md (C15).                                                                                                                                                                                          | The text is data in the environment, never interpolated into the script.                                   |
+| D-ref-message      | One reflog message per commit, not per update, because `update-ref` takes one `-m` per transaction.                                                                                                                                                                                                                                                                                         | `ref_commit/2` takes the message.                                                                          |
+| D-notes-missing    | `notes_read/3` reads a commit with no note as `nil`. Git also exits 1 for a commit it cannot find, so the commit is checked first and an unknown commit is an error.                                                                                                                                                                                                                        | Callers can tell a missing note from a missing commit.                                                     |
+| D-git-error        | the planned git callbacks return `Vf.Git.Error.t()`: `{:spawn, message}` (git could not start, or a file it needs could not be written), `{:failed, code, output}` (git exited non-zero), `:interrupted` (the timeout stopped git) and `{:parse, output}`. The `cli` stub refuses with `{:not_available, message}` (R2), which is not a git failure. The built callbacks keep their shapes. | Decided 2026-12-03. C15 gives these shapes.                                                                |
+| D-git-config-scope | `config_get/2` reads the effective config: the local value, then the global one, as git reads it. `config_set/3` and `config_list/2` use the local config. The readers that need the local layer, such as the `vf.*` layer, use `config_list/2`.                                                                                                                                            | Settled by the owner, 2026-12-04. It replaces the decision of 2026-12-03, which made `config_get/2` local. |
+| D-git-numstat      | `numstat/2` runs `git diff --numstat --no-renames -z`. A rename is a delete and an add, and paths are not quoted.                                                                                                                                                                                                                                                                           | Decided 2026-12-03. The vendored diff has no `-z` and cannot turn rename detection off.                    |
+| D-git-run          | `run/2` returns the exit status with the two streams apart. A non-zero status is `{:ok, output}`, and the caller decides what the status means.                                                                                                                                                                                                                                             | Decided 2026-12-03. The escape hatch reports what git did.                                                 |
+| D-git-timeout      | a git call that reaches its 30-second timeout is `:interrupted`.                                                                                                                                                                                                                                                                                                                            | Decided 2026-12-03. It is the nearest shape C15 gives to a stopped call.                                   |
+| D-impl-home        | `Vf.Git.impl/1` lives in vf_git, not in this app, because this app depends on no app.                                                                                                                                                                                                                                                                                                       | Decided 2026-12-03 (§4.2).                                                                                 |
+| D-envelope         | the batch elements of the sink are maps.                                                                                                                                                                                                                                                                                                                                                    | The event schema is owned by its app, and this interface needs only a map.                                 |
+| D-mutation         | `mutation` is an atom, `rule` is a string, `step` is an atom, and `error` is `{tag, message}`.                                                                                                                                                                                                                                                                                              | These types are used in callbacks, and their shapes are needed to implement them.                          |
+| D-cx               | the context's `repo` and `policy` are opaque terms.                                                                                                                                                                                                                                                                                                                                         | The repository and policy types are owned by their apps.                                                   |
+| D-release-by-tag   | the Forge behaviour gains `release_by_tag/2`, which finds the release a recipe created for a tag.                                                                                                                                                                                                                                                                                           | Decided 2026-12-02.                                                                                        |
+| D-forge-target     | for `release.type` forge, the publish recipe runs first and makes the `dist/` files. vf then creates the release of the tag when none exists, with the notes `vf release <tag>`, and uploads the `dist/` files from the checkout, before it is removed.                                                                                                                                     | Decided 2026-12-02. Changed 2026-12-04 by the owner: vf creates a missing release.                         |
+| D-owner            | `vf_release` runs the release phases and the forge upload.                                                                                                                                                                                                                                                                                                                                  | Decided 2026-12-02.                                                                                        |
+| D-stubs            | the forge adapters, the commit-agent adapters and the transporter's live adapter are stubs in this build.                                                                                                                                                                                                                                                                                   | Decided 2026-12-02.                                                                                        |
+| D-sinks            | the sink kinds are `otlp` and `transporter`. There is no generic file kind.                                                                                                                                                                                                                                                                                                                 | Decided 2026-12-02.                                                                                        |
+| D-types            | the type decisions D-ref, D-envelope, D-mutation and D-cx stand as stated.                                                                                                                                                                                                                                                                                                                  | Confirmed 2026-12-02.                                                                                      |
+| D-tool-confirm     | the forge tool is fixed per flavour, with no policy key.                                                                                                                                                                                                                                                                                                                                    | Confirmed 2026-12-02.                                                                                      |
+| D-publish-name     | the publish recipe is named `publish`, so the default of `just.publish_recipe` is `publish`.                                                                                                                                                                                                                                                                                                | Stated by the owner 2026-12-02.                                                                            |
+| D-upload-failure   | a failed upload fails the publish step loudly with `publish-failed`. A failure is never only a warning.                                                                                                                                                                                                                                                                                     | Stated by the owner 2026-12-02: a failing recipe fails loudly.                                             |
+| D-flow-data        | the branch flow is data for the branch app. No behaviour or callback is defined for it.                                                                                                                                                                                                                                                                                                     | Decided 2026-12-02 (R6).                                                                                   |
+| D-flow-owner       | the policy owns the flow keys, and the branch app owns what they do.                                                                                                                                                                                                                                                                                                                        | Confirmed 2026-12-02.                                                                                      |
+| D-enforce          | the git-flow rules are checked in pipeline preflight of every state-changing action (§9.6).                                                                                                                                                                                                                                                                                                 | Stated by the owner 2026-12-02.                                                                            |
+| D-pr               | the Forge behaviour gains `create_pr` and `pr_state`. It never merges.                                                                                                                                                                                                                                                                                                                      | Decided 2026-12-02.                                                                                        |
+| D-pr-ref           | `pr_ref` is `%{id, source, target}`. Callers use it only through the Forge callbacks.                                                                                                                                                                                                                                                                                                       | Decided 2026-12-02. The fields are what the integrate action needs.                                        |
+| D-pr-approval      | integration refuses unless the review request is `:approved`.                                                                                                                                                                                                                                                                                                                               | Stated by the owner 2026-12-02.                                                                            |
+| D-integrate-local  | vf rebases or fast-forwards the topic onto the target and pushes it. The forge does not merge.                                                                                                                                                                                                                                                                                              | Stated by the owner 2026-12-02.                                                                            |
+| D-gate-commit      | the quality gate must have passed on the exact commit being integrated.                                                                                                                                                                                                                                                                                                                     | Stated by the owner 2026-12-02.                                                                            |
+| D-integrate-after  | integrate deletes the branch and its worktree, writes the changelog and records the bump type, in one action.                                                                                                                                                                                                                                                                               | Stated by the owner 2026-12-02.                                                                            |
+| D-flow-defaults    | a new topic type takes the topic defaults; a new base branch takes the base defaults; topic types integrate into `dev`.                                                                                                                                                                                                                                                                     | Decided 2026-12-02.                                                                                        |
+| D-flow-refs        | `branched_from` and `integrate_into` take only `master`, `dev`, `release/<version>` or `support/<version>`.                                                                                                                                                                                                                                                                                 | Decided 2026-12-02.                                                                                        |
+| D-strategies       | `upstream_strategy` and `downstream_strategy` take `ff` or `rebase` only. Neither produces a merge commit.                                                                                                                                                                                                                                                                                  | Decided 2026-12-02.                                                                                        |
+| D-tag-bool         | `tag` is a boolean: true for master, dev, support and release, false for topic types.                                                                                                                                                                                                                                                                                                       | Decided 2026-12-02.                                                                                        |
+| D-name-checks      | a branch name must pass both the global name pattern and its type's format, checked in preflight.                                                                                                                                                                                                                                                                                           | Decided 2026-12-02.                                                                                        |
 
 ## 13. Points not yet decided
 
@@ -871,31 +871,31 @@ Any other form is a usage error.
 
 ### 15.5 Tests in this app
 
-| Case | Where | Scope |
-|---|---|---|
-| FG-1 | vf_interface | `parse_remote/1` for the four forms, owner, name, host and port |
-| FG-2 | vf_interface | `detect/2` for github.com, gitlab.com and codeberg.org |
-| FG-3 | vf_interface | the hint overrides the known host |
-| FG-4 | vf_interface | an unknown host gives `{:unknown, host}` (its capabilities are checked in vf_repo) |
-| F-I1 | vf_interface | totality over a list of awkward inputs |
-| F-I3 | vf_interface | a token in the URL never appears in an error |
-| F-I6 | vf_interface | the port comes from the URL, and an ssh port is dropped |
-| FG-5 to FG-10 | vf_repo | the adapters, the registry and the conformance cases |
-| AD-1 to AD-11 | vf_repo | the adapter conformance cases (§5.10) |
+| Case          | Where        | Scope                                                                              |
+| ------------- | ------------ | ---------------------------------------------------------------------------------- |
+| FG-1          | vf_interface | `parse_remote/1` for the four forms, owner, name, host and port                    |
+| FG-2          | vf_interface | `detect/2` for github.com, gitlab.com and codeberg.org                             |
+| FG-3          | vf_interface | the hint overrides the known host                                                  |
+| FG-4          | vf_interface | an unknown host gives `{:unknown, host}` (its capabilities are checked in vf_repo) |
+| F-I1          | vf_interface | totality over a list of awkward inputs                                             |
+| F-I3          | vf_interface | a token in the URL never appears in an error                                       |
+| F-I6          | vf_interface | the port comes from the URL, and an ssh port is dropped                            |
+| FG-5 to FG-10 | vf_repo      | the adapters, the registry and the conformance cases                               |
+| AD-1 to AD-11 | vf_repo      | the adapter conformance cases (§5.10)                                              |
 
 ### 15.6 Decisions
 
-| ID | Decision |
-|---|---|
-| D-forge-pure | `detect/2`, `parse_remote/1` and `flavour_from_name/1` are module functions of `Vf.Forge` in this app. The registry and the adapters are not. |
-| D-forge-forms | The four remote forms in §15.3. |
-| D-forge-owner | The owner is every path segment before the last. |
-| D-forge-port | An explicit port is 1 to 65535. An ssh port is range-checked too, because it is parsed, then dropped. |
-| D-forge-host | The host is lowercased, and detection ignores the port. |
-| D-forge-error | Every rejection is `{:usage, message}`, and the message never contains the URL. |
-| D-forge-hint | The hint is a flavour atom or `nil`. The caller converts the policy string. |
-| D-forge-hint-order | A parse error wins over the hint, and the hint wins over the known host. |
-| D-forge-flavour-names | Exact lowercase names only. |
+| ID                    | Decision                                                                                                                                      |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| D-forge-pure          | `detect/2`, `parse_remote/1` and `flavour_from_name/1` are module functions of `Vf.Forge` in this app. The registry and the adapters are not. |
+| D-forge-forms         | The four remote forms in §15.3.                                                                                                               |
+| D-forge-owner         | The owner is every path segment before the last.                                                                                              |
+| D-forge-port          | An explicit port is 1 to 65535. An ssh port is range-checked too, because it is parsed, then dropped.                                         |
+| D-forge-host          | The host is lowercased, and detection ignores the port.                                                                                       |
+| D-forge-error         | Every rejection is `{:usage, message}`, and the message never contains the URL.                                                               |
+| D-forge-hint          | The hint is a flavour atom or `nil`. The caller converts the policy string.                                                                   |
+| D-forge-hint-order    | A parse error wins over the hint, and the hint wins over the known host.                                                                      |
+| D-forge-flavour-names | Exact lowercase names only.                                                                                                                   |
 
 ### 15.7 Assumptions
 
@@ -948,26 +948,26 @@ On success the result is `{:ok, text}`, where `text` is the stripped message. No
 
 ### 16.5 Tests in this app
 
-| Case | Scope |
-|---|---|
-| AG-1 | the behaviour module reaches no adapter (IF-4) |
-| AG-2 | stripping of fences and blank lines |
-| AG-3 | empty and whitespace-only input |
-| AG-4 | a subject of 73 characters is refused, not truncated |
-| AG-5 | `Co-Authored-By:` is refused with the flag off and accepted with it on |
-| AG-6 | a conventional subject is required when the style asks for one |
-| CN-2 | the behaviour module is at most 400 lines (§7.8) |
+| Case             | Scope                                                                     |
+| ---------------- | ------------------------------------------------------------------------- |
+| AG-1             | the behaviour module reaches no adapter (IF-4)                            |
+| AG-2             | stripping of fences and blank lines                                       |
+| AG-3             | empty and whitespace-only input                                           |
+| AG-4             | a subject of 73 characters is refused, not truncated                      |
+| AG-5             | `Co-Authored-By:` is refused with the flag off and accepted with it on    |
+| AG-6             | a conventional subject is required when the style asks for one            |
+| CN-2             | the behaviour module is at most 400 lines (§7.8)                          |
 | AG-7, AG-8, AG-9 | `build/1` and the prompt, which belong to the adapters and the commit app |
 
 ### 16.6 Decisions
 
-| ID | Decision |
-|---|---|
-| D-agent-strip | Blank lines are removed at both ends, and a fence is removed only when it wraps the whole message. |
-| D-agent-fence | The opening fence is three backticks, optionally followed by a word. The closing fence is three backticks alone. |
-| D-agent-length | The subject is counted in graphemes. |
-| D-agent-coauthor | The check is case-sensitive, and it covers the whole message. |
-| D-agent-order | The checks run in the order of §7.4, and the first failure is the result. |
+| ID               | Decision                                                                                                         |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------- |
+| D-agent-strip    | Blank lines are removed at both ends, and a fence is removed only when it wraps the whole message.               |
+| D-agent-fence    | The opening fence is three backticks, optionally followed by a word. The closing fence is three backticks alone. |
+| D-agent-length   | The subject is counted in graphemes.                                                                             |
+| D-agent-coauthor | The check is case-sensitive, and it covers the whole message.                                                    |
+| D-agent-order    | The checks run in the order of §7.4, and the first failure is the result.                                        |
 
 ## 17. IF-6 typing: changes adopted (2026-12-02)
 

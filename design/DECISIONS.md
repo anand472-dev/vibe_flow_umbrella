@@ -2,7 +2,6 @@
 
 Records of the Elixir build's decisions. This file holds ADR-E01, E02, E09, E11, E12, E16, E17 and E18. Its references resolve to records in this file, and § numbers point at ARCHITECTURE.md.
 
-
 ## ADR-E01: one umbrella project with 17 apps, not 43 projects
 
 **Context.** The design splits the work into 43 units, each with its own version and test target. An Elixir project per unit would add 43 `../mix.exs` files and 43 compile units with no runtime benefit.
@@ -10,7 +9,6 @@ Records of the Elixir build's decisions. This file holds ADR-E01, E02, E09, E11,
 **Decision.** One umbrella, `vf`, with 17 apps grouped by layer (ARCHITECTURE §2; the four apps for C10 to C13 were added on 2026-11-30, and `vf_semver` on 2026-12-01 as its own app, not folded into `vf_schema`; on 2026-12-03 `vf_semver` was superseded: its semver computation is in `vf_changelog`). The 17 directories under `apps/` are: vf, vf_changelog, vf_cli, vf_commit, vf_config, vf_flow, vf_git, vf_interface, vf_ledger, vf_pipeline, vf_repo, vf_schema, vf_sign, vf_spool, vf_test_mock, vf_testrepo and vf_waka.
 
 **Consequence.** Boundaries are enforced by `mix xref graph --format cycles` (no cycles) and by the test-only dependency on `vf_testrepo`, not by a second build tool. Apps are tagged `<app>-v<version>` by the `vf tag` rule.
-
 
 ## ADR-E02: no runtime dependencies; the standard library only
 
@@ -28,7 +26,6 @@ Records of the Elixir build's decisions. This file holds ADR-E01, E02, E09, E11,
 - Git: the vendored `git_wrapper_ex` v0.7.0 (MIT, pinned, unmodified; ADR-E17). It is the only code in the build that is not stdlib.
 
 **Consequence.** The BEAM start time is the largest risk to the 50 ms overhead target. It is measured in milestone 1 with the release and the escript, and the result is recorded in this file.
-
 
 ## ADR-E09: quality tools
 
@@ -48,11 +45,9 @@ Records of the Elixir build's decisions. This file holds ADR-E01, E02, E09, E11,
 - Quality gate: `just vf-check` runs `format --check-formatted`, `compile --warnings-as-errors`, `credo --strict`, `dialyzer` and `doctor`. `just vf-test` runs the umbrella tests in the test env. Coverage is checked per app with `mix coveralls` (100%).
 - Deviations from the request as written: `excoveralls (~> 99)` was read as a coverage threshold of 99, since no hex release is 99.x. `Vf.Exec` has one racy clause excluded from coverage with `coveralls-ignore-start`/`stop`: the port's data message that can arrive after a timeout kill.
 
-
 ## ADR-E11: first milestone scope
 
 **Decision.** The first milestone builds: `init`, `clone`, `start`, `add`, `unstage`, `commit` (with the exec and fake agents), `test`, `status`, `log`, `sync`, `promote`, `delete`, `integrate`, `overview`, `publish`, `rebase`, `rename`, `update`, `worktree`, `doctor`, `debug`, `flush`, `shell-init`, `completion`, `policy`, `version`, `tag`, `help`, and the `git` pass-through. `push` and `finish` refuse "not available yet". Planned adapters (forge, agy/claude/codex agents, the WakaTime live path) are stubs that exit 2, per ARCHITECTURE §2. **Amended 2026-11-30:** the pseudo-terminal mode (the agy path) and the forge API transports are deferred. Their seams stay in the specs; their tests do not run in milestone 1.
-
 
 ## ADR-E12: naming
 
@@ -62,7 +57,6 @@ Records of the Elixir build's decisions. This file holds ADR-E01, E02, E09, E11,
 
 **Exception (2026-12-04): git notes ref.** The git notes ref `refs/notes/vibeflow` is kept, not renamed, because renaming it would make the existing attestations unreadable.
 
-
 ## ADR-E16: only the app that owns `Vf.Application` is a supervised OTP application
 
 **Context.** `mix new` generates a plain library. `mix new --sup` also adds `mod:` to `mix.exs` and an Application module that starts a supervisor. ARCHITECTURE §4 has one supervision tree: `Vf.Application`, started by `vf_cli` for every invocation, with `Vf.Run.Supervisor` below it. `Vf.Exec.Supervisor` is a child of that run supervisor, not a root of its own. The exec specs run real OS processes through `Vf.Exec` in ExUnit, so `vf_git`'s tests need a running `Task.Supervisor` without the CLI's tree.
@@ -70,7 +64,6 @@ Records of the Elixir build's decisions. This file holds ADR-E01, E02, E09, E11,
 **Decision.** Only the app that defines `Vf.Application` is generated with `mix new --sup`. Every other app is a plain `mix new`, including `vf_git`, which holds `Vf.Exec`. `vf_git`'s test helper starts `Vf.Exec.Supervisor`. **Owner decision (2026-12-03):** the app that defines `Vf.Application` is `vf`. `vf` is the escript entry point and depends on `vf_cli`, which is a library. ARCHITECTURE §4 named `vf_cli`, and that is superseded.
 
 **Consequence.** `Vf.Exec.Supervisor` stays in the run tree, as ARCHITECTURE §4 draws it. A library app's `mix.exs` has no `mod:`, so loading it starts no process. Its tests start only what they start themselves.
-
 
 ## ADR-E17: git runs through the vendored `git_wrapper_ex`, unmodified
 
@@ -96,7 +89,6 @@ The nine direct `System.cmd` sites in `branches.ex`, `remotes.ex` and `stashes.e
 Upgrades replace the vendored directory and re-run the checks in `VENDOR.md`.
 
 **Synced.** ARCHITECTURE §2 and §3, C15 and C03 now describe the wrapper design.
-
 
 ## ADR-E18: vf keeps its state in git and the git directory, with no database
 
@@ -135,7 +127,6 @@ The spool, the writer lock, the delivery state, the flush lock, the attested cac
 - No database: nothing needs a driver or a server, which ADR-E02 (no runtime dependencies) already requires. The only migrations are the spool's (`Vf.Schema.Spool`).
 - A corrupt `vf-composite.json` is refused with its path, never crashed on. The message says to remove it from the git directory by hand.
 - The attested cache is derived and never the source of truth (I5), so losing it loses no attestation.
-
 
 ## Notes
 

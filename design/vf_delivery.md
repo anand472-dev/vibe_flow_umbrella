@@ -74,21 +74,21 @@ end
 
 The rows marked hermetic test environment need that environment, which is not built (ARCHITECTURE.md §9). No row in this spec needs git, so none uses real git.
 
-| ID | Kind | Case | Assertion |
-|---|---|---|---|
-| D-1 | ExUnit, hermetic test environment | flush 10 pending rows to file sink | file has 10 lines, rows delivered |
-| D-2 | ExUnit, hermetic test environment | sink fails on batch 2 | rows of batch 2 pending; report `stopped` |
-| D-3 | ExUnit, hermetic test environment | two flushers, one lease held | second claims nothing for that sink (I3) |
-| D-4 | ExUnit, hermetic test environment | crash between send and settle (inject) | rows redelivered on next flush; duplicate ids allowed (I4) |
-| D-5 | ExUnit | backoff table for failures 1..12 | matches formula, capped at 3600 s |
-| D-6 | ExUnit, hermetic test environment | breaker open | sink skipped, backlog line printed |
-| D-7 | ExUnit, hermetic test environment | prune of rows older than 30 days | delivered-old pruned; undelivered-old kept (I5) |
-| D-8 | ExUnit, hermetic test environment | file sink with another process holding the lock | timeout error, no raise |
-| D-9 | ExUnit, hermetic test environment | `flush_kick` with `VF_NO_FLUSH=1` | no process spawned |
-| D-10 | ExUnit, hermetic test environment | `flush_kick` when a flush is running | exits without second flush |
-| D-11 | ExUnit | `backlog` text for pending 2 h old, breaker open | matches `vf: N events queued for <kind>:<ns>.<name> (failing since HH:MM: …)` |
-| D-12 | ExUnit, golden fixture kept in the app's test/fixtures folder | file sink line format | matches the golden fixture |
-| D-13 | ExUnit, hermetic test environment | `RetryNow` clears breaker | sink attempted immediately |
+| ID   | Kind                                                          | Case                                             | Assertion                                                                     |
+| ---- | ------------------------------------------------------------- | ------------------------------------------------ | ----------------------------------------------------------------------------- |
+| D-1  | ExUnit, hermetic test environment                             | flush 10 pending rows to file sink               | file has 10 lines, rows delivered                                             |
+| D-2  | ExUnit, hermetic test environment                             | sink fails on batch 2                            | rows of batch 2 pending; report `stopped`                                     |
+| D-3  | ExUnit, hermetic test environment                             | two flushers, one lease held                     | second claims nothing for that sink (I3)                                      |
+| D-4  | ExUnit, hermetic test environment                             | crash between send and settle (inject)           | rows redelivered on next flush; duplicate ids allowed (I4)                    |
+| D-5  | ExUnit                                                        | backoff table for failures 1..12                 | matches formula, capped at 3600 s                                             |
+| D-6  | ExUnit, hermetic test environment                             | breaker open                                     | sink skipped, backlog line printed                                            |
+| D-7  | ExUnit, hermetic test environment                             | prune of rows older than 30 days                 | delivered-old pruned; undelivered-old kept (I5)                               |
+| D-8  | ExUnit, hermetic test environment                             | file sink with another process holding the lock  | timeout error, no raise                                                       |
+| D-9  | ExUnit, hermetic test environment                             | `flush_kick` with `VF_NO_FLUSH=1`                | no process spawned                                                            |
+| D-10 | ExUnit, hermetic test environment                             | `flush_kick` when a flush is running             | exits without second flush                                                    |
+| D-11 | ExUnit                                                        | `backlog` text for pending 2 h old, breaker open | matches `vf: N events queued for <kind>:<ns>.<name> (failing since HH:MM: …)` |
+| D-12 | ExUnit, golden fixture kept in the app's test/fixtures folder | file sink line format                            | matches the golden fixture                                                    |
+| D-13 | ExUnit, hermetic test environment                             | `RetryNow` clears breaker                        | sink attempted immediately                                                    |
 
 ### Non-functional requirements
 

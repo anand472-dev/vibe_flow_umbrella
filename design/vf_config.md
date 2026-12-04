@@ -89,17 +89,17 @@ Structs:
 
 Every module is pure except where marked.
 
-| Module | Role |
-|---|---|
-| `Vf.Config` | Facade. Delegates to the modules below, with no logic of its own. |
-| `Vf.Config.Key` | The key table: name, value type, default and validator. The only source of defaults. |
-| `Vf.Config.Layer` | Merges ordered layers into a `Policy`. Applies `locked` and the repository-layer rule for agent keys. Returns warnings. |
-| `Vf.Config.Files` | I/O. Reads the repository policy file (checks that only one candidate exists) and the user file (namespace objects only). Maps decode errors to `{:unreadable}` or `{:invalid}`. |
-| `Vf.Config.Dotenv` | Parses `.env` text into a map (decided, A8). |
-| `Vf.Config.Runtime` | Maps the process environment and a namespace to the `:runtime` layer. Skips control variables. |
-| `Vf.Config.GitSource` | I/O through the git behaviour. Reads `vf.namespace` and the local `vf.*` keys, and applies the base-tip rule. |
-| `Vf.Config.Fingerprint` | Canonical serialisation, then SHA-256. |
-| `Vf.Config.Policy`, `Vf.Config.Loaded`, `Vf.Config.SinkLoad` | Structs. |
+| Module                                                       | Role                                                                                                                                                                             |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Vf.Config`                                                  | Facade. Delegates to the modules below, with no logic of its own.                                                                                                                |
+| `Vf.Config.Key`                                              | The key table: name, value type, default and validator. The only source of defaults.                                                                                             |
+| `Vf.Config.Layer`                                            | Merges ordered layers into a `Policy`. Applies `locked` and the repository-layer rule for agent keys. Returns warnings.                                                          |
+| `Vf.Config.Files`                                            | I/O. Reads the repository policy file (checks that only one candidate exists) and the user file (namespace objects only). Maps decode errors to `{:unreadable}` or `{:invalid}`. |
+| `Vf.Config.Dotenv`                                           | Parses `.env` text into a map (decided, A8).                                                                                                                                     |
+| `Vf.Config.Runtime`                                          | Maps the process environment and a namespace to the `:runtime` layer. Skips control variables.                                                                                   |
+| `Vf.Config.GitSource`                                        | I/O through the git behaviour. Reads `vf.namespace` and the local `vf.*` keys, and applies the base-tip rule.                                                                    |
+| `Vf.Config.Fingerprint`                                      | Canonical serialisation, then SHA-256.                                                                                                                                           |
+| `Vf.Config.Policy`, `Vf.Config.Loaded`, `Vf.Config.SinkLoad` | Structs.                                                                                                                                                                         |
 
 Config has no process. It is a function that reads files and git. Nothing in this app runs under a supervisor.
 
@@ -107,14 +107,14 @@ Config has no process. It is a function that reads files and git. Nothing in thi
 
 Lowest rank first. A later layer overrides an earlier one.
 
-| Rank | Source | Read from | Notes |
-|---|---|---|---|
-| 1 | `:default` | The key table | Every key has a default. |
-| 2 | `:user` | `~/.config/vibeflow.json`, the object for the active namespace | Read only when a namespace is set. Never supplies the namespace. |
-| 3 | `:repo` | `.vibeflow.json` or `.config/vibeflow.json`, only one of them | Committed to the repository. May declare `locked`. |
-| 4 | `:local` | `vf.*` keys in `.git/config` | Never shipped with a clone. |
-| 5 | `:dotenv` | `<repo_root>/.env` | Its own source, not merged into the process environment (D1). |
-| 6 | `:runtime` | Process environment, names `<NS>__…` | Read only when a namespace is set. |
+| Rank | Source     | Read from                                                      | Notes                                                            |
+| ---- | ---------- | -------------------------------------------------------------- | ---------------------------------------------------------------- |
+| 1    | `:default` | The key table                                                  | Every key has a default.                                         |
+| 2    | `:user`    | `~/.config/vibeflow.json`, the object for the active namespace | Read only when a namespace is set. Never supplies the namespace. |
+| 3    | `:repo`    | `.vibeflow.json` or `.config/vibeflow.json`, only one of them  | Committed to the repository. May declare `locked`.               |
+| 4    | `:local`   | `vf.*` keys in `.git/config`                                   | Never shipped with a clone.                                      |
+| 5    | `:dotenv`  | `<repo_root>/.env`                                             | Its own source, not merged into the process environment (D1).    |
+| 6    | `:runtime` | Process environment, names `<NS>__…`                           | Read only when a namespace is set.                               |
 
 ## 7. Load algorithm
 
@@ -171,43 +171,43 @@ Keys are written as nested JSON objects that map onto their dotted names. For ex
 
 A value outside the options listed for its key is `{:invalid, key, reason}`.
 
-| Key | Type | Default | Notes |
-|---|---|---|---|
-| `branches.linear` | bool | `true` |  |
-| `branches.name_pattern` | regex | `^[a-z0-9]+(-[a-z0-9]+)*$` | Applies to every branch name, together with the type's format (D30) |
-| `branches.version_pattern` | regex | `^v?[0-9]+\.[0-9]+\.[0-9]+$` |  |
-| `flow.<class>.<branch>.<field>`, `flow.topic.<type>.<field>` | see §11.3 | see §11.3 | The branch-flow keys (§11.3) |
-| `commit.max_lines` | int | `3000` | 0 means no limit |
-| `commit.max_file_lines` | int | `1000` | per counted file |
-| `commit.max_files` | int | `10` | 0 means no limit |
-| `commit.size_exclude` | list of regex | `["\\.md$", "\\.txt$", "\\.json$", "\\.toml$"]` | Last match wins. A pattern starting with `!` re-includes a file. |
-| `compliance.mode` | str | `audit` | `strict` or `audit` |
-| `coverage.lines` | percent | `99` | Fractional values allowed. Each project sets its own; typical value is 99. |
-| `coverage.functions` | percent | `0` | Fractional values allowed. Each project sets its own; typical value is 99. |
-| `coverage.branches` | percent | `0` | Fractional values allowed. Each project sets its own; typical value is 98. |
-| `just.check_recipe` | str | `vf-check` |  |
-| `just.test_recipe` | str | `vf-test` |  |
-| `just.commit_recipe` | str | unset |  |
-| `just.release_recipe` | str | `vf-release` | Empty means the step never runs |
-| `just.build_recipe` | str | `vf-build` | Empty means the step never runs |
-| `just.publish_recipe` | str | `publish` | Empty means the step never runs. A failure of the recipe fails loudly: `just` exits non-zero and the publish step fails with `publish-failed`. |
-| `test.env_fingerprint` | list of str | `[]` | Environment variable names included in the test fingerprint |
-| `release.type` | str | unset | `npm`, `hex` or `forge`. Unset means no publish step runs (D22). |
-| `git.backend` | str | `wrapper` | `wrapper` or `cli` (§12) |
-| `git.backend.<command>` | str | unset | Per-command override (§12) |
-| `commit.message.agent` | str | unset | One of the names in §11.1. Honoured from the user, local, `.env` and runtime layers, not the repository layer (A6). Unset means a person writes every message. |
-| `commit.message.assume_consent` | bool | `false` | Skips the per-run question before a diff is sent to an agent. Same layers as `commit.message.agent`. |
-| `commit.message.style` | str | `plain` | `conventional` or `plain` |
-| `commit.message.subject_max` | int | `72` |  |
-| `commit.message.allow_coauthor` | bool | `false` | Allows a `Co-Authored-By:` line in an agent message |
-| `commit.message.timeout_secs` | int | `60` | Per agent call. 0 is refused. |
-| `privacy.identity` | str | `hashed` | Identity stays hashed |
-| `privacy.send_branch_names` | bool | `true` |  |
-| `privacy.send_file_paths` | str | `relative` | Read by the pipeline only |
-| `forge.flavour` | str | unset | `forgejo`, `github`, `gitlab` or `gitea`. `codeberg` is not accepted; the host `codeberg.org` is detected as forgejo. Names the forge before its host is detected. |
-| `forge.transport` | str | `cli` | `cli`, `api` or `wrapper` (§12.1) |
-| `forge.transport.<command>` | str | unset | Per-command override (§12.1) |
-| `forge.token_env` | str | `VF_FORGE_TOKEN` | An environment variable name matching `[A-Za-z_][A-Za-z0-9_]*`. Any other value is invalid. |
+| Key                                                          | Type          | Default                                         | Notes                                                                                                                                                              |
+| ------------------------------------------------------------ | ------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `branches.linear`                                            | bool          | `true`                                          |                                                                                                                                                                    |
+| `branches.name_pattern`                                      | regex         | `^[a-z0-9]+(-[a-z0-9]+)*$`                      | Applies to every branch name, together with the type's format (D30)                                                                                                |
+| `branches.version_pattern`                                   | regex         | `^v?[0-9]+\.[0-9]+\.[0-9]+$`                    |                                                                                                                                                                    |
+| `flow.<class>.<branch>.<field>`, `flow.topic.<type>.<field>` | see §11.3     | see §11.3                                       | The branch-flow keys (§11.3)                                                                                                                                       |
+| `commit.max_lines`                                           | int           | `3000`                                          | 0 means no limit                                                                                                                                                   |
+| `commit.max_file_lines`                                      | int           | `1000`                                          | per counted file                                                                                                                                                   |
+| `commit.max_files`                                           | int           | `10`                                            | 0 means no limit                                                                                                                                                   |
+| `commit.size_exclude`                                        | list of regex | `["\\.md$", "\\.txt$", "\\.json$", "\\.toml$"]` | Last match wins. A pattern starting with `!` re-includes a file.                                                                                                   |
+| `compliance.mode`                                            | str           | `audit`                                         | `strict` or `audit`                                                                                                                                                |
+| `coverage.lines`                                             | percent       | `99`                                            | Fractional values allowed. Each project sets its own; typical value is 99.                                                                                         |
+| `coverage.functions`                                         | percent       | `0`                                             | Fractional values allowed. Each project sets its own; typical value is 99.                                                                                         |
+| `coverage.branches`                                          | percent       | `0`                                             | Fractional values allowed. Each project sets its own; typical value is 98.                                                                                         |
+| `just.check_recipe`                                          | str           | `vf-check`                                      |                                                                                                                                                                    |
+| `just.test_recipe`                                           | str           | `vf-test`                                       |                                                                                                                                                                    |
+| `just.commit_recipe`                                         | str           | unset                                           |                                                                                                                                                                    |
+| `just.release_recipe`                                        | str           | `vf-release`                                    | Empty means the step never runs                                                                                                                                    |
+| `just.build_recipe`                                          | str           | `vf-build`                                      | Empty means the step never runs                                                                                                                                    |
+| `just.publish_recipe`                                        | str           | `publish`                                       | Empty means the step never runs. A failure of the recipe fails loudly: `just` exits non-zero and the publish step fails with `publish-failed`.                     |
+| `test.env_fingerprint`                                       | list of str   | `[]`                                            | Environment variable names included in the test fingerprint                                                                                                        |
+| `release.type`                                               | str           | unset                                           | `npm`, `hex` or `forge`. Unset means no publish step runs (D22).                                                                                                   |
+| `git.backend`                                                | str           | `wrapper`                                       | `wrapper` or `cli` (§12)                                                                                                                                           |
+| `git.backend.<command>`                                      | str           | unset                                           | Per-command override (§12)                                                                                                                                         |
+| `commit.message.agent`                                       | str           | unset                                           | One of the names in §11.1. Honoured from the user, local, `.env` and runtime layers, not the repository layer (A6). Unset means a person writes every message.     |
+| `commit.message.assume_consent`                              | bool          | `false`                                         | Skips the per-run question before a diff is sent to an agent. Same layers as `commit.message.agent`.                                                               |
+| `commit.message.style`                                       | str           | `plain`                                         | `conventional` or `plain`                                                                                                                                          |
+| `commit.message.subject_max`                                 | int           | `72`                                            |                                                                                                                                                                    |
+| `commit.message.allow_coauthor`                              | bool          | `false`                                         | Allows a `Co-Authored-By:` line in an agent message                                                                                                                |
+| `commit.message.timeout_secs`                                | int           | `60`                                            | Per agent call. 0 is refused.                                                                                                                                      |
+| `privacy.identity`                                           | str           | `hashed`                                        | Identity stays hashed                                                                                                                                              |
+| `privacy.send_branch_names`                                  | bool          | `true`                                          |                                                                                                                                                                    |
+| `privacy.send_file_paths`                                    | str           | `relative`                                      | Read by the pipeline only                                                                                                                                          |
+| `forge.flavour`                                              | str           | unset                                           | `forgejo`, `github`, `gitlab` or `gitea`. `codeberg` is not accepted; the host `codeberg.org` is detected as forgejo. Names the forge before its host is detected. |
+| `forge.transport`                                            | str           | `cli`                                           | `cli`, `api` or `wrapper` (§12.1)                                                                                                                                  |
+| `forge.transport.<command>`                                  | str           | unset                                           | Per-command override (§12.1)                                                                                                                                       |
+| `forge.token_env`                                            | str           | `VF_FORGE_TOKEN`                                | An environment variable name matching `[A-Za-z_][A-Za-z0-9_]*`. Any other value is invalid.                                                                        |
 
 Config owns the keys and their validation only. The meaning of the forge and privacy values is owned by the forge and pipeline apps.
 
@@ -318,28 +318,28 @@ The flow keys describe the branch model. Config owns their names, values and val
 
 Key pattern: `flow.root.<branch>.<field>` (master only), `flow.base.<branch>.<field>`, `flow.support.<branch>.<field>`, `flow.release.<branch>.<field>` and `flow.topic.<type>.<field>`. The master branch has only `upstream_strategy`, `downstream_strategy`, `tag` and `worktree`. The other branches have every field below.
 
-| Field | Type | Values |
-|---|---|---|
-| `branched_from` | branch name | `master`, `dev`, `release/<version>` or `support/<version>`: the flow's long-running branches (D31) |
-| `integrate_into` | branch name | as `branched_from` (D31) |
-| `upstream_strategy` | str | `ff` or `rebase` |
-| `downstream_strategy` | str | `ff` or `rebase`. Merge commits are never produced, because neither strategy makes one. |
-| `prefix` | str | the prefix of the branch name, such as `feature` |
-| `format` | regex | a regular expression, checked as a regex at load (G5) |
-| `tag` | bool | `true` or `false` (D33) |
-| `default_version_bump` | str | `major`, `minor` or `patch` |
-| `worktree` | bool | `true` or `false` |
+| Field                  | Type        | Values                                                                                              |
+| ---------------------- | ----------- | --------------------------------------------------------------------------------------------------- |
+| `branched_from`        | branch name | `master`, `dev`, `release/<version>` or `support/<version>`: the flow's long-running branches (D31) |
+| `integrate_into`       | branch name | as `branched_from` (D31)                                                                            |
+| `upstream_strategy`    | str         | `ff` or `rebase`                                                                                    |
+| `downstream_strategy`  | str         | `ff` or `rebase`. Merge commits are never produced, because neither strategy makes one.             |
+| `prefix`               | str         | the prefix of the branch name, such as `feature`                                                    |
+| `format`               | regex       | a regular expression, checked as a regex at load (G5)                                               |
+| `tag`                  | bool        | `true` or `false` (D33)                                                                             |
+| `default_version_bump` | str         | `major`, `minor` or `patch`                                                                         |
+| `worktree`             | bool        | `true` or `false`                                                                                   |
 
 Defaults:
 
-| Branch | Class | branched_from | integrate_into | Strategies | prefix | format | tag | default_version_bump | worktree |
-|---|---|---|---|---|---|---|---|---|---|
-| `master` | root | none | none | ff / rebase | none | none | true | none | false |
-| `dev` | base | master | master | ff / rebase | none | none | true | none | false |
-| `support` | support | master | master | ff / rebase | `support` | `^v(0\|[1-9][0-9]*)([.](0\|[1-9][0-9]*))?$` | true | none | false |
-| `release` | release | dev | master | ff / rebase | `release` | the same format as `support` | true | none | false |
-| `feature` | topic | dev | dev | ff / rebase | `feature` | `^[a-z][a-z0-9]*([-_][a-z0-9]+)*$` | false | minor | true |
-| `bugfix`, `doc`, `chore`, `test`, `ci`, `nfr`, `refactor` | topic | dev | dev | ff / rebase | the type name | the same topic format | false | patch | true |
+| Branch                                                    | Class   | branched_from | integrate_into | Strategies  | prefix        | format                                      | tag   | default_version_bump | worktree |
+| --------------------------------------------------------- | ------- | ------------- | -------------- | ----------- | ------------- | ------------------------------------------- | ----- | -------------------- | -------- |
+| `master`                                                  | root    | none          | none           | ff / rebase | none          | none                                        | true  | none                 | false    |
+| `dev`                                                     | base    | master        | master         | ff / rebase | none          | none                                        | true  | none                 | false    |
+| `support`                                                 | support | master        | master         | ff / rebase | `support`     | `^v(0\|[1-9][0-9]*)([.](0\|[1-9][0-9]*))?$` | true  | none                 | false    |
+| `release`                                                 | release | dev           | master         | ff / rebase | `release`     | the same format as `support`                | true  | none                 | false    |
+| `feature`                                                 | topic   | dev           | dev            | ff / rebase | `feature`     | `^[a-z][a-z0-9]*([-_][a-z0-9]+)*$`          | false | minor                | true     |
+| `bugfix`, `doc`, `chore`, `test`, `ci`, `nfr`, `refactor` | topic   | dev           | dev            | ff / rebase | the type name | the same topic format                       | false | patch                | true     |
 
 Rules:
 
@@ -398,59 +398,59 @@ Fingerprints use SHA-256, not BLAKE3, because SHA-256 is in the standard library
 
 Tests are ExUnit unless marked. "Real git" means a temporary repository created by `vf_testrepo`. "Tempdir" means temporary files with no repository.
 
-| ID | Kind | Case | Assertion |
-|---|---|---|---|
-| P-1 | ExUnit | Defaults table | Every key equals its default in §11, including `commit.message.*`. The default document of §11.2 contains every key in §11 and no other key. |
-| P-2 | ExUnit | Repository file and user file both set `commit.max_lines` | The repository value wins |
-| P-3 | ExUnit | A locked key is set in `.git/config` | The local value is ignored and a warning is present (I1) |
-| P-4 | ExUnit | Both `.vibeflow.json` and `.config/vibeflow.json` exist | `{:precondition, _}`, exit 2 |
-| P-5 | ExUnit | User file has no object for the namespace | The user file is not read; keys without a namespace are unaffected |
-| P-6 | ExUnit | `VF_NO_FLUSH=1` in the environment | Not a policy key; no warning |
-| P-7 | ExUnit, real git | `ACME__COMMIT__MAX_LINES=500`, with `vf.namespace = acme` | Value 500 |
-| P-8 | ExUnit, real git | Topic branch whose base holds a locked key changed in the working tree | The locked value from the base commit wins (I1) |
-| P-9 | ExUnit, real git | No `gitflow.branch.<b>.base`, not in a worktree | The working-tree policy is read |
-| P-10 | ExUnit, real git | Base key set, base ref missing | `{:precondition, _}`, exit 2 |
-| P-11 | Golden fixture | Fingerprint of the default policy | Matches the fixture kept in the app's test/fixtures folder, by structure and length, not bytes |
-| P-12 | Property (stream_data) | Any two equal policies | Equal fingerprints. Changing one key changes the fingerprint. |
-| P-13 | ExUnit, tempdir | `sinks/1` over two namespaces | Keys `acme.local` and `other.local` |
-| P-14 | ExUnit, tempdir | A sink with an unsupported kind | A warning, not a failure |
-| P-15 | ExUnit | `commit.size_exclude` with a `!` pattern | Last match wins |
-| P-16 | ExUnit | Error message outside a repository | Contains no `--user` text (I4) |
-| P-17 | ExUnit | `commit.message.agent = "gpt"` in the user layer | `{:invalid, key, reason}`, exit 2 |
-| P-18 | ExUnit | `git.backend = wrapper`, `git.backend.status = cli` | `git_backend(_, "status")` is `:cli`; `git_backend(_, "log")` is `:wrapper`; unset is `:wrapper` (I6). `cli` is refused at use (§12). |
-| P-19 | ExUnit | `commit.message.agent = "claude"` in the repository layer | Resolves to unset; a warning is present; the source is not `:repo` |
-| P-20 | ExUnit | `commit.message.assume_consent = true` in the repository layer | Resolves to `false`; a warning is present |
-| P-21 | ExUnit | `commit.message.agent = "claude"` in local `vf.*` keys | Used; source `:local` |
-| P-22 | ExUnit | `forge.flavour`, `forge.transport`, `forge.token_env` from defaults, repository and runtime; invalid values | Defaults are unset, `cli`, `VF_FORGE_TOKEN`; sources `:repo` and `:runtime`; invalid values are `{:invalid, key, _}` |
-| P-23 | ExUnit | `fingerprint/1` of a one-key policy | `sha256:` followed by the first 16 hex digits of SHA-256 over the canonical serialisation |
-| P-24 | ExUnit | `commit.message.timeout_secs = 0` | `{:invalid, ...}`, exit 2 |
-| P-25 | ExUnit | `git.backend = git2` | `{:invalid, "git.backend", _}`, exit 2 |
-| P-26 | ExUnit, tempdir | `.env` sets `VF__COMMIT__MAX_LINES=500`; no runtime value | Value 500, source `:dotenv`. When the runtime value is also set, the runtime value wins. |
-| P-27 | ExUnit, tempdir | `env:VF__FORGE__TOKEN`, with the variable only in the process environment | Unresolved. With the same key in `.env`, resolved from `.env`. |
-| P-28 | ExUnit | `namespace = "my_ns"` | `{:invalid, "vf.namespace", _}`, exit 2 |
-| P-29 | ExUnit | `ACME_COMMIT_MAX_LINES=500`, namespace `acme` | Not read. `ACME__COMMIT__MAX_LINES=500` is read. |
-| P-30 | ExUnit, tempdir | `locked: ["commit.max_lines"]`, and `.env` sets it | `.env` value ignored; warning present (I1) |
-| P-31 | ExUnit | User file path with and without `XDG_CONFIG_HOME` | `~/.config/vibeflow.json` when unset; `$XDG_CONFIG_HOME/vibeflow.json` when set (tempdir in tests) |
-| P-32 | ExUnit, real git | `namespace(repo_root)` with `vf.namespace` in `.git/config` and a different value in the user file | The `.git/config` value; the user file is ignored (I2) |
-| P-33 | ExUnit, tempdir | Namespace set in `.git/config` and differently in the repository file | `{:precondition, _}`, exit 2 (A2) |
-| P-34 | ExUnit, tempdir | A missing user file and a missing `.env` | No error; neither layer contributes |
-| P-35 | ExUnit | Unknown key in the repository file | A warning, not an error (A4) |
-| P-36 | ExUnit, tempdir | `sinks/1` with a temporary user file | Sinks listed with keys `ns.name` |
-| P-37 | ExUnit | A malformed JSON file, and an invalid value | The JSON error names the file and position; the invalid value's message names its key (§14) |
-| P-38 | ExUnit, tempdir | The default document of §11.2, as a user file and as a repository file | Loads with no warnings; resolves to the values of §11; the document has every key of §11 |
-| P-39 | ExUnit | `null` for a key whose default is set, such as `coverage.lines` | `{:invalid, key, reason}`, exit 2. `null` for `commit.message.agent` resolves to unset. |
-| P-40 | ExUnit, tempdir | `"git.backend.status": "cli"` as a literal top-level key | `git_backend(_, "status")` is `:cli`; other commands are unaffected (I6) |
-| P-41 | ExUnit | `release.type` set to `npm`, `hex`, `forge`, to a fourth value, and to `null` | The three values resolve. The fourth is `{:invalid, "release.type", _}`. `null` resolves to unset. |
-| P-42 | ExUnit | `forge.transport` set to `cli`, `api`, `wrapper`, and to a fourth value | The three resolve. The fourth is `{:invalid, "forge.transport", _}`. |
-| P-43 | ExUnit | `forge.transport = "api"`, with the literal key `"forge.transport.status": "cli"` | `forge_transport(_, "status")` is `:cli`; every other command resolves to `:api`; with no override the default is `:cli` (§12.1) |
-| P-44 | ExUnit | `forge.flavour = "codeberg"` | `{:invalid, "forge.flavour", _}`. A remote on `codeberg.org` still detects as forgejo. |
-| P-45 | ExUnit | `commit.message.agent = "codes"`, and then `"codex"` | `codes` is `{:invalid, "commit.message.agent", _}`. `codex` is accepted. |
-| P-46 | ExUnit | the built-in flow defaults of §11.3 | every field of every built-in branch equals its default, and the default document of §11.2 contains all of them |
-| P-47 | ExUnit | `flow.topic.feature.branched_from = "other"` | `{:invalid, "flow.topic.feature.branched_from", _}` |
-| P-48 | ExUnit | `flow.topic.feature.upstream_strategy = "merge"` | `{:invalid, "flow.topic.feature.upstream_strategy", _}` |
-| P-49 | ExUnit | `flow.topic.feature.format` set to an invalid regular expression | `{:invalid, "flow.topic.feature.format", _}` at load (G5) |
-| P-50 | ExUnit | `flow.topic.hotfix` set with only `prefix = "hotfix"` | every other field takes the topic default; `default_version_bump` is `patch`; `worktree` is `true` (D32) |
-| P-51 | ExUnit | `flow.base.ops` set with no fields | every field takes the base default (D32) |
+| ID   | Kind                   | Case                                                                                                        | Assertion                                                                                                                                    |
+| ---- | ---------------------- | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| P-1  | ExUnit                 | Defaults table                                                                                              | Every key equals its default in §11, including `commit.message.*`. The default document of §11.2 contains every key in §11 and no other key. |
+| P-2  | ExUnit                 | Repository file and user file both set `commit.max_lines`                                                   | The repository value wins                                                                                                                    |
+| P-3  | ExUnit                 | A locked key is set in `.git/config`                                                                        | The local value is ignored and a warning is present (I1)                                                                                     |
+| P-4  | ExUnit                 | Both `.vibeflow.json` and `.config/vibeflow.json` exist                                                     | `{:precondition, _}`, exit 2                                                                                                                 |
+| P-5  | ExUnit                 | User file has no object for the namespace                                                                   | The user file is not read; keys without a namespace are unaffected                                                                           |
+| P-6  | ExUnit                 | `VF_NO_FLUSH=1` in the environment                                                                          | Not a policy key; no warning                                                                                                                 |
+| P-7  | ExUnit, real git       | `ACME__COMMIT__MAX_LINES=500`, with `vf.namespace = acme`                                                   | Value 500                                                                                                                                    |
+| P-8  | ExUnit, real git       | Topic branch whose base holds a locked key changed in the working tree                                      | The locked value from the base commit wins (I1)                                                                                              |
+| P-9  | ExUnit, real git       | No `gitflow.branch.<b>.base`, not in a worktree                                                             | The working-tree policy is read                                                                                                              |
+| P-10 | ExUnit, real git       | Base key set, base ref missing                                                                              | `{:precondition, _}`, exit 2                                                                                                                 |
+| P-11 | Golden fixture         | Fingerprint of the default policy                                                                           | Matches the fixture kept in the app's test/fixtures folder, by structure and length, not bytes                                               |
+| P-12 | Property (stream_data) | Any two equal policies                                                                                      | Equal fingerprints. Changing one key changes the fingerprint.                                                                                |
+| P-13 | ExUnit, tempdir        | `sinks/1` over two namespaces                                                                               | Keys `acme.local` and `other.local`                                                                                                          |
+| P-14 | ExUnit, tempdir        | A sink with an unsupported kind                                                                             | A warning, not a failure                                                                                                                     |
+| P-15 | ExUnit                 | `commit.size_exclude` with a `!` pattern                                                                    | Last match wins                                                                                                                              |
+| P-16 | ExUnit                 | Error message outside a repository                                                                          | Contains no `--user` text (I4)                                                                                                               |
+| P-17 | ExUnit                 | `commit.message.agent = "gpt"` in the user layer                                                            | `{:invalid, key, reason}`, exit 2                                                                                                            |
+| P-18 | ExUnit                 | `git.backend = wrapper`, `git.backend.status = cli`                                                         | `git_backend(_, "status")` is `:cli`; `git_backend(_, "log")` is `:wrapper`; unset is `:wrapper` (I6). `cli` is refused at use (§12).        |
+| P-19 | ExUnit                 | `commit.message.agent = "claude"` in the repository layer                                                   | Resolves to unset; a warning is present; the source is not `:repo`                                                                           |
+| P-20 | ExUnit                 | `commit.message.assume_consent = true` in the repository layer                                              | Resolves to `false`; a warning is present                                                                                                    |
+| P-21 | ExUnit                 | `commit.message.agent = "claude"` in local `vf.*` keys                                                      | Used; source `:local`                                                                                                                        |
+| P-22 | ExUnit                 | `forge.flavour`, `forge.transport`, `forge.token_env` from defaults, repository and runtime; invalid values | Defaults are unset, `cli`, `VF_FORGE_TOKEN`; sources `:repo` and `:runtime`; invalid values are `{:invalid, key, _}`                         |
+| P-23 | ExUnit                 | `fingerprint/1` of a one-key policy                                                                         | `sha256:` followed by the first 16 hex digits of SHA-256 over the canonical serialisation                                                    |
+| P-24 | ExUnit                 | `commit.message.timeout_secs = 0`                                                                           | `{:invalid, ...}`, exit 2                                                                                                                    |
+| P-25 | ExUnit                 | `git.backend = git2`                                                                                        | `{:invalid, "git.backend", _}`, exit 2                                                                                                       |
+| P-26 | ExUnit, tempdir        | `.env` sets `VF__COMMIT__MAX_LINES=500`; no runtime value                                                   | Value 500, source `:dotenv`. When the runtime value is also set, the runtime value wins.                                                     |
+| P-27 | ExUnit, tempdir        | `env:VF__FORGE__TOKEN`, with the variable only in the process environment                                   | Unresolved. With the same key in `.env`, resolved from `.env`.                                                                               |
+| P-28 | ExUnit                 | `namespace = "my_ns"`                                                                                       | `{:invalid, "vf.namespace", _}`, exit 2                                                                                                      |
+| P-29 | ExUnit                 | `ACME_COMMIT_MAX_LINES=500`, namespace `acme`                                                               | Not read. `ACME__COMMIT__MAX_LINES=500` is read.                                                                                             |
+| P-30 | ExUnit, tempdir        | `locked: ["commit.max_lines"]`, and `.env` sets it                                                          | `.env` value ignored; warning present (I1)                                                                                                   |
+| P-31 | ExUnit                 | User file path with and without `XDG_CONFIG_HOME`                                                           | `~/.config/vibeflow.json` when unset; `$XDG_CONFIG_HOME/vibeflow.json` when set (tempdir in tests)                                           |
+| P-32 | ExUnit, real git       | `namespace(repo_root)` with `vf.namespace` in `.git/config` and a different value in the user file          | The `.git/config` value; the user file is ignored (I2)                                                                                       |
+| P-33 | ExUnit, tempdir        | Namespace set in `.git/config` and differently in the repository file                                       | `{:precondition, _}`, exit 2 (A2)                                                                                                            |
+| P-34 | ExUnit, tempdir        | A missing user file and a missing `.env`                                                                    | No error; neither layer contributes                                                                                                          |
+| P-35 | ExUnit                 | Unknown key in the repository file                                                                          | A warning, not an error (A4)                                                                                                                 |
+| P-36 | ExUnit, tempdir        | `sinks/1` with a temporary user file                                                                        | Sinks listed with keys `ns.name`                                                                                                             |
+| P-37 | ExUnit                 | A malformed JSON file, and an invalid value                                                                 | The JSON error names the file and position; the invalid value's message names its key (§14)                                                  |
+| P-38 | ExUnit, tempdir        | The default document of §11.2, as a user file and as a repository file                                      | Loads with no warnings; resolves to the values of §11; the document has every key of §11                                                     |
+| P-39 | ExUnit                 | `null` for a key whose default is set, such as `coverage.lines`                                             | `{:invalid, key, reason}`, exit 2. `null` for `commit.message.agent` resolves to unset.                                                      |
+| P-40 | ExUnit, tempdir        | `"git.backend.status": "cli"` as a literal top-level key                                                    | `git_backend(_, "status")` is `:cli`; other commands are unaffected (I6)                                                                     |
+| P-41 | ExUnit                 | `release.type` set to `npm`, `hex`, `forge`, to a fourth value, and to `null`                               | The three values resolve. The fourth is `{:invalid, "release.type", _}`. `null` resolves to unset.                                           |
+| P-42 | ExUnit                 | `forge.transport` set to `cli`, `api`, `wrapper`, and to a fourth value                                     | The three resolve. The fourth is `{:invalid, "forge.transport", _}`.                                                                         |
+| P-43 | ExUnit                 | `forge.transport = "api"`, with the literal key `"forge.transport.status": "cli"`                           | `forge_transport(_, "status")` is `:cli`; every other command resolves to `:api`; with no override the default is `:cli` (§12.1)             |
+| P-44 | ExUnit                 | `forge.flavour = "codeberg"`                                                                                | `{:invalid, "forge.flavour", _}`. A remote on `codeberg.org` still detects as forgejo.                                                       |
+| P-45 | ExUnit                 | `commit.message.agent = "codes"`, and then `"codex"`                                                        | `codes` is `{:invalid, "commit.message.agent", _}`. `codex` is accepted.                                                                     |
+| P-46 | ExUnit                 | the built-in flow defaults of §11.3                                                                         | every field of every built-in branch equals its default, and the default document of §11.2 contains all of them                              |
+| P-47 | ExUnit                 | `flow.topic.feature.branched_from = "other"`                                                                | `{:invalid, "flow.topic.feature.branched_from", _}`                                                                                          |
+| P-48 | ExUnit                 | `flow.topic.feature.upstream_strategy = "merge"`                                                            | `{:invalid, "flow.topic.feature.upstream_strategy", _}`                                                                                      |
+| P-49 | ExUnit                 | `flow.topic.feature.format` set to an invalid regular expression                                            | `{:invalid, "flow.topic.feature.format", _}` at load (G5)                                                                                    |
+| P-50 | ExUnit                 | `flow.topic.hotfix` set with only `prefix = "hotfix"`                                                       | every other field takes the topic default; `default_version_bump` is `patch`; `worktree` is `true` (D32)                                     |
+| P-51 | ExUnit                 | `flow.base.ops` set with no fields                                                                          | every field takes the base default (D32)                                                                                                     |
 
 ## 17. Non-functional requirements and acceptance
 
@@ -464,13 +464,13 @@ Interface behaviours are defined in a single app, `vf_interface`. It contains ca
 
 vf_config uses the git behaviour. The built callbacks are:
 
-| Callback | Used by vf_config for |
-|---|---|
-| `root/1` | Finding the repository root |
-| `head/1` | Detecting a linked worktree and a stopped rebase |
-| `ref_tip/2` | Resolving the base branch tip |
-| `config_list/2` | Reading `vf.*` and `gitflow.branch.*.base` keys |
-| `show_file/3` | Reading the repository policy file from a base tip |
+| Callback        | Used by vf_config for                              |
+| --------------- | -------------------------------------------------- |
+| `root/1`        | Finding the repository root                        |
+| `head/1`        | Detecting a linked worktree and a stopped rebase   |
+| `ref_tip/2`     | Resolving the base branch tip                      |
+| `config_list/2` | Reading `vf.*` and `gitflow.branch.*.base` keys    |
+| `show_file/3`   | Reading the repository policy file from a base tip |
 
 The other behaviours in `vf_interface` are used by other apps: the forge behaviour (11 callbacks, one optional), the commit agent (6), the delivery sink (3), the pipeline action (5), and the transporter (2). vf_config does not use them.
 
@@ -478,15 +478,15 @@ The other behaviours in `vf_interface` are used by other apps: the forge behavio
 
 The gaps below are the work this design must close. The status column shows design coverage only. The code for these gaps is in `apps/vf_config` (see the status line above).
 
-| # | Gap | What it covers | Design coverage | Status |
-|---|---|---|---|---|
-| G1 | Layered policy | Defaults, user, repository, local and runtime layers | §5, §6 | Designed |
-| G2 | Base-tip policy | The repository policy read from the base branch tip in a worktree or a stopped rebase | §7 step 4; P-8 to P-10 | Designed |
-| G3 | Namespace setting | The namespace declared only in the repository, never in the user file (I2) | §4 `namespace/1`; §8 | Designed. The conflict rule is decided (A2). |
-| G4 | Policy messages and exit codes | Policy error messages and exit codes; no `--user` text outside a repository (I4) | §14; P-16 | Designed. The JSON error position is a risk (R1). |
-| G5 | Branch name patterns and flow | The branch name rules, the version pattern, and the branch-flow keys that `vf start` and the flow use | §11, §11.3; regex syntax checked at load (D27) | Designed. Pipeline preflight applies the name checks and the flow rules (D34). |
-| G6 | Sinks loader | The per-namespace `sinks` loader | §4 `sinks/1`; P-13, P-14, P-36 | Designed. The loader checks each sink's key and kind (D26); the delivery design validates the rest. |
-| G7 | Coverage defaults | Coverage defaults: lines 99, functions 0, branches 0 | §11, D18 | Designed |
+| #  | Gap                            | What it covers                                                                                        | Design coverage                                | Status                                                                                              |
+| -- | ------------------------------ | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| G1 | Layered policy                 | Defaults, user, repository, local and runtime layers                                                  | §5, §6                                         | Designed                                                                                            |
+| G2 | Base-tip policy                | The repository policy read from the base branch tip in a worktree or a stopped rebase                 | §7 step 4; P-8 to P-10                         | Designed                                                                                            |
+| G3 | Namespace setting              | The namespace declared only in the repository, never in the user file (I2)                            | §4 `namespace/1`; §8                           | Designed. The conflict rule is decided (A2).                                                        |
+| G4 | Policy messages and exit codes | Policy error messages and exit codes; no `--user` text outside a repository (I4)                      | §14; P-16                                      | Designed. The JSON error position is a risk (R1).                                                   |
+| G5 | Branch name patterns and flow  | The branch name rules, the version pattern, and the branch-flow keys that `vf start` and the flow use | §11, §11.3; regex syntax checked at load (D27) | Designed. Pipeline preflight applies the name checks and the flow rules (D34).                      |
+| G6 | Sinks loader                   | The per-namespace `sinks` loader                                                                      | §4 `sinks/1`; P-13, P-14, P-36                 | Designed. The loader checks each sink's key and kind (D26); the delivery design validates the rest. |
+| G7 | Coverage defaults              | Coverage defaults: lines 99, functions 0, branches 0                                                  | §11, D18                                       | Designed                                                                                            |
 
 ## 20. Decisions
 

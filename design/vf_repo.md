@@ -58,20 +58,20 @@ Each function returns a tagged result. The flavour adapter wraps it in its behav
 
 ## 5. Decisions
 
-| ID | Decision |
-|---|---|
-| D-access-divert | `Vf.Forge.Access.divert/4` is the one place that chooses a transport for a forge call. |
-| D-access-resolution | The caller passes the resolved transport. The precedence rule is vf_config's `forge_transport/2`, so it is not repeated here. |
-| D-access-wrapper-scope | The wrapper runs only the four git-level operations. Any other operation through the wrapper is refused, and the message names the command key to change (vf_interface §5.5). |
-| D-api-token | The token is an argument, sent as a bearer header. It never appears in argv, a URL, a log or an error. |
-| D-api-retry | One retry, for a 5xx answer, and only for an idempotent method (`GET`, `HEAD`, `PUT`, `DELETE`). |
-| D-api-timeout | 20 seconds by default. The caller may set another value. |
-| D-api-redirect | Redirects are not followed. A redirect is a transport error. |
-| D-api-tls | An `https` URL verifies the certificate and the host name. |
-| D-api-http | An `http` URL is sent in plain text, and only when the caller gives one. Nothing is changed to `https`. |
-| D-api-messages | Error messages are fixed text and status codes. The response body is never in an error. |
-| D-caps-off | In this build the stub flavours report all capabilities false. Their release, asset and review endpoints are not built, and a true capability would promise a call that fails. The GitHub adapter reports releases and assets true, because those calls are built, and protected branches false. Unknown hosts are false as well (vf_interface §5.4). |
-| D-cli-stub | The cli transport is a stub that returns `not_available`. |
+| ID                     | Decision                                                                                                                                                                                                                                                                                                                                              |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D-access-divert        | `Vf.Forge.Access.divert/4` is the one place that chooses a transport for a forge call.                                                                                                                                                                                                                                                                |
+| D-access-resolution    | The caller passes the resolved transport. The precedence rule is vf_config's `forge_transport/2`, so it is not repeated here.                                                                                                                                                                                                                         |
+| D-access-wrapper-scope | The wrapper runs only the four git-level operations. Any other operation through the wrapper is refused, and the message names the command key to change (vf_interface §5.5).                                                                                                                                                                         |
+| D-api-token            | The token is an argument, sent as a bearer header. It never appears in argv, a URL, a log or an error.                                                                                                                                                                                                                                                |
+| D-api-retry            | One retry, for a 5xx answer, and only for an idempotent method (`GET`, `HEAD`, `PUT`, `DELETE`).                                                                                                                                                                                                                                                      |
+| D-api-timeout          | 20 seconds by default. The caller may set another value.                                                                                                                                                                                                                                                                                              |
+| D-api-redirect         | Redirects are not followed. A redirect is a transport error.                                                                                                                                                                                                                                                                                          |
+| D-api-tls              | An `https` URL verifies the certificate and the host name.                                                                                                                                                                                                                                                                                            |
+| D-api-http             | An `http` URL is sent in plain text, and only when the caller gives one. Nothing is changed to `https`.                                                                                                                                                                                                                                               |
+| D-api-messages         | Error messages are fixed text and status codes. The response body is never in an error.                                                                                                                                                                                                                                                               |
+| D-caps-off             | In this build the stub flavours report all capabilities false. Their release, asset and review endpoints are not built, and a true capability would promise a call that fails. The GitHub adapter reports releases and assets true, because those calls are built, and protected branches false. Unknown hosts are false as well (vf_interface §5.4). |
+| D-cli-stub             | The cli transport is a stub that returns `not_available`.                                                                                                                                                                                                                                                                                             |
 
 ## 6. Amendments to earlier decisions
 
@@ -79,22 +79,22 @@ Each function returns a tagged result. The flavour adapter wraps it in its behav
 
 ## 7. Tests
 
-| Case | Scope |
-|---|---|
-| divert: the command key wins over the global value | the diverting function |
-| divert: the global value is used when no command key is set | the diverting function |
-| divert: the wrapper refuses a non-git operation, and the message names the command key | the diverting function |
-| divert: the cli transport is `not_available` | the diverting function |
-| api: a bearer token is sent, and a missing token sends nothing | the api transport |
-| api: 401 and 403 are `auth`, and the token is absent from the error | the api transport |
-| api: a 404 is returned for the adapter to map | the api transport |
-| api: a redirect is not followed | the api transport |
-| api: a 5xx on an idempotent method is retried once | the api transport |
-| api: a 5xx on `POST` is not retried | the api transport |
-| api: a timeout and a refused connection are transport errors | the api transport |
-| api: TLS options verify the peer for `https` only | the api transport |
-| wrapper: the remote URL, the repo, the flavour and the hint | the wrapper transport, on a real repository |
-| wrapper: capabilities are all false | the wrapper transport |
+| Case                                                                                   | Scope                                       |
+| -------------------------------------------------------------------------------------- | ------------------------------------------- |
+| divert: the command key wins over the global value                                     | the diverting function                      |
+| divert: the global value is used when no command key is set                            | the diverting function                      |
+| divert: the wrapper refuses a non-git operation, and the message names the command key | the diverting function                      |
+| divert: the cli transport is `not_available`                                           | the diverting function                      |
+| api: a bearer token is sent, and a missing token sends nothing                         | the api transport                           |
+| api: 401 and 403 are `auth`, and the token is absent from the error                    | the api transport                           |
+| api: a 404 is returned for the adapter to map                                          | the api transport                           |
+| api: a redirect is not followed                                                        | the api transport                           |
+| api: a 5xx on an idempotent method is retried once                                     | the api transport                           |
+| api: a 5xx on `POST` is not retried                                                    | the api transport                           |
+| api: a timeout and a refused connection are transport errors                           | the api transport                           |
+| api: TLS options verify the peer for `https` only                                      | the api transport                           |
+| wrapper: the remote URL, the repo, the flavour and the hint                            | the wrapper transport, on a real repository |
+| wrapper: capabilities are all false                                                    | the wrapper transport                       |
 
 ## 8. Registry, stubs and conformance (changes adopted, 2026-12-02)
 
@@ -116,28 +116,28 @@ Each function returns a tagged result. The flavour adapter wraps it in its behav
 
 The in-memory `Vf.Forge.Fake` (test support) implements the whole behaviour and honours its capabilities. The conformance cases run against it.
 
-| Case | Status |
-|---|---|
-| FG-5 | done: a handle shows no token, and its state cannot be JSON-encoded |
-| FG-6 | done: the registry refuses a flavour with no adapter as `unsupported` |
-| FG-7 | done: `release_exists` after `create_release` is true |
-| FG-8 | done: a second upload of the same asset name replaces the first, and both return `{:ok, :ok}` (D-upload-replace) |
-| FG-9 | done for the fake: a false capability returns `unsupported` (D-caps-unsupported). Not run against the stubs, because a stub refuses with `not_available` |
-| FG-10 | done: a review request is `:open`, then `:approved`, and the fake never merges |
-| FG-4 capabilities | partly: an unknown host is `unsupported` at the registry. There is no adapter to check the capabilities of |
-| AD-1 to AD-11 | not done: they need an adapter that calls a forge |
-| IF-6 | done for the three forge stubs. The commit-agent and transporter stubs are not built |
+| Case              | Status                                                                                                                                                   |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FG-5              | done: a handle shows no token, and its state cannot be JSON-encoded                                                                                      |
+| FG-6              | done: the registry refuses a flavour with no adapter as `unsupported`                                                                                    |
+| FG-7              | done: `release_exists` after `create_release` is true                                                                                                    |
+| FG-8              | done: a second upload of the same asset name replaces the first, and both return `{:ok, :ok}` (D-upload-replace)                                         |
+| FG-9              | done for the fake: a false capability returns `unsupported` (D-caps-unsupported). Not run against the stubs, because a stub refuses with `not_available` |
+| FG-10             | done: a review request is `:open`, then `:approved`, and the fake never merges                                                                           |
+| FG-4 capabilities | partly: an unknown host is `unsupported` at the registry. There is no adapter to check the capabilities of                                               |
+| AD-1 to AD-11     | not done: they need an adapter that calls a forge                                                                                                        |
+| IF-6              | done for the three forge stubs. The commit-agent and transporter stubs are not built                                                                     |
 
 ### 8.4 Decisions
 
-| ID | Decision |
-|---|---|
-| D-stub-repo | `repo/1` raises on a stub, because it has no error to return and no handle. |
-| D-upload-replace | A second upload of the same asset name replaces the first. |
-| D-caps-unsupported | A call that needs a false capability returns `{:error, {:unsupported, _}}`, before any other check. |
-| D-release-duplicate | A second `create_release` for a tag is `{:error, {:usage, _}}`, and the first release is kept. |
-| D-release-missing | `release_by_tag` for a tag with no release is `{:error, {:usage, _}}`. |
-| D-registry-dedupe | Registering the same adapter twice changes nothing. |
+| ID                  | Decision                                                                                            |
+| ------------------- | --------------------------------------------------------------------------------------------------- |
+| D-stub-repo         | `repo/1` raises on a stub, because it has no error to return and no handle.                         |
+| D-upload-replace    | A second upload of the same asset name replaces the first.                                          |
+| D-caps-unsupported  | A call that needs a false capability returns `{:error, {:unsupported, _}}`, before any other check. |
+| D-release-duplicate | A second `create_release` for a tag is `{:error, {:usage, _}}`, and the first release is kept.      |
+| D-release-missing   | `release_by_tag` for a tag with no release is `{:error, {:usage, _}}`.                              |
+| D-registry-dedupe   | Registering the same adapter twice changes nothing.                                                 |
 
 ## C16 spec: vf_forge
 
@@ -167,33 +167,33 @@ Decisions of the implementing agent (2026-12-01), approved by the owner on 2026-
 
 Each adapter runs the conformance tests (a shared ExUnit module) on both transports. The api tests use a local mock HTTP server. The CLI tests use a scripted runner with recorded output, once the CLI transport is built. No test contacts a real forge. Live checks are manual, once per adapter change, with a real token.
 
-| ID | Case | Assertion |
-|---|---|---|
-| AD-1 | request path and method for `create_release` | matches the flavour's endpoint table |
-| AD-2 | response parsing of a release | `ReleaseRef` populated |
-| AD-3 | 401 response | `{:error, {:auth, message}}`; token not in the message |
-| AD-4 | 404 on `release_exists` | `{:ok, false}` |
-| AD-5 | upload with a non-ASCII name | API: percent-encoded; CLI: usage error, exit 2 |
-| AD-6 | conformance | FG-7..FG-9 |
-| AD-7 | the adapters are not in `Vf.Forge.Registry.with_defaults/0` | absent until `vf_cli` registers them |
-| AD-8 | both transports, `release_exists` | same result |
-| AD-9 | API transport, token in env | bearer header sent; token absent from logs and errors |
-| AD-10 | CLI transport | token in the child's env var, never in argv (scripted runner fake) |
-| AD-11 | `forge.transport = api` with no token source | doctor FAIL naming `VF_FORGE_TOKEN` |
+| ID    | Case                                                        | Assertion                                                          |
+| ----- | ----------------------------------------------------------- | ------------------------------------------------------------------ |
+| AD-1  | request path and method for `create_release`                | matches the flavour's endpoint table                               |
+| AD-2  | response parsing of a release                               | `ReleaseRef` populated                                             |
+| AD-3  | 401 response                                                | `{:error, {:auth, message}}`; token not in the message             |
+| AD-4  | 404 on `release_exists`                                     | `{:ok, false}`                                                     |
+| AD-5  | upload with a non-ASCII name                                | API: percent-encoded; CLI: usage error, exit 2                     |
+| AD-6  | conformance                                                 | FG-7..FG-9                                                         |
+| AD-7  | the adapters are not in `Vf.Forge.Registry.with_defaults/0` | absent until `vf_cli` registers them                               |
+| AD-8  | both transports, `release_exists`                           | same result                                                        |
+| AD-9  | API transport, token in env                                 | bearer header sent; token absent from logs and errors              |
+| AD-10 | CLI transport                                               | token in the child's env var, never in argv (scripted runner fake) |
+| AD-11 | `forge.transport = api` with no token source                | doctor FAIL naming `VF_FORGE_TOKEN`                                |
 
 ### Tests
 
-| ID | Kind | Case | Assertion |
-|---|---|---|---|
-| FG-1 | ExUnit | `parse_remote` for scp-like, https, https with port, ssh with port | owner, name, host correct; `port` is an integer for https with a port, `nil` otherwise |
-| FG-2 | ExUnit | `detect` known hosts | GitHub, GitLab, Forgejo (codeberg) |
-| FG-3 | ExUnit | `detect` with policy override | override wins |
-| FG-4 | ExUnit | unknown host, no override | `{:unknown, host}`, capabilities all false |
-| FG-5 | ExUnit | `inspect` and JSON encoding of a handle that holds a token | no value leaked (C16 I3) |
-| FG-6 | ExUnit | `Vf.Forge.Registry.open/4` with no adapter for the flavour | `{:error, {:unsupported, message}}` (C16 I2) |
-| FG-7 | conformance (shared ExUnit module) | `release_exists` after `create_release` | `{:ok, true}`, every adapter and the fake |
-| FG-8 | conformance (shared ExUnit module) | `upload_asset` re-upload of the same name | identical defined behaviour |
-| FG-9 | conformance (shared ExUnit module) | `capabilities` vs actual behaviour | false capabilities return `{:error, {:unsupported, _}}` |
+| ID   | Kind                               | Case                                                               | Assertion                                                                              |
+| ---- | ---------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| FG-1 | ExUnit                             | `parse_remote` for scp-like, https, https with port, ssh with port | owner, name, host correct; `port` is an integer for https with a port, `nil` otherwise |
+| FG-2 | ExUnit                             | `detect` known hosts                                               | GitHub, GitLab, Forgejo (codeberg)                                                     |
+| FG-3 | ExUnit                             | `detect` with policy override                                      | override wins                                                                          |
+| FG-4 | ExUnit                             | unknown host, no override                                          | `{:unknown, host}`, capabilities all false                                             |
+| FG-5 | ExUnit                             | `inspect` and JSON encoding of a handle that holds a token         | no value leaked (C16 I3)                                                               |
+| FG-6 | ExUnit                             | `Vf.Forge.Registry.open/4` with no adapter for the flavour         | `{:error, {:unsupported, message}}` (C16 I2)                                           |
+| FG-7 | conformance (shared ExUnit module) | `release_exists` after `create_release`                            | `{:ok, true}`, every adapter and the fake                                              |
+| FG-8 | conformance (shared ExUnit module) | `upload_asset` re-upload of the same name                          | identical defined behaviour                                                            |
+| FG-9 | conformance (shared ExUnit module) | `capabilities` vs actual behaviour                                 | false capabilities return `{:error, {:unsupported, _}}`                                |
 
 FG-10 (review requests) is in vf_interface §5.10.
 
@@ -249,19 +249,19 @@ Depends on: `vf_interface` (the `Vf.Forge` behaviour). No runtime Hex package is
 
 ### Endpoints
 
-| Operation | CLI (`gh`) | API |
-|---|---|---|
-| create release | `gh api -X POST repos/{o}/{r}/releases` | `POST /repos/{o}/{r}/releases` |
-| get by tag | `gh api repos/{o}/{r}/releases/tags/{tag}` | `GET /repos/{o}/{r}/releases/tags/{tag}` |
-| upload asset | `gh release upload` | `POST https://uploads.github.com/repos/{o}/{r}/releases/{id}/assets?name=…` |
-| list assets | not used: `gh release upload --clobber` replaces a same-name asset | `GET /repos/{o}/{r}/releases/{id}/assets` (not verified live) |
-| delete asset | not used (see above) | `DELETE /repos/{o}/{r}/releases/assets/{asset_id}` (not verified live) |
-| protected branches | `gh api repos/{o}/{r}/branches/{b}/protection` | `GET /repos/{o}/{r}/branches/{b}/protection` (update is `PUT`) |
-| auth probe | `gh api user` | `GET /user` |
-| create pull request | `gh api -X POST repos/{o}/{r}/pulls` | `POST /repos/{o}/{r}/pulls` (not verified live) |
+| Operation              | CLI (`gh`)                                                                | API                                                                                       |
+| ---------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| create release         | `gh api -X POST repos/{o}/{r}/releases`                                   | `POST /repos/{o}/{r}/releases`                                                            |
+| get by tag             | `gh api repos/{o}/{r}/releases/tags/{tag}`                                | `GET /repos/{o}/{r}/releases/tags/{tag}`                                                  |
+| upload asset           | `gh release upload`                                                       | `POST https://uploads.github.com/repos/{o}/{r}/releases/{id}/assets?name=…`               |
+| list assets            | not used: `gh release upload --clobber` replaces a same-name asset        | `GET /repos/{o}/{r}/releases/{id}/assets` (not verified live)                             |
+| delete asset           | not used (see above)                                                      | `DELETE /repos/{o}/{r}/releases/assets/{asset_id}` (not verified live)                    |
+| protected branches     | `gh api repos/{o}/{r}/branches/{b}/protection`                            | `GET /repos/{o}/{r}/branches/{b}/protection` (update is `PUT`)                            |
+| auth probe             | `gh api user`                                                             | `GET /user`                                                                               |
+| create pull request    | `gh api -X POST repos/{o}/{r}/pulls`                                      | `POST /repos/{o}/{r}/pulls` (not verified live)                                           |
 | find open pull request | `gh api 'repos/{o}/{r}/pulls?state=open&head={o}:{source}&base={target}'` | `GET /repos/{o}/{r}/pulls?state=open&head={o}:{source}&base={target}` (not verified live) |
-| get pull request | `gh api repos/{o}/{r}/pulls/{number}` | `GET /repos/{o}/{r}/pulls/{number}` (not verified live) |
-| list reviews | `gh api repos/{o}/{r}/pulls/{number}/reviews` | `GET /repos/{o}/{r}/pulls/{number}/reviews` (not verified live) |
+| get pull request       | `gh api repos/{o}/{r}/pulls/{number}`                                     | `GET /repos/{o}/{r}/pulls/{number}` (not verified live)                                   |
+| list reviews           | `gh api repos/{o}/{r}/pulls/{number}/reviews`                             | `GET /repos/{o}/{r}/pulls/{number}/reviews` (not verified live)                           |
 
 Verified against GitHub's REST documentation (docs.github.com, 2026-11-27), not against a live host: release create and get-by-tag; asset upload to `uploads.github.com` under `/repos/{owner}/{repo}/releases/{release_id}/assets`; branch protection `GET` and `PUT` on `/repos/{owner}/{repo}/branches/{branch}/protection`.
 
@@ -297,12 +297,12 @@ end
 
 ### Tests
 
-| ID | Kind | Case | Assertion |
-|---|---|---|---|
-| GH-1 | ExUnit | asset upload URL uses `uploads.github.com` | matches the verified path |
-| GH-2 | ExUnit | `protected_branches` on `PUT` vs `GET` | update uses `PUT` |
-| AD-1..AD-11 | per the vf_forge section above | shared adapter list, both transports | pass |
-| FG-7..FG-9 | conformance (shared ExUnit module) | via `Vf.Forge` | pass |
+| ID          | Kind                               | Case                                       | Assertion                 |
+| ----------- | ---------------------------------- | ------------------------------------------ | ------------------------- |
+| GH-1        | ExUnit                             | asset upload URL uses `uploads.github.com` | matches the verified path |
+| GH-2        | ExUnit                             | `protected_branches` on `PUT` vs `GET`     | update uses `PUT`         |
+| AD-1..AD-11 | per the vf_forge section above     | shared adapter list, both transports       | pass                      |
+| FG-7..FG-9  | conformance (shared ExUnit module) | via `Vf.Forge`                             | pass                      |
 
 ### Non-functional requirements
 

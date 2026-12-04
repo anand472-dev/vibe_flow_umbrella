@@ -48,15 +48,15 @@ Stubs refuse calls with `{:error, {:not_available, message}}`. The `{:not_availa
 
 vf runs the configured command once per batch with these rules. The transporter program follows them; this section is the stable part of the contract.
 
-| Channel | Format |
-|---|---|
-| stdin | NDJSON, one line per item: `{"id": "<event id>", "seq": <n>, "machine": "...", "actor": {...}, "heartbeat": <WakaTime body with "vf" extension>}` |
-| stdout | NDJSON acks, one line per handled item: `{"id": "<event id>", "status": "accepted" \| "duplicate" \| "retry" \| "rejected", "reason": "..."}` |
-| stderr | free text, captured to the delivery log, never parsed |
-| exit 0 | every item has an ack line (missing acks are treated as `retry`) |
-| exit 75 | transporter unavailable; all items `retry`; `Retry-After` may appear as a stderr hint only |
-| any other exit | the whole batch is `retry`; the reason is the stderr tail |
-| timeout | the child is killed; the batch is `retry` |
+| Channel        | Format                                                                                                                                            |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| stdin          | NDJSON, one line per item: `{"id": "<event id>", "seq": <n>, "machine": "...", "actor": {...}, "heartbeat": <WakaTime body with "vf" extension>}` |
+| stdout         | NDJSON acks, one line per handled item: `{"id": "<event id>", "status": "accepted" \| "duplicate" \| "retry" \| "rejected", "reason": "..."}`     |
+| stderr         | free text, captured to the delivery log, never parsed                                                                                             |
+| exit 0         | every item has an ack line (missing acks are treated as `retry`)                                                                                  |
+| exit 75        | transporter unavailable; all items `retry`; `Retry-After` may appear as a stderr hint only                                                        |
+| any other exit | the whole batch is `retry`; the reason is the stderr tail                                                                                         |
+| timeout        | the child is killed; the batch is `retry`                                                                                                         |
 
 Ack meanings for vf:
 
@@ -87,22 +87,22 @@ The transporter is expected to dedupe on `id` (`duplicate` is the answer for a r
 
 ### Tests
 
-| ID | Kind | Case | Assertion |
-|---|---|---|---|
-| T-1 | ExUnit, real OS process (`Vf.Exec`) | fake command echoes accepted acks for each id | all items done |
-| T-2 | ExUnit, real OS process | fake command omits one ack | that item `retry` (I2) |
-| T-3 | ExUnit, real OS process | fake command exits 75 | all items `retry`, no ack parse |
-| T-4 | ExUnit, real OS process | fake command exits 1 with stderr | batch `retry`, stderr tail kept |
-| T-5 | ExUnit, real OS process | fake command sleeps past timeout | killed, batch `retry` (timeout) |
-| T-6 | ExUnit, real OS process | ack `rejected` | row dead-lettered, not retried |
-| T-7 | ExUnit, real OS process | ack `duplicate` | treated as done |
-| T-8 | ExUnit | batch of 26 items | rejected before spawn (I3) |
-| T-9 | ExUnit | command given as a string with `;` | not run through a shell; argv kept verbatim (I4) |
-| T-10 | ExUnit, real OS process | `GITHUB_TOKEN` and `VF_FORGE_TOKEN` set in parent | absent from child env (I5) |
-| T-11 | ExUnit | ack for an unknown id | ignored, no crash |
-| T-12 | property (StreamData, ADR-E09) | any ack sequence | done only for `accepted`/`duplicate` (I1) |
-| T-13 | ExUnit | command name not on `PATH` | `new/2` fails with "command not found"; nothing spawned |
-| T-14 | ExUnit, real OS process | child env inspected | exactly `PATH`, `VF_MACHINE`, `VF_VERSION`, `VF_TRANSPORT_BATCH` |
+| ID   | Kind                                | Case                                              | Assertion                                                        |
+| ---- | ----------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------- |
+| T-1  | ExUnit, real OS process (`Vf.Exec`) | fake command echoes accepted acks for each id     | all items done                                                   |
+| T-2  | ExUnit, real OS process             | fake command omits one ack                        | that item `retry` (I2)                                           |
+| T-3  | ExUnit, real OS process             | fake command exits 75                             | all items `retry`, no ack parse                                  |
+| T-4  | ExUnit, real OS process             | fake command exits 1 with stderr                  | batch `retry`, stderr tail kept                                  |
+| T-5  | ExUnit, real OS process             | fake command sleeps past timeout                  | killed, batch `retry` (timeout)                                  |
+| T-6  | ExUnit, real OS process             | ack `rejected`                                    | row dead-lettered, not retried                                   |
+| T-7  | ExUnit, real OS process             | ack `duplicate`                                   | treated as done                                                  |
+| T-8  | ExUnit                              | batch of 26 items                                 | rejected before spawn (I3)                                       |
+| T-9  | ExUnit                              | command given as a string with `;`                | not run through a shell; argv kept verbatim (I4)                 |
+| T-10 | ExUnit, real OS process             | `GITHUB_TOKEN` and `VF_FORGE_TOKEN` set in parent | absent from child env (I5)                                       |
+| T-11 | ExUnit                              | ack for an unknown id                             | ignored, no crash                                                |
+| T-12 | property (StreamData, ADR-E09)      | any ack sequence                                  | done only for `accepted`/`duplicate` (I1)                        |
+| T-13 | ExUnit                              | command name not on `PATH`                        | `new/2` fails with "command not found"; nothing spawned          |
+| T-14 | ExUnit, real OS process             | child env inspected                               | exactly `PATH`, `VF_MACHINE`, `VF_VERSION`, `VF_TRANSPORT_BATCH` |
 
 T-1 to T-14 describe the adapter for when it is built (see Gaps). StreamData, used by T-12, is test-only and optional (ADR-E09).
 
