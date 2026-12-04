@@ -42,8 +42,6 @@ defmodule Vf.Main do
   # A spool that cannot be opened exits 75, and the message names its path (C04 I4).
   @spool_failed 75
 
-  @stubs ~w()
-
   # Refused by design, not stubs (ADR-E11): the refusal names them "not available yet".
   @refused ~w(push finish)
 
@@ -88,12 +86,8 @@ defmodule Vf.Main do
   @policy_verbs ~w(list get set add unset)
 
   # The usage of each command, by the name `usage_name/1` gives it: a usage line, then one line of
-  # purpose. `debug` answers for its one form, so `debug event` is the name. The stubs and the refused
+  # purpose. `debug` answers for its one form, so `debug event` is the name. The refused
   # commands are answered with their usage too, and their purpose line says they are not built.
-  @stub_usages for name <- @stubs,
-                   into: %{},
-                   do: {name, "usage: vf #{name}\n  #{@descriptions[name]} (not built yet)\n"}
-
   @refused_usages for name <- @refused,
                       into: %{},
                       do:
@@ -158,7 +152,7 @@ defmodule Vf.Main do
       "usage: vf publish TAG\n  upload the files of dist/ to the forge release of TAG\n"
   }
 
-  @usages Map.merge(@built_usages, Map.merge(@stub_usages, @refused_usages))
+  @usages Map.merge(@built_usages, @refused_usages)
 
   @doc """
   Runs `vf` with the arguments `argv` in the directory `cwd` and the environment `env`.
@@ -227,9 +221,6 @@ defmodule Vf.Main do
   defp dispatch(["tag", "--check"] = argv, cwd, env), do: run_pipeline(Tag, argv, cwd, env)
   defp dispatch(["tag" | _] = argv, _cwd, _env), do: Tag.refuse(argv)
   defp dispatch(["test" | _] = argv, cwd, env), do: run_pipeline(Vf.Quality.Test, argv, cwd, env)
-
-  defp dispatch([command | _args], _cwd, _env) when command in @stubs,
-    do: {2, "", "vf #{command}: not available in this build\n"}
 
   defp dispatch([command | _args], _cwd, _env) when command in @refused,
     do: {2, "", "vf #{command}: not available yet\n"}
@@ -410,8 +401,6 @@ defmodule Vf.Main do
 
     @usage <> "\ncommands:\n" <> Enum.join(lines)
   end
-
-  defp describe(command) when command in @stubs, do: @descriptions[command] <> " (not built yet)"
 
   defp describe(command) when command in @refused,
     do: @descriptions[command] <> " (not available yet)"

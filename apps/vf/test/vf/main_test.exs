@@ -9,14 +9,13 @@ defmodule Vf.MainTest do
   # routed (see the entry tests) and the two that are refused by design. `tag` is routed for
   # `--check` and refused otherwise, so it is not a stub.
   # Doctor, help and version are not stubs.
-  @stub_commands ~w()
 
   @refused_commands ~w(push finish)
 
   @pipeline_commands ~w(init clone start status log delete rename promote worktree completion add unstage commit git debug flush policy tag test rebase update sync integrate publish)
 
   @built ["doctor", "help", "overview", "shell-init", "version" | @pipeline_commands]
-  @commands Enum.sort(@built ++ @stub_commands ++ @refused_commands)
+  @commands Enum.sort(@built ++ @refused_commands)
 
   # Every routed command, by the arguments that name it: the pipeline commands with their subcommands, and
   # the stubs and the refused commands.
@@ -57,26 +56,12 @@ defmodule Vf.MainTest do
             ["tag"],
             ["tag", "--check"],
             ["test"]
-          ] ++ Enum.map(@stub_commands ++ @refused_commands, &[&1])
+          ] ++ Enum.map(@refused_commands, &[&1])
 
   # A PATH with no git: doctor stops at its first check, and nothing is probed.
   @env %{"PATH" => ""}
 
   defp cwd, do: File.cwd!()
-
-  describe "the commands that are not built" do
-    for command <- @stub_commands do
-      test "#{command} exits 2 with not-available, and nothing on stdout" do
-        assert Main.run([unquote(command)], cwd(), @env) ==
-                 {2, "", "vf #{unquote(command)}: not available in this build\n"}
-      end
-    end
-
-    test "the arguments after a stub command do not change its answer" do
-      assert Main.run(["integrate", "--anything"], cwd(), @env) ==
-               {2, "", "vf integrate: not available in this build\n"}
-    end
-  end
 
   describe "tag" do
     test "anything but --check, and no argument, is refused as not built yet, through the entry" do
@@ -144,15 +129,6 @@ defmodule Vf.MainTest do
     test "each stub is marked not built yet, and each built command is not" do
       {0, out, ""} = Main.run(["help"], cwd(), @env)
       lines = String.split(out, "\n")
-
-      for command <- @stub_commands do
-        assert Enum.any?(
-                 lines,
-                 &(String.starts_with?(&1, "  #{command} ") and
-                     String.ends_with?(&1, "(not built yet)"))
-               ),
-               command
-      end
 
       for command <- @refused_commands do
         assert Enum.any?(
