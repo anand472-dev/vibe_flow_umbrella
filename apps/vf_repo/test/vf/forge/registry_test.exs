@@ -9,7 +9,13 @@ defmodule Vf.Forge.RegistryTest do
     registry = Registry.with_defaults()
 
     assert registry.adapters == []
-    registry = registry |> Registry.register(GitHub) |> Registry.register(Vf.Forge.GitLab) |> Registry.register(GitHub)
+
+    registry =
+      registry
+      |> Registry.register(GitHub)
+      |> Registry.register(Vf.Forge.GitLab)
+      |> Registry.register(GitHub)
+
     assert registry.adapters == [GitHub, Vf.Forge.GitLab]
   end
 
@@ -31,10 +37,10 @@ defmodule Vf.Forge.RegistryTest do
   end
 
   test "the registered stub for the flavour is asked to open, and it refuses as not available" do
-    registry = Registry.register(Registry.with_defaults(), GitHub)
+    registry = Registry.register(Registry.with_defaults(), Vf.Forge.GitLab)
 
-    assert Registry.open(registry, "git@github.com:o/n.git", :api, @secret) ==
-             {:error, {:not_available, "the github adapter is not built in this build"}}
+    assert Registry.open(registry, "git@gitlab.com:o/n.git", :api, @secret) ==
+             {:error, {:not_available, "the gitlab adapter is not built in this build"}}
   end
 
   test "the policy hint decides the flavour, and a hint with no adapter is unsupported" do
@@ -59,12 +65,16 @@ defmodule Vf.Forge.RegistryTest do
   test "a remote that does not parse is a usage error from the registry" do
     registry = Registry.register(Registry.with_defaults(), GitHub)
 
-    assert {:error, {:usage, _}} = Registry.open(registry, "https://github.com/onlyone", :api, @secret)
+    assert {:error, {:usage, _}} =
+             Registry.open(registry, "https://github.com/onlyone", :api, @secret)
   end
 
   test "put_hint takes nil or a known flavour" do
     assert Registry.put_hint(Registry.with_defaults(), nil).hint == nil
-    assert_raise FunctionClauseError, fn -> Registry.put_hint(Registry.with_defaults(), Process.get(:hint, :codeberg)) end
+
+    assert_raise FunctionClauseError, fn ->
+      Registry.put_hint(Registry.with_defaults(), Process.get(:hint, :codeberg))
+    end
   end
 
   # FG-5: inspect and JSON encoding of a secret source show no value (F-I3).

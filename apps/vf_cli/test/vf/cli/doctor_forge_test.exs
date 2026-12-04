@@ -4,7 +4,7 @@ defmodule Vf.CLI.Doctor.ForgeTest do
   import Vf.CLI.TestSupport
 
   alias Vf.CLI.{Doctor, FakeForge}
-  alias Vf.Forge.{GitHub, Registry}
+  alias Vf.Forge.Registry
 
   @token "tok-SECRET-value"
 
@@ -24,12 +24,16 @@ defmodule Vf.CLI.Doctor.ForgeTest do
 
   describe "a remote that is not a forge" do
     test "a host that no flavour names has no forge lines" do
-      assert {0, report} = Doctor.run(repo("https://forge.example.org/o/n"), env(bin(%{"git" => :git})))
+      assert {0, report} =
+               Doctor.run(repo("https://forge.example.org/o/n"), env(bin(%{"git" => :git})))
+
       refute report =~ "forge"
     end
 
     test "a remote that does not parse has no forge lines" do
-      assert {0, report} = Doctor.run(repo("https://github.com/onlyone"), env(bin(%{"git" => :git})))
+      assert {0, report} =
+               Doctor.run(repo("https://github.com/onlyone"), env(bin(%{"git" => :git})))
+
       refute report =~ "forge"
     end
 
@@ -51,23 +55,33 @@ defmodule Vf.CLI.Doctor.ForgeTest do
   test "no adapter registered for the flavour is a WARN" do
     ctx = forge_repo()
 
-    assert {0, report} = Doctor.run(ctx.root, env(bin(%{"git" => :git}), ctx.policy), registry: Registry.with_defaults())
+    assert {0, report} =
+             Doctor.run(ctx.root, env(bin(%{"git" => :git}), ctx.policy),
+               registry: Registry.with_defaults()
+             )
+
     assert report =~ "WARN forge github.com: no github adapter is registered; not checked"
   end
 
   test "a stub adapter is a WARN and nothing else is checked for it" do
-    ctx = forge_repo()
-    stubbed = Registry.register(Registry.with_defaults(), GitHub)
+    ctx = forge_repo(%{}, "git@gitlab.com:o/n.git")
+    stubbed = Registry.register(Registry.with_defaults(), Vf.Forge.GitLab)
 
-    assert {0, report} = Doctor.run(ctx.root, env(bin(%{"git" => :git}), ctx.policy), registry: stubbed)
-    assert report =~ "WARN forge github.com: the github adapter is not built in this build; not checked"
+    assert {0, report} =
+             Doctor.run(ctx.root, env(bin(%{"git" => :git}), ctx.policy), registry: stubbed)
+
+    assert report =~
+             "WARN forge gitlab.com: the gitlab adapter is not built in this build; not checked"
+
     refute report =~ "token"
   end
 
   test "an adapter that cannot open the repository is a FAIL" do
     ctx = forge_repo(%{}, "git@github.com:broken/n.git")
 
-    assert {1, report} = Doctor.run(ctx.root, env(bin(%{"git" => :git}), ctx.policy), registry: registry())
+    assert {1, report} =
+             Doctor.run(ctx.root, env(bin(%{"git" => :git}), ctx.policy), registry: registry())
+
     assert report =~ "FAIL forge github.com: cannot open"
   end
 
@@ -78,7 +92,9 @@ defmodule Vf.CLI.Doctor.ForgeTest do
 
     test "with no token, the variable named by forge.token_env is a FAIL", %{ctx: ctx} do
       assert {1, report} = run(ctx, %{}, [])
-      assert report =~ "FAIL VF_FORGE_TOKEN is not set; the api transport for github.com needs a token"
+
+      assert report =~
+               "FAIL VF_FORGE_TOKEN is not set; the api transport for github.com needs a token"
     end
 
     test "an empty token is not set", %{ctx: ctx} do
@@ -97,7 +113,9 @@ defmodule Vf.CLI.Doctor.ForgeTest do
       assert report =~ "PASS forge github.com accepts the token (auth probe)"
     end
 
-    test "--probe with a refused token is a FAIL that names the variable and never the token", %{ctx: ctx} do
+    test "--probe with a refused token is a FAIL that names the variable and never the token", %{
+      ctx: ctx
+    } do
       assert {1, report} = run(ctx, %{"VF_FORGE_TOKEN" => "bad"}, probe: true)
       assert report =~ "FAIL forge github.com refused the token in VF_FORGE_TOKEN"
       refute report =~ "bad"
@@ -141,7 +159,9 @@ defmodule Vf.CLI.Doctor.ForgeTest do
       env = env(bin(%{"git" => :git}), ctx.policy)
 
       assert {0, report} = Doctor.run(ctx.root, env, registry: registry())
-      assert report =~ "WARN forge github.com: fakeforge is not on PATH; install fakeforge 1.2.0 or later"
+
+      assert report =~
+               "WARN forge github.com: fakeforge is not on PATH; install fakeforge 1.2.0 or later"
     end
 
     test "a forge CLI older than its minimum is a WARN" do

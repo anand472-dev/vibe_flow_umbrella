@@ -3,7 +3,8 @@ defmodule Vf.Forge.StubTest do
 
   alias Vf.Forge.{Capabilities, Forgejo, ForgeRepo, Gitea, GitHub, GitLab}
 
-  @stubs [Gitea, Forgejo, GitHub, GitLab]
+  # GitHub is built (Vf.Forge.GitHub), so it is not a stub.
+  @stubs [Gitea, Forgejo, GitLab]
 
   # IF-6: every forge stub returns {:error, {:not_available, _}} for each callback that can
   # return an error, and refuses to open a handle, so the process exits 2 (R2).
@@ -17,7 +18,9 @@ defmodule Vf.Forge.StubTest do
         protected_branches: fn -> stub.protected_branches(:state) end,
         create_pr: fn -> stub.create_pr(:state, "feature/x", "dev", "title") end,
         pr_state: fn -> stub.pr_state(:state, %{id: 1, source: "a", target: "b"}) end,
-        open: fn -> stub.open(%ForgeRepo{host: "h", owner: "o", name: "n"}, :api, {:env_var, "X"}) end
+        open: fn ->
+          stub.open(%ForgeRepo{host: "h", owner: "o", name: "n"}, :api, {:env_var, "X"})
+        end
       ]
 
       for {name, call} <- calls do
@@ -37,7 +40,12 @@ defmodule Vf.Forge.StubTest do
     for stub <- @stubs do
       assert stub.flavour(:state) == stub.flavour()
       assert stub.notes_fetch_refspec(:state) == "+refs/notes/vibeflow:refs/notes/vibeflow"
-      assert stub.capabilities(:state) == %Capabilities{releases: false, assets: false, protected_branches: false}
+
+      assert stub.capabilities(:state) == %Capabilities{
+               releases: false,
+               assets: false,
+               protected_branches: false
+             }
     end
   end
 
@@ -50,7 +58,9 @@ defmodule Vf.Forge.StubTest do
 
   test "IF-6: the auth probe refuses with not_available" do
     for stub <- @stubs do
-      assert stub.auth_probe(:state, "token") == {:error, {:not_available, "the #{stub.flavour()} adapter is not built in this build"}}
+      assert stub.auth_probe(:state, "token") ==
+               {:error,
+                {:not_available, "the #{stub.flavour()} adapter is not built in this build"}}
     end
   end
 

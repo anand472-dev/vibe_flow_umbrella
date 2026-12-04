@@ -11,7 +11,7 @@ defmodule Vf.Main do
       `{exit, stdout, stderr}`.
     * The pipeline commands `init`, `clone`, `start`, `status`, `log`, `delete`, `rename`, `promote`,
       `worktree`, `completion`, `add`, `unstage`, `git`, `debug event`, `flush`, `policy list`, `policy get` and
-      `tag --check` return the exit code alone. The pipeline prints its own output: the output of the
+      `tag --check`, `integrate` and `publish` return the exit code alone. The pipeline prints its own output: the output of the
       action on standard output whenever the action ran, and the failures and the config warnings on
       standard error. A test captures them with `ExUnit.CaptureIO`. `main/1` adds nothing to that output.
 
@@ -32,7 +32,8 @@ defmodule Vf.Main do
   alias Vf.CLI.Debug.Event, as: DebugEvent
   alias Vf.Composite.{Rebase, Sync, Update}
   alias Vf.Delivery.Flush
-  alias Vf.Flow.{Clone, Delete, Init, Log, Promote, Rename, Start, Status}
+  alias Vf.Flow.{Clone, Delete, Init, Integrate, Log, Promote, Rename, Start, Status}
+  alias Vf.Release.Publish
   alias Vf.Spool
   alias Vf.Spool.PathEnv
 
@@ -41,7 +42,7 @@ defmodule Vf.Main do
   # A spool that cannot be opened exits 75, and the message names its path (C04 I4).
   @spool_failed 75
 
-  @stubs ~w(integrate publish)
+  @stubs ~w()
 
   # Refused by design, not stubs (ADR-E11): the refusal names them "not available yet".
   @refused ~w(push finish)
@@ -63,9 +64,9 @@ defmodule Vf.Main do
     "sync" => "sync the long-running branches with their remote",
     "promote" => "promote a change to the next long-running branch",
     "delete" => "delete a topic branch and its worktree",
-    "integrate" => "integrate a topic branch into its target",
+    "integrate" => "open and check the review request of a topic branch",
     "overview" => "show the base and topic branches, with their parents and worktrees",
-    "publish" => "publish a release",
+    "publish" => "upload the dist/ files to the forge release of a tag",
     "rebase" => "rebase a topic branch onto its base",
     "rename" => "rename a topic branch",
     "update" => "update a topic branch from its base",
@@ -150,7 +151,11 @@ defmodule Vf.Main do
     "git" =>
       "usage: vf git <args>...\n  run git through vf, and record the call; push is not available yet\n",
     "flush" =>
-      "usage: vf flush [--background] [--retry-now]\n  deliver the queued events to the delivery sinks; --background is the kick's form, --retry-now clears the breakers\n"
+      "usage: vf flush [--background] [--retry-now]\n  deliver the queued events to the delivery sinks; --background is the kick's form, --retry-now clears the breakers\n",
+    "integrate" =>
+      "usage: vf integrate\n  open the review request of the topic branch on the forge, and read its approval; the local integration is not built yet\n",
+    "publish" =>
+      "usage: vf publish TAG\n  upload the files of dist/ to the forge release of TAG\n"
   }
 
   @usages Map.merge(@built_usages, Map.merge(@stub_usages, @refused_usages))
@@ -192,6 +197,8 @@ defmodule Vf.Main do
   defp dispatch(["completion" | _] = argv, cwd, env), do: run_pipeline(Completion, argv, cwd, env)
   defp dispatch(["add" | _] = argv, cwd, env), do: run_pipeline(Add, argv, cwd, env)
   defp dispatch(["unstage" | _] = argv, cwd, env), do: run_pipeline(Unstage, argv, cwd, env)
+  defp dispatch(["integrate" | _] = argv, cwd, env), do: run_pipeline(Integrate, argv, cwd, env)
+  defp dispatch(["publish" | _] = argv, cwd, env), do: run_pipeline(Publish, argv, cwd, env)
 
   defp dispatch(["commit" | _] = argv, cwd, env),
     do: run_pipeline(Vf.Commit.Action, argv, cwd, env)
