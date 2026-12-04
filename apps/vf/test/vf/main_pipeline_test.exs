@@ -645,9 +645,32 @@ defmodule Vf.MainPipelineTest do
 
       assert %{code: 75, out: "", err: err} = vf(["init"], repo, env)
 
-      assert err ==
-               "vf init: cannot open the spool at #{spool_dir(env)}: locked by another writer (#{lock})\n"
+      message =
+        "the writer lock #{lock} is held, so another vf run may be using the spool; " <>
+          "once no vf run is active, remove that file by hand with: rm '#{lock}'"
 
+      assert err == "vf init: cannot open the spool at #{spool_dir(env)}: #{message}\n"
+
+      assert branches(repo) == ["main"]
+    end
+
+    test "the lock message is one stderr line that quotes the remove command", %{
+      scratch: scratch,
+      env: env,
+      repo: repo
+    } do
+      env = Map.put(env, "VF_STATE_DIR", Path.join(scratch, "state it's"))
+      File.mkdir_p!(spool_dir(env))
+      lock = Path.join(spool_dir(env), "writer.lock")
+      File.write!(lock, "")
+
+      assert %{code: 75, out: "", err: err} = vf(["init"], repo, env)
+
+      assert [line] = String.split(err, "\n", trim: true)
+      assert err == line <> "\n"
+      assert line =~ lock
+      assert line =~ "another vf run may be using the spool"
+      assert line =~ "rm '" <> String.replace(lock, "'", ~S('\'')) <> "'"
       assert branches(repo) == ["main"]
     end
 
