@@ -11,6 +11,7 @@ defmodule Vf.Config do
   """
 
   alias Vf.Config.{Files, Fingerprint, Key, Loaded, Loader, Policy, SinkLoad, Sinks}
+  alias Vf.Git
 
   @type source :: Policy.source()
   @type value :: Key.value()
@@ -21,15 +22,17 @@ defmodule Vf.Config do
 
   @doc """
   Resolves the policy of a repository (design §7). `repo_root` is `nil` outside a
-  repository, and then only the defaults apply. Git is read through `Vf.Git.Wrapper`.
+  repository, and then only the defaults apply. Git is read through the backend that
+  `Vf.Git.impl(:wrapper)` returns, because the policy that selects a backend is not loaded yet.
   """
   @spec load(Path.t() | nil, Path.t(), %{String.t() => String.t()}) ::
           {:ok, Loaded.t()} | {:error, config_error()}
-  def load(repo_root, user_file, env), do: Loader.load(repo_root, user_file, env, Vf.Git.Wrapper)
+  def load(repo_root, user_file, env),
+    do: Loader.load(repo_root, user_file, env, Git.impl(:wrapper))
 
   @doc "Returns the namespace of a repository, from `.git/config` or the repository policy file."
   @spec namespace(Path.t(), %{String.t() => String.t()}) :: {:ok, String.t() | nil} | {:error, config_error()}
-  def namespace(repo_root, env \\ %{}), do: Loader.namespace(repo_root, env, Vf.Git.Wrapper)
+  def namespace(repo_root, env \\ %{}), do: Loader.namespace(repo_root, env, Git.impl(:wrapper))
 
   @doc """
   Returns the user file path (design A9). It is `$XDG_CONFIG_HOME/vibeflow.json` when

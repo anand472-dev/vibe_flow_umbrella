@@ -31,8 +31,13 @@ defmodule Vf.CLI.Doctor.Tools do
   The just check. It runs only when a recipe is named or a justfile exists. A missing just is
   `:missing` (exit 127). An unreadable version is a WARN.
   """
-  @spec just_checks(Path.t() | nil | :broken, Loaded.t() | nil, map()) :: [Vf.CLI.Doctor.check()]
+  @spec just_checks(Path.t() | nil | :broken, Loaded.t() | :failed | nil, map()) ::
+          [Vf.CLI.Doctor.check()]
   def just_checks(_location, nil, _env), do: []
+
+  def just_checks(_location, :failed, _env) do
+    [{:warn, "the just check could not run, because the policy did not load"}]
+  end
 
   def just_checks(location, %Loaded{policy: policy}, env) do
     if just_required?(location, policy) do
@@ -66,8 +71,13 @@ defmodule Vf.CLI.Doctor.Tools do
   with no adapter is a WARN. A stub, which refuses `build/1` with not_available, is a WARN too,
   and its PATH is not checked (design §5.1).
   """
-  @spec agent_checks(Loaded.t() | nil, map(), %{String.t() => module()}) :: [Vf.CLI.Doctor.check()]
+  @spec agent_checks(Loaded.t() | :failed | nil, map(), %{String.t() => module()}) ::
+          [Vf.CLI.Doctor.check()]
   def agent_checks(nil, _env, _agents), do: []
+
+  def agent_checks(:failed, _env, _agents) do
+    [{:warn, "the commit-message agent check could not run, because the policy did not load"}]
+  end
 
   def agent_checks(%Loaded{policy: policy}, env, agents) do
     case Config.value(policy, "commit.message.agent") do

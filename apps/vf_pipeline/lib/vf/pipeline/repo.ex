@@ -7,8 +7,8 @@ defmodule Vf.Pipeline.Repo do
   record is written, so an action that creates a branch is recorded under that branch.
   """
 
+  alias Vf.Git
   alias Vf.Git.Backend
-  alias Vf.Git.Wrapper
 
   @enforce_keys [:root, :handle, :backend]
   defstruct [:root, :handle, :backend]
@@ -18,7 +18,7 @@ defmodule Vf.Pipeline.Repo do
   @doc "Returns the root of the repository at or above `cwd`, or `nil` when `cwd` is not in one."
   @spec discover(Path.t(), Backend.env()) :: Path.t() | nil
   def discover(cwd, env) do
-    case Wrapper.root(Backend.handle(cwd, env)) do
+    case Git.impl(:wrapper).root(Backend.handle(cwd, env)) do
       {:ok, root} -> root
       {:error, _reason} -> nil
     end

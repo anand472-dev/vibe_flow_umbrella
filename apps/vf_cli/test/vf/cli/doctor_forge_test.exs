@@ -102,45 +102,38 @@ defmodule Vf.CLI.Doctor.ForgeTest do
       assert report =~ "FAIL VF_FORGE_TOKEN is not set"
     end
 
-    test "with a token, the variable is set and no probe is made without --probe", %{ctx: ctx} do
-      assert {0, report} = run(ctx, %{"VF_FORGE_TOKEN" => "bad"}, [])
+    test "with a token, the variable is set and the auth probe runs", %{ctx: ctx} do
+      assert {0, report} = run(ctx, %{"VF_FORGE_TOKEN" => "ok"}, [])
       assert report =~ "PASS VF_FORGE_TOKEN is set for github.com"
-      refute report =~ "auth probe"
-    end
-
-    test "--probe with an accepted token passes", %{ctx: ctx} do
-      assert {0, report} = run(ctx, %{"VF_FORGE_TOKEN" => "ok"}, probe: true)
       assert report =~ "PASS forge github.com accepts the token (auth probe)"
     end
 
-    test "--probe with a refused token is a FAIL that names the variable and never the token", %{
+    test "a refused token is a FAIL that carries the adapter's refusal, and never the token", %{
       ctx: ctx
     } do
-      assert {1, report} = run(ctx, %{"VF_FORGE_TOKEN" => "bad"}, probe: true)
-      assert report =~ "FAIL forge github.com refused the token in VF_FORGE_TOKEN"
+      assert {1, report} = run(ctx, %{"VF_FORGE_TOKEN" => "bad"}, [])
+      assert report =~ "FAIL forge github.com: refused"
       refute report =~ "bad"
     end
 
-    test "--probe with a transport failure is a FAIL with the adapter's message", %{ctx: ctx} do
-      assert {1, report} = run(ctx, %{"VF_FORGE_TOKEN" => "boom"}, probe: true)
+    test "a transport failure of the probe is a FAIL with the adapter's message", %{ctx: ctx} do
+      assert {1, report} = run(ctx, %{"VF_FORGE_TOKEN" => "boom"}, [])
       assert report =~ "FAIL forge github.com probe failed: the request timed out"
     end
 
-    test "--probe with a probe that is not built is a WARN", %{ctx: ctx} do
-      assert {0, report} = run(ctx, %{"VF_FORGE_TOKEN" => "stub"}, probe: true)
+    test "a probe that is not built is a WARN", %{ctx: ctx} do
+      assert {0, report} = run(ctx, %{"VF_FORGE_TOKEN" => "stub"}, [])
       assert report =~ "WARN forge github.com: the auth probe is not built in this build"
     end
 
-    test "--probe with no token makes no probe", %{ctx: ctx} do
-      assert {1, report} = run(ctx, %{}, probe: true)
+    test "with no token, no probe is made", %{ctx: ctx} do
+      assert {1, report} = run(ctx, %{}, [])
       refute report =~ "auth probe"
     end
 
     test "the token value is never printed, in any line", %{ctx: ctx} do
-      for opts <- [[], [probe: true]] do
-        assert {_code, report} = run(ctx, %{"VF_FORGE_TOKEN" => @token}, opts)
-        refute report =~ @token
-      end
+      assert {_code, report} = run(ctx, %{"VF_FORGE_TOKEN" => @token}, [])
+      refute report =~ @token
     end
   end
 
@@ -178,6 +171,15 @@ defmodule Vf.CLI.Doctor.ForgeTest do
 
       assert {0, report} = Doctor.run(ctx.root, env, registry: registry())
       assert report =~ "PASS forge github.com: fakeforge 1.2.0 (minimum 1.2.0)"
+      refute report =~ "VF_FORGE_TOKEN"
+    end
+
+    test "a token is probed through the api adapter, whatever the transport" do
+      ctx = forge_repo(%{"forge" => %{"transport" => "cli"}})
+
+      assert {0, report} = run(ctx, %{"VF_FORGE_TOKEN" => "ok"}, [])
+      assert report =~ "PASS forge github.com: fakeforge 1.2.0 (minimum 1.2.0)"
+      assert report =~ "PASS forge github.com accepts the token (auth probe)"
       refute report =~ "VF_FORGE_TOKEN"
     end
   end

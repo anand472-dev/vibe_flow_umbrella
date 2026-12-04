@@ -87,6 +87,6 @@ Both lists match the `mix.exs` files. Every runtime dependency in `apps/vf_quali
 
 ## 9. Not built and known gaps
 
-- `Vf.Exec` does not read the interrupt flag of `Vf.Interrupt` (`apps/vf/lib/vf/interrupt.ex`), and `apps/vf_git/lib/vf/exec.ex` has no reference to it. An interrupt therefore does not end a running recipe. The design says a child is killed when `Vf.Interrupt` fires ([ARCHITECTURE.md](ARCHITECTURE.md), the `Vf.Exec` entry), and [ADR-E17](DECISIONS.md) records the same gap (amended 2026-12-04).
+- `Vf.Exec` reads no interrupt, and `apps/vf_git/lib/vf/exec.ex` has no reference to one. An interrupt therefore does not end a running recipe. [ADR-E17](DECISIONS.md) records the gap (amended 2026-12-04).
 - A recipe has no timeout shorter than one day (`@recipe_timeout` in `test.ex`), so a hung recipe holds the gate until it exits. Other callers of `Vf.Exec` get its 30-second default.
 - `Vf.Exec.run/3` returns a recipe's output whole, after the process exits, so a long recipe shows no output until it ends.
