@@ -4,7 +4,7 @@ This folder is the index of the project's documents. It holds no design text of 
 
 ## Where documents go
 
-- **Design documents** go in `design/`, flat, one level deep. The file for an app is `design/<app>.md`, for example `design/vf_config.md`. Cross-cutting documents such as `ARCHITECTURE.md` and `DECISIONS.md` sit at the same level.
+- **Design documents** go in `design/`, flat, one level deep. The file for an app is `design/<app>.md`, for example `design/vf_config.md`. Cross-cutting documents such as `ARCHITECTURE.md` and `DECISIONS.md` sit at the same level. Every app document follows [the design template](design-template.md).
 - **Changelog**: `CHANGELOG.md` at the repository root. See [the changelog format](#changelogmd) below.
 - **Overview**: `README.md` at the repository root.
 
