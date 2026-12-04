@@ -4,6 +4,7 @@ Each change writes its entry in its own PR, before merge. The release version is
 
 ## Unreleased
 
+- patch: when a write finds the spool's writer lock held, `vf` exits 75 and names the lock file's full path, says that another vf run may be using the spool, and gives the `rm` command that removes the file by hand once no vf run is active. The message is one stderr line, quoted for a POSIX shell.
 - minor: `vf_delivery` (C05) is added: the `otlp` and `transporter` file sinks, the flush pass (events delivered in spool order from a per-sink cursor, with a claim lease, a breaker after five refusals in a row, and a refused batch left in the spool), the flush kick that starts `vf flush --background` detached when events are due, and `vf flush` as a pipeline action that records no event. `vf` routes `flush` (`--background`, `--retry-now`) and kicks the background flush after each recorded run. Not built: backlog lines, the doctor's delivery lines, `--sink`, pruning, the file-sink lock, and the HTTP and WakaTime sinks.
 - minor: `vf doctor` runs the tool, repository, policy, delivery and forge checks, one PASS, WARN or FAIL line each. `Vf.Config.value/2` is added, and a transporter sink needs a `command` argv list. `Vf.Forge.Registry.lookup/2` is added, and the forge stubs gain `cli/0` and `auth_probe/2`.
 - patch: the grilled decisions are recorded in `design/ARCHITECTURE.md` and `design/DECISIONS.md`: `vf` owns `Vf.Application`, the changelog and the test-mock app are added, and ADR-E06 is deferred.

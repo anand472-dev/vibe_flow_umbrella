@@ -351,7 +351,13 @@ defmodule Vf.Main do
   end
 
   defp describe_spool_error({:unwritable, _dir, reason}), do: reason
-  defp describe_spool_error({:locked, lock}), do: "locked by another writer (#{lock})"
+  # The path is quoted for a POSIX shell, so a space or a quote in it is removed as named.
+  defp describe_spool_error({:locked, lock}) do
+    quoted = "'" <> String.replace(lock, "'", "'\\''") <> "'"
+
+    "the writer lock #{lock} is held, so another vf run may be using the spool; " <>
+      "once no vf run is active, remove that file by hand with: rm #{quoted}"
+  end
 
   defp describe_spool_error({:newer, found, supported}),
     do: "written by a newer vf (schema #{found}, this vf supports #{supported})"
