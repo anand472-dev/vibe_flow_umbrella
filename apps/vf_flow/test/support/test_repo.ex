@@ -258,7 +258,9 @@ defmodule Vf.Flow.TestRepo do
   defp build_rich_once do
     case :persistent_term.get(@rich_key, nil) do
       nil ->
-        path = build_rich()
+        # The build runs in its own process. Its `vf init` sends a batch to the process that runs it, and
+        # that batch must not reach the test that happened to build the template first.
+        path = Task.async(&build_rich/0) |> Task.await(:infinity)
         :persistent_term.put(@rich_key, path)
         path
 

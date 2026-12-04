@@ -4,7 +4,7 @@ defmodule Vf.Flow.Integrate do
   topic branch that is checked out, into the branch the topic type integrates into, and it reads the
   request's approval.
 
-  This build runs the first steps of the integration sequence, and no others:
+  This build runs the integration sequence up to the changelog:
 
     1. preflight: no argument, a topic branch of the flow checked out, the transport of `integrate`
        is `api` (`forge.transport.integrate`, through `Vf.Forge.Access`), and the forge of `origin`
@@ -13,9 +13,11 @@ defmodule Vf.Flow.Integrate do
        The quality gate command (C08) is not built, so the attestation is the record the gate leaves.
     3. the review request: the open request of the topic into its target, or a new one (`create_pr/4`).
     4. the approval: `pr_state/2`. A request that is not approved exits 1 and says so.
+    5. to 6. the local integration and the cleanup, for an approved request (`Vf.Flow.Integrate.Local`):
+       the topic is fast-forwarded into its target, the target is pushed to `origin`, and the topic's
+       remote and local branches, its worktree and its keys are removed.
 
-  The local integration, the push, the cleanup and the changelog (steps 5 to 7) are not built in this
-  build, so an approved request is refused with exit 2 and nothing moves. The forge never merges
+  The changelog and the bump record (step 7) are not built in this build. The forge never merges
   (D-integrate-local).
   """
 
@@ -23,6 +25,7 @@ defmodule Vf.Flow.Integrate do
 
   alias Vf.Config
   alias Vf.Flow.{FlowConfig, FlowError, Store, TopicType}
+  alias Vf.Flow.Integrate.Local
   alias Vf.Forge
   alias Vf.Forge.{Access, GitHub, Registry, Wrapper}
   alias Vf.Ledger
@@ -56,9 +59,14 @@ defmodule Vf.Flow.Integrate do
          {:ok, head} <- Store.head_commit(repo),
          :ok <- gate(repo, head),
          {:ok, request, pr_state} <- review(repo, policy, topic) do
-      verdict(cx, topic, request, pr_state)
+      outcome(cx, repo, topic, head, request, pr_state)
     end
   end
+
+  defp outcome(cx, repo, topic, head, _request, :approved), do: Local.run(cx, repo, topic, head)
+
+  defp outcome(cx, _repo, topic, _head, request, pr_state),
+    do: verdict(cx, topic, request, pr_state)
 
   defp no_arguments([_name]), do: :ok
   defp no_arguments(_argv), do: {:error, FlowError.usage("integrate takes no arguments")}
@@ -156,9 +164,9 @@ defmodule Vf.Flow.Integrate do
   defp title(topic), do: "vf integrate #{topic.branch}"
 
   @doc """
-  Returns the result of the action for the state of its review request: an approved request is
-  refused, a closed one is refused, and any other state waits for the forge (exit 1, blocked). This
-  is a pure function of its arguments.
+  Returns the result of the action for a review request that is not approved: a closed one is refused,
+  and any other state waits for the forge (exit 1, blocked). An approved request is integrated by
+  `Vf.Flow.Integrate.Local`, not here. This is a pure function of its arguments.
   """
   @spec verdict(
           Cx.t(),
@@ -167,12 +175,6 @@ defmodule Vf.Flow.Integrate do
           Forge.pr_state()
         ) ::
           {:ok, Vf.Pipeline.Action.act_outcome(), Cx.t()} | {:error, {atom(), String.t()}}
-  def verdict(_cx, _topic, request, :approved) do
-    {:error,
-     {:not_available,
-      "review request #{request.id} is approved; the local integration is not built in this build"}}
-  end
-
   def verdict(_cx, _topic, request, :closed) do
     {:error, {:refused, "review request #{request.id} is closed: open a new one on the forge"}}
   end

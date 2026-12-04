@@ -147,7 +147,7 @@ defmodule Vf.Main do
     "flush" =>
       "usage: vf flush [--background] [--retry-now]\n  deliver the queued events to the delivery sinks; --background is the kick's form, --retry-now clears the breakers\n",
     "integrate" =>
-      "usage: vf integrate\n  open the review request of the topic branch on the forge, and read its approval; the local integration is not built yet\n",
+      "usage: vf integrate\n  open the review request of the topic branch on the forge, read its approval, and on approval merge the topic into its base, push the base and clean up the topic; the changelog is not built yet\n",
     "publish" =>
       "usage: vf publish TAG\n  upload the files of dist/ to the forge release of TAG\n"
   }
