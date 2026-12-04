@@ -19,7 +19,7 @@ defmodule Vf.Forge.StubTest do
         create_pr: fn -> stub.create_pr(:state, "feature/x", "dev", "title") end,
         pr_state: fn -> stub.pr_state(:state, %{id: 1, source: "a", target: "b"}) end,
         open: fn ->
-          stub.open(%ForgeRepo{host: "h", owner: "o", name: "n"}, :api, {:env_var, "X"})
+          stub.open(%ForgeRepo{host: "h", owner: "o", name: "n"}, :api, "token", [])
         end
       ]
 

@@ -103,12 +103,12 @@ Each function returns a tagged result. The flavour adapter wraps it in its behav
 - `Vf.Forge.Registry` is a plain struct with `adapters` (in registration order) and `hint` (the `forge.flavour` policy value, as a flavour atom or `nil`).
 - `with_defaults/0` is empty. `register/2` adds an adapter once. `put_hint/2` sets the hint.
 - `open/4` parses the remote, detects its flavour with the hint, and calls the adapter for that flavour. A flavour with no adapter, including an unknown host, is `{:error, {:unsupported, _}}` (F-I2, FG-6).
-- An adapter's plain contract is `flavour/0` and `open/3`.
+- An adapter's plain contract is `flavour/0` and `open/4`.
 
 ### 8.2 Stubs (ADR-E11, IF-6)
 
 - `use Vf.Forge.Stub, flavour: f` defines an adapter in the module that uses it. `Vf.Forge.Gitea`, `Vf.Forge.Forgejo`, `Vf.Forge.GitHub` and `Vf.Forge.GitLab` are the four forge stubs.
-- Every callback that can return an error returns `{:error, {:not_available, "the <flavour> adapter is not built in this build"}}`. `open/3` refuses in the same way, so a stub never makes a handle.
+- Every callback that can return an error returns `{:error, {:not_available, "the <flavour> adapter is not built in this build"}}`. `open/4` refuses in the same way, so a stub never makes a handle.
 - Callbacks with no error in their type return values that are true for any build: `flavour/1` the flavour, `notes_fetch_refspec/1` the refspec, `capabilities/1` all false.
 - `repo/1` has no error to return, and a stub never makes a handle to read from, so it raises (D-stub-repo).
 
@@ -118,7 +118,7 @@ The in-memory `Vf.Forge.Fake` (test support) implements the whole behaviour and 
 
 | Case | Status |
 |---|---|
-| FG-5 | done: a secret source shows its name, and it cannot be JSON-encoded |
+| FG-5 | done: a handle shows no token, and its state cannot be JSON-encoded |
 | FG-6 | done: the registry refuses a flavour with no adapter as `unsupported` |
 | FG-7 | done: `release_exists` after `create_release` is true |
 | FG-8 | done: a second upload of the same asset name replaces the first, and both return `{:ok, :ok}` (D-upload-replace) |

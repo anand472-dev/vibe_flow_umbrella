@@ -12,11 +12,14 @@ defmodule Vf.CLI.Doctor.Forge do
   alias Vf.Forge.{Registry, Wrapper}
 
   @doc "The forge checks for the repository at `location`. Nothing is checked without a loaded policy."
-  @spec checks(Path.t() | nil | :broken, Loaded.t() | nil, map(), keyword()) :: [Vf.CLI.Doctor.check()]
+  @spec checks(Path.t() | nil | :broken, Loaded.t() | nil, map(), keyword()) :: [
+          Vf.CLI.Doctor.check()
+        ]
   def checks(location, %Loaded{policy: policy}, env, opts) when is_binary(location) do
     hint = hint(policy)
 
-    with {:ok, url} <- Wrapper.remote_url(%{path: location, remote: "origin", hint: hint, env: env}),
+    with {:ok, url} <-
+           Wrapper.remote_url(%{path: location, remote: "origin", hint: hint, env: env}),
          {:ok, flavour} when is_atom(flavour) <- Forge.detect(url, hint),
          {:ok, repo} <- Forge.parse_remote(url) do
       forge_lines(repo, flavour, policy, env, opts)
@@ -55,9 +58,12 @@ defmodule Vf.CLI.Doctor.Forge do
   # The adapter's open is local: it makes no request. A stub refuses it, so a stub is
   # recognised here, and every other check of this forge is skipped (D-doctor-stub).
   defp adapter_lines(adapter, repo, flavour, policy, env, token_env, opts) do
-    case adapter.open(repo, :api, {:env_var, token_env}) do
+    case adapter.open(repo, :api, token_value(env, token_env), token_env: token_env) do
       {:error, {:not_available, _message}} ->
-        [{:warn, "forge #{repo.host}: the #{flavour} adapter is not built in this build; not checked"}]
+        [
+          {:warn,
+           "forge #{repo.host}: the #{flavour} adapter is not built in this build; not checked"}
+        ]
 
       {:error, {_kind, message}} ->
         [{:fail, "forge #{repo.host}: #{message}"}]
@@ -71,7 +77,10 @@ defmodule Vf.CLI.Doctor.Forge do
   end
 
   defp transport_lines(:cli, adapter, repo, _token_env, env), do: cli_lines(adapter, repo, env)
-  defp transport_lines(:api, _adapter, repo, token_env, env), do: token_lines(repo, token_env, env)
+
+  defp transport_lines(:api, _adapter, repo, token_env, env),
+    do: token_lines(repo, token_env, env)
+
   defp transport_lines(:wrapper, _adapter, _repo, _token_env, _env), do: []
 
   # The forge CLI is on PATH, and at least its minimum version. Missing or old is a WARN in
@@ -81,18 +90,29 @@ defmodule Vf.CLI.Doctor.Forge do
 
     case Tools.on_path(binary, env) do
       nil ->
-        [{:warn, "forge #{repo.host}: #{binary} is not on PATH; install #{binary} #{minimum} or later"}]
+        [
+          {:warn,
+           "forge #{repo.host}: #{binary} is not on PATH; install #{binary} #{minimum} or later"}
+        ]
 
       path ->
-        {status, text} = Tools.version_check(binary, path, ~r/(\d+\.\d+(?:\.\d+)?)/, minimum, older: :warn, unreadable: :warn)
+        {status, text} =
+          Tools.version_check(binary, path, ~r/(\d+\.\d+(?:\.\d+)?)/, minimum,
+            older: :warn,
+            unreadable: :warn
+          )
+
         [{status, "forge #{repo.host}: #{text}"}]
     end
   end
 
   defp token_lines(repo, token_env, env) do
     case token_value(env, token_env) do
-      nil -> [{:fail, "#{token_env} is not set; the api transport for #{repo.host} needs a token"}]
-      _token -> [{:pass, "#{token_env} is set for #{repo.host}"}]
+      nil ->
+        [{:fail, "#{token_env} is not set; the api transport for #{repo.host} needs a token"}]
+
+      _token ->
+        [{:pass, "#{token_env} is set for #{repo.host}"}]
     end
   end
 

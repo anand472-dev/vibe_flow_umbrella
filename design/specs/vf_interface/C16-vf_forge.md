@@ -29,7 +29,6 @@ R1-forge-release (behaviour half), S5-publish (forge part), F-FORGE-DETECT.
 defmodule Vf.Forge do
   @type flavour :: :gitea | :forgejo | :github | :gitlab | {:unknown, host :: String.t()}
   @type transport :: :cli | :api                # policy: forge.transport, default :cli
-  @type secret_source :: {:env_var, name :: String.t()} | {:keychain, name :: String.t()}   # holds the source, never the value
   @type forge_error :: {:auth | :unsupported | :usage | :transport | :not_available, message :: String.t()}
   @type release_ref :: map()                    # ReleaseRef: its fields are not given in the Rust spec (Review findings)
   @type handle :: {adapter :: module(), state :: term()}   # the adapter module and its state
@@ -60,7 +59,7 @@ end
 
 # Plain module contract, exported by each adapter module (ARCHITECTURE §3 rule, not a behaviour):
 #   @spec flavour() :: Vf.Forge.flavour()
-#   @spec open(Vf.Forge.ForgeRepo.t(), Vf.Forge.transport(), Vf.Forge.secret_source()) ::
+#   @spec open(Vf.Forge.ForgeRepo.t(), Vf.Forge.transport(), String.t() | nil, keyword()) ::
 #           {:ok, Vf.Forge.handle()} | {:error, Vf.Forge.forge_error()}
 
 defmodule Vf.Forge.Registry do
@@ -68,7 +67,7 @@ defmodule Vf.Forge.Registry do
   @type t :: %__MODULE__{adapters: [module()]}
   @spec with_defaults() :: t()                   # empty (D19)
   @spec register(t(), module()) :: t()
-  @spec open(t(), remote_url :: String.t(), Vf.Forge.transport(), Vf.Forge.secret_source()) ::
+  @spec open(t(), remote_url :: String.t(), Vf.Forge.transport(), String.t() | nil, keyword()) ::
           {:ok, Vf.Forge.handle()} | {:error, Vf.Forge.forge_error()}
 end
 ```
@@ -78,7 +77,7 @@ end
 - `detect` order: policy key `forge.flavour`, then known hosts (`github.com`, `gitlab.com`, `codeberg.org` is Forgejo), then `{:unknown, host}`. `{:unknown, host}` gets only git-level operations; release and asset calls return `{:error, {:unsupported, message}}`.
 - `Vf.Forge.Registry.with_defaults/0` is an empty registry (D19). In the Rust build this is forced by a crate cycle: the forge crate cannot name the adapters, which depend on it. `vf_cli` registers each adapter with `Vf.Forge.Registry.register/2`. The reason does not hold in Elixir if the adapters sit in `vf_repo` (Review findings).
 - Transport: `forge.transport = "cli" | "api"` (default `cli`). Each adapter implements both.
-- Token source, in order: `forge.token_env` (default `VF_FORGE_TOKEN`), then keychain `vibeflow/<host>` (planned, K1). The value is never stored in an event, log, message, `inspect` output or serialised form.
+- Token source: `forge.token_env` (default `VF_FORGE_TOKEN`), read by the caller, which passes the value to the adapter; the adapter reads no environment. The value is never stored in an event, log, message, `inspect` output or serialised form.
 - The CLI transport starts its child through `Vf.Exec` and gives the token to that one child process through its CLI env var (`GH_TOKEN`, `GITLAB_TOKEN`, `TEA_TOKEN`), never on argv (NFR-E4).
 - `notes_fetch_refspec` is the same for every flavour (git-level).
 
@@ -108,7 +107,7 @@ Each adapter runs the conformance tests (a shared ExUnit module, the Rust confor
 | FG-2 | ExUnit                             | `detect` known hosts                                               | GitHub, GitLab, Forgejo (codeberg)                                                     |
 | FG-3 | ExUnit                             | `detect` with policy override                                      | override wins                                                                          |
 | FG-4 | ExUnit                             | unknown host, no override                                          | `{:unknown, host}`, capabilities all false                                             |
-| FG-5 | ExUnit                             | `SecretSource` `inspect` and JSON encoding                         | no value leaked (I3)                                                                   |
+| FG-5 | ExUnit                             | `inspect` and JSON encoding of a handle that holds a token        | no value leaked (I3)                                                                   |
 | FG-6 | ExUnit                             | `Vf.Forge.Registry.open/4` with no factory for the flavour         | `{:error, {:unsupported, message}}` (I2)                                               |
 | FG-7 | conformance (shared ExUnit module) | `release_exists` after `create_release`                            | `{:ok, true}`, every adapter and the fake                                              |
 | FG-8 | conformance (shared ExUnit module) | `upload_asset` re-upload of the same name                          | identical defined behaviour                                                            |
@@ -145,7 +144,7 @@ Merge requests, webhooks, forge-side squash (V1), keychain storage (K1, planned)
 - Rust `trait ForgeFactory` becomes a plain module contract, not a behaviour, as ARCHITECTURE §3 requires for traits it does not list. No ADR-E number covers this choice (Review findings). `open` returns `{:ok, handle} | {:error, _}` so that a stub can refuse (ADR-E11).
 - `Result<T, ForgeError>` becomes `{:ok, T} | {:error, forge_error}`. Variant names are kept as tagged tuples; `Result<(), E>` becomes `{:ok, :ok}` (ADR-E12; no ADR-E number covers the error shape, Review findings).
 - `enum Flavour` and `enum Transport` become atoms; `Unknown(String)` becomes `{:unknown, host}` (ADR-E12).
-- `SecretSource` variants become `{:env_var, name}` and `{:keychain, name}`. Derived Debug and Serialize become `inspect` and JSON encoding, both of which must not show the value (I3; ADR-E02).
+- `SecretSource` is not carried: the caller passes the token value. Derived Debug and Serialize become `inspect` and JSON encoding, both of which must not show the value (I3; ADR-E02).
 - `Option<Flavour>` becomes `flavour() | nil`; `Vec<String>` becomes a list (ADR-E12).
 - Structs `ForgeRepo` and `Capabilities` become `Vf.Forge.ForgeRepo` and `Vf.Forge.Capabilities` (ADR-E12).
 - `Registry` becomes `Vf.Forge.Registry`, a struct that holds adapter modules; `with_defaults` stays empty (D19; ADR-E12).

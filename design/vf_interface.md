@@ -207,7 +207,6 @@ The planned callbacks that C15 answers with a built callback (`root`, `head_bran
 defmodule Vf.Forge do
   @type flavour :: :gitea | :forgejo | :github | :gitlab | {:unknown, host :: String.t()}
   @type transport :: :cli | :api
-  @type secret_source :: {:env_var, name :: String.t()} | {:keychain, name :: String.t()}
   @type forge_error ::
           {:auth | :unsupported | :usage | :transport | :not_available, message :: String.t()}
   @type release_ref :: %{id: term(), tag: String.t()}   # D-release-ref
@@ -264,13 +263,13 @@ end
 Each adapter module exports, as a plain contract and not a callback:
 
 - `flavour/0`: the flavour the adapter serves.
-- `open(forge_repo, transport, secret_source)`: `{:ok, handle}` or `{:error, forge_error()}`.
+- `open(forge_repo, transport, token, options)`: `{:ok, handle}` or `{:error, forge_error()}`. The token is the value the caller read from its variable, or `nil`. `options` takes `:token_env`, the name of that variable.
 
 The registry is a plain module with a struct that holds adapter modules in registration order:
 
 - `with_defaults/0` returns an empty registry. The adapters are registered by the CLI app.
 - `register/2` adds an adapter module.
-- `open/4` takes the remote URL, the transport and the secret source. It finds the adapter for the detected flavour and calls its `open/3`. With no adapter for the flavour it returns `{:error, {:unsupported, message}}`.
+- `open/4` takes the remote URL, the transport, the token value and the options. It finds the adapter for the detected flavour and calls its `open/4`. With no adapter for the flavour it returns `{:error, {:unsupported, message}}`.
 
 ### 5.4 Flavours and detection
 
@@ -308,12 +307,11 @@ An `{:unknown, host}` flavour has only git-level operations. Its capabilities ar
 
 ### 5.7 Token source
 
-Sources in order:
+The caller reads the token from the variable that `forge.token_env` names, and passes its value to the adapter. The adapter reads no environment.
 
-1. `forge.token_env`, a variable name matching `[A-Za-z_][A-Za-z0-9_]*`. The default is `VF_FORGE_TOKEN`. Any other value is invalid.
-2. A keychain entry `vibeflow/<host>`. This is not in this build.
+- `forge.token_env`, a variable name matching `[A-Za-z_][A-Za-z0-9_]*`. The default is `VF_FORGE_TOKEN`. Any other value is invalid.
 
-With the `api` transport and no token source, the doctor check fails and names the variable (AD-11).
+With the `api` transport and no token set, the doctor check fails and names the variable (AD-11).
 
 ### 5.8 Timeouts and retries
 
@@ -357,7 +355,7 @@ Behaviour cases:
 | FG-2 | ExUnit | `detect` known hosts | GitHub, GitLab, Forgejo (`codeberg.org`) |
 | FG-3 | ExUnit | `detect` with a policy override | override wins |
 | FG-4 | ExUnit | unknown host, no override | `{:unknown, host}`; capabilities all false |
-| FG-5 | ExUnit | `inspect` and JSON encoding of a `secret_source` | no value shown (F-I3) |
+| FG-5 | ExUnit | `inspect` and JSON encoding of a handle that holds a token | no token shown (F-I3) |
 | FG-6 | ExUnit | `open/4` with no adapter for the flavour | `{:error, {:unsupported, message}}` (F-I2) |
 | FG-7 | conformance | `release_exists` after `create_release` | `{:ok, true}` |
 | FG-8 | conformance | `upload_asset` of the same name twice | identical defined behaviour |
@@ -752,7 +750,7 @@ Plugin traffic never reaches vf. Editor plugins talk to the transporter.
 - The forge adapters, the commit-agent adapters and the transporter's live adapter are stubs in this build. Each exits 2 with not-available.
 - `forge.sshAlias` is not supported.
 - The spelling `codes` for a commit agent is not accepted. The value is `codex` (D-codex).
-- The keychain token source and the live transporter are not part of this design. Each is refused with exit 2 until it is built (R2). The planned git callbacks of §4.1 are built in vf_git (C15).
+- The live transporter is not part of this design. It is refused with exit 2 until it is built (R2). The planned git callbacks of §4.1 are built in vf_git (C15).
 
 ## 12. Decisions
 
@@ -826,7 +824,7 @@ These changes supersede the sections above where they differ. They are not edite
 
 - Section 1 excluded the plain functions `detect/2`, `parse_remote/1` and `flavour_from_name/1` from this app. That exclusion is withdrawn for these three functions. They are module functions of `Vf.Forge`, the same module as the behaviour, which is where C16 freezes them.
 - They are pure. They read no file, start no process, and call no other app (R5, IF-4). Every app that reads a remote gets the same answer from them (F-I1).
-- Not in this app: the adapter registry, `open/4`, each adapter's `flavour/0` and `open/3`, and the adapters themselves. These stay in `vf_repo`, as §5.3 and §2 already say.
+- Not in this app: the adapter registry, `open/4`, each adapter's `flavour/0` and `open/4`, and the adapters themselves. These stay in `vf_repo`, as §5.3 and §2 already say.
 
 ### 15.2 Signatures
 
