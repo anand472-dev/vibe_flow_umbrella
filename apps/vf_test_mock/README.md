@@ -1,25 +1,26 @@
 # vf_test_mock
 
-`vf_test_mock` holds the test-only doubles for the other apps, and nothing in it runs in production. Its one module, `Vf.TestMock.FakeTransporter`, implements the `Vf.Transport` behaviour from `vf_interface`. The term it builds says how it answers: accept, retry, unavailable or timeout, with per-item rejects. It starts no process. Status: test-only.
+Test-only doubles for the other apps. Nothing in it runs in production. `Vf.TestMock.FakeTransporter` implements the `Vf.Transport` behaviour from `vf_interface`: the term it builds says how it answers (accept, retry, unavailable or timeout), with per-item rejects. `Vf.TestMock.FakeGitHub` is an in-memory GitHub for the route tests of `vf integrate` and `vf publish`. The app starts no process unless a test calls `FakeGitHub.start`. Version 0.1.0. Status: test only.
 
 ## Public entry points
 
-- `Vf.TestMock.FakeTransporter.new/1`: builds the transporter term. The options are `:respond`, `:reject` and `:name`.
+- `Vf.TestMock.FakeTransporter.new/1`: builds the transporter term. Its options are `:respond`, `:reject` and `:name`.
 - `Vf.TestMock.FakeTransporter.send/2`: the `Vf.Transport` callback. It refuses a batch of more than 25 items.
-- `Vf.TestMock.FakeTransporter.name/1`: returns the name given to `new/1`, `"fake"` by default.
+- `Vf.TestMock.FakeTransporter.name/1`: the name given to `new/1`, `"fake"` by default.
+- `Vf.TestMock.FakeGitHub`: `start` returns an Agent that holds the state, and `stop` ends it. `install` sets the fake as the HTTP layer of `vf_repo` (its `:forge_http` setting), and `uninstall` removes it. A test seeds releases, pull requests and reviews with `put_release`, `put_pull` and `put_review`, and reads back what the code did with `requests`, `assets`, `asset` and `pull_state`.
 
 ## Depends on
 
-`vf_interface`. This is a regular dependency in `mix.exs`, not a test-only one.
+- `vf_interface` (a regular dependency in `mix.exs`)
 
 ## Used by
 
-None. No umbrella `mix.exs` lists this app yet.
+- Test only: `vf`, `vf_flow`, `vf_release`, `vf_repo`
 
 ## Tests
 
-Run `mix test` in `apps/vf_test_mock`. Coverage threshold: `minimum_coverage` 100 in `coveralls.json`.
+`cd apps/vf_test_mock && mix test`. Minimum coverage: 100 (`coveralls.json`, which skips `test/support/`).
 
 ## Design
 
-No `design/vf_test_mock.md` exists. Nearest design document: [design/ARCHITECTURE.md](../../design/ARCHITECTURE.md), §2, in the changes adopted on 2026-12-03, which add this app.
+No design document covers `vf_test_mock`. Its role is recorded in [ARCHITECTURE.md](../../design/ARCHITECTURE.md) section 2, in the changes of 2026-12-03 that add the app.
