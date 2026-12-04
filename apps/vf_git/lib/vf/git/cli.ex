@@ -117,5 +117,17 @@ defmodule Vf.Git.CLI do
   @impl true
   def run(_handle, _args), do: refuse()
 
+  @impl true
+  def fetch(_handle, _remote), do: refuse()
+
+  @impl true
+  def rebase_start(_handle, _upstream), do: refuse()
+
+  @impl true
+  def rebase_continue(_handle), do: refuse()
+
+  @impl true
+  def rebase_abort(_handle), do: refuse()
+
   defp refuse, do: {:error, {:not_available, @message}}
 end
