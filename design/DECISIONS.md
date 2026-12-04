@@ -45,7 +45,7 @@ Records of the Elixir build's decisions. This file holds ADR-E01, E02, E09, E11,
 **Amendment (2026-11-30, requested by the owner).**
 
 - Tools: `credo` (`Refactor.CyclomaticComplexity` `max_complexity: 9`), `dialyxir`, `excoveralls` (`minimum_coverage: 99` in the root `coveralls.json`; `config/config.exs` points every app at that file, and the two apps with code, `vf_git` and `vf_cli`, declare it with `test_coverage: [tool: ExCoveralls]`; empty apps get it when they get code), and `doctor` (`umbrella: true`, 100% `@doc` and `@moduledoc`). `.doctor.exs` is written by hand because `mix doctor.gen.config` crashes on Elixir 1.20 with doctor 0.23.0. Each is `only: [:dev, :test], runtime: false`.
-- `ex_doc` is not a dependency. `scripts/docs_app.sh` runs the `ex_doc` executable once per app, through `mix cmd`.
+- `ex_doc` is not a dependency. `scripts/sdk.exs` runs the `ex_doc` executable once over the whole umbrella, through `just sdk`.
 - Quality gate: `just vf-check` runs `dprint check` (Markdown), `format --check-formatted`, `compile --warnings-as-errors`, `credo --strict`, `dialyzer` and `doctor`. `just vf-test` runs the umbrella tests in the test env. Coverage is checked per app with `mix coveralls` (100%).
 - Deviations from the request as written: `excoveralls (~> 99)` was read as a coverage threshold of 99, since no hex release is 99.x. `Vf.Exec` has one racy clause excluded from coverage with `coveralls-ignore-start`/`stop`: the port's data message that can arrive after a timeout kill.
 

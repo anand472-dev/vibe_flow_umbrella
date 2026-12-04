@@ -7,7 +7,6 @@ defmodule Vf.Umbrella.MixProject do
       version: "0.5.0",
       start_permanent: Mix.env() == :prod,
       deps: deps(),
-      aliases: aliases(),
       test_coverage: [tool: ExCoveralls],
       dialyzer: [plt_add_apps: [:ex_unit]],
       releases: [
@@ -20,11 +19,10 @@ defmodule Vf.Umbrella.MixProject do
     ]
   end
 
-  # Docs and coverage run in the test env (Elixir 1.20 reads preferred_envs from cli/0).
+  # Coverage runs in the test env (Elixir 1.20 reads preferred_envs from cli/0).
   def cli do
     [
       preferred_envs: [
-        docs: :test,
         coveralls: :test,
         "coveralls.html": :test
       ]
@@ -71,12 +69,5 @@ defmodule Vf.Umbrella.MixProject do
       {_, 0} -> :ok
       {out, code} -> Mix.raise("strip #{file} failed (#{code}): #{out}")
     end
-  end
-
-  # `ex_doc` is run as an executable by scripts/docs_app.sh, not as a dependency.
-  defp aliases do
-    [
-      docs: ["compile", "cmd sh ../../scripts/docs_app.sh"]
-    ]
   end
 end
