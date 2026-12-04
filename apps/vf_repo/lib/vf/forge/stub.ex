@@ -3,7 +3,7 @@ defmodule Vf.Forge.Stub do
   The stub of a forge adapter for this build (ADR-E11, IF-6). `use Vf.Forge.Stub, flavour: f`
   defines an adapter that refuses every call with `{:error, {:not_available, message}}`.
 
-  `open/3` refuses, so a stub never makes a handle. Callbacks whose return type has no error
+  `open/4` refuses, so a stub never makes a handle. Callbacks whose return type has no error
   are answered with values that are true for any build: the flavour, the refspec, and
   capabilities that are all false. `repo/1` has no error to return and no handle to read from,
   so it raises.
@@ -35,9 +35,10 @@ defmodule Vf.Forge.Stub do
       def auth_probe(_state, _token), do: {:error, {:not_available, @message}}
 
       @doc "Refuses to open a handle: the adapter is a stub in this build."
-      @spec open(Vf.Forge.ForgeRepo.t(), Vf.Forge.transport(), Vf.Forge.secret_source()) ::
+      @spec open(Vf.Forge.ForgeRepo.t(), Vf.Forge.transport(), String.t() | nil, keyword()) ::
               {:error, Vf.Forge.forge_error()}
-      def open(_forge_repo, _transport, _secret_source), do: {:error, {:not_available, @message}}
+      def open(_forge_repo, _transport, _token, _options),
+        do: {:error, {:not_available, @message}}
 
       @doc "Returns the flavour this adapter serves."
       @impl true

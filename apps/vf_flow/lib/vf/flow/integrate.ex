@@ -121,9 +121,10 @@ defmodule Vf.Flow.Integrate do
 
   defp forge_handle(repo, policy) do
     state = %{path: repo.root, remote: "origin", hint: hint(policy), env: repo.handle.env}
+    token_env = token_env(policy)
 
     with {:ok, url} <- Wrapper.remote_url(state) do
-      Registry.open(registry(policy), url, :api, {:env_var, token_env(policy)})
+      Registry.open(registry(policy), url, :api, System.get_env(token_env), token_env: token_env)
     end
   end
 

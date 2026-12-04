@@ -9,7 +9,7 @@ defmodule Vf.Forge do
 
   `detect/2`, `parse_remote/1` and `flavour_from_name/1` are pure module functions of
   this module, not callbacks (vf_interface §15). Not part of this module: the adapter
-  registry, and the `flavour/0` and `open/3` contract that each adapter exports.
+  registry, and the `flavour/0` and `open/4` contract that each adapter exports.
 
   Implementations: one adapter per forge flavour. In this build each is a stub that
   returns `{:error, {:not_available, _}}`.
@@ -19,7 +19,6 @@ defmodule Vf.Forge do
 
   @type flavour :: :gitea | :forgejo | :github | :gitlab | {:unknown, host :: String.t()}
   @type transport :: :cli | :api
-  @type secret_source :: {:env_var, name :: String.t()} | {:keychain, name :: String.t()}
   @type forge_error ::
           {:auth | :unsupported | :usage | :transport | :not_available, message :: String.t()}
   @typedoc "A release, as the forge reports it (D-release-ref)."

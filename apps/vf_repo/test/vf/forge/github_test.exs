@@ -1,5 +1,5 @@
 defmodule Vf.Forge.GitHubTest do
-  # async: false, because the token variable is set in the process environment.
+  # async: false, because the HTTP layer is set in the application environment.
   use ExUnit.Case, async: false
 
   alias Vf.Forge.{Api, Capabilities, ForgeRepo, GitHub, Registry}
@@ -9,12 +9,6 @@ defmodule Vf.Forge.GitHubTest do
   @repo %ForgeRepo{host: "github.com", port: nil, owner: "octo", name: "vf"}
   @api "https://api.github.com/repos/octo/vf"
   @uploads "https://uploads.github.com/repos/octo/vf"
-
-  setup do
-    System.put_env(@var, @token)
-    on_exit(fn -> System.delete_env(@var) end)
-    :ok
-  end
 
   # A scripted HTTP layer. Each call takes the next reply, and it sends the call to this process.
   defp state(replies) do
@@ -34,7 +28,7 @@ defmodule Vf.Forge.GitHubTest do
   end
 
   defp open_state do
-    {:ok, {GitHub, state}} = GitHub.open(@repo, :api, {:env_var, @var})
+    {:ok, {GitHub, state}} = GitHub.open(@repo, :api, @token, token_env: @var)
     state
   end
 
@@ -58,9 +52,9 @@ defmodule Vf.Forge.GitHubTest do
     end
   end
 
-  describe "open/3" do
-    test "the token is read from the variable the source names, and the handle holds it" do
-      assert {:ok, {GitHub, state}} = GitHub.open(@repo, :api, {:env_var, @var})
+  describe "open/4" do
+    test "the handle holds the token that the caller passes, and the variable it names" do
+      assert {:ok, {GitHub, state}} = GitHub.open(@repo, :api, @token, token_env: @var)
       assert state.token == @token
       assert state.token_env == @var
       assert state.repo == @repo
@@ -68,30 +62,32 @@ defmodule Vf.Forge.GitHubTest do
     end
 
     test "inspect of the handle never shows the token (F-I3)" do
-      {:ok, handle} = GitHub.open(@repo, :api, {:env_var, @var})
+      {:ok, handle} = GitHub.open(@repo, :api, @token, token_env: @var)
       refute inspect(handle) =~ @token
     end
 
-    test "a missing or empty token is an auth error that names the variable, and not the token" do
-      System.delete_env(@var)
+    test "the adapter reads no environment: a token in the variable is not used" do
+      System.put_env(@var, @token)
+      on_exit(fn -> System.delete_env(@var) end)
 
-      assert GitHub.open(@repo, :api, {:env_var, @var}) ==
-               {:error, {:auth, "no forge token: set VF_FORGE_TOKEN"}}
-
-      System.put_env(@var, "")
-
-      assert GitHub.open(@repo, :api, {:env_var, @var}) ==
+      assert GitHub.open(@repo, :api, nil, token_env: @var) ==
                {:error, {:auth, "no forge token: set VF_FORGE_TOKEN"}}
     end
 
-    test "the keychain source is not built" do
-      assert GitHub.open(@repo, :api, {:keychain, "vibeflow/github.com"}) ==
-               {:error, {:not_available, "the keychain token source is not built in this build"}}
+    test "a missing or empty token is an auth error that names the variable, and not the token" do
+      assert GitHub.open(@repo, :api, nil, token_env: @var) ==
+               {:error, {:auth, "no forge token: set VF_FORGE_TOKEN"}}
+
+      assert GitHub.open(@repo, :api, "", token_env: @var) ==
+               {:error, {:auth, "no forge token: set VF_FORGE_TOKEN"}}
+
+      assert GitHub.open(@repo, :api, nil, []) ==
+               {:error, {:auth, "no forge token: set VF_FORGE_TOKEN"}}
     end
 
     test "every transport but api is not available, and the message names it" do
       for transport <- [:cli, :wrapper] do
-        assert GitHub.open(@repo, transport, {:env_var, @var}) ==
+        assert GitHub.open(@repo, transport, @token, token_env: @var) ==
                  {:error,
                   {:not_available,
                    "the #{transport} transport is not built for github in this build"}}
@@ -100,25 +96,25 @@ defmodule Vf.Forge.GitHubTest do
 
     test "an owner that is a path is a usage error, and a host other than github.com is unsupported" do
       assert {:error, {:usage, message}} =
-               GitHub.open(%{@repo | owner: "octo/team"}, :api, {:env_var, @var})
+               GitHub.open(%{@repo | owner: "octo/team"}, :api, @token, token_env: @var)
 
       assert message == "not a github repository: the owner is one name, not a path"
 
       assert {:error, {:unsupported, message}} =
-               GitHub.open(%{@repo | host: "ghe.example.org"}, :api, {:env_var, @var})
+               GitHub.open(%{@repo | host: "ghe.example.org"}, :api, @token, token_env: @var)
 
       assert message == "only github.com is built for github in this build"
     end
 
     test "the HTTP layer is the application environment's, or Vf.Forge.Api when it has none" do
-      assert {:ok, {GitHub, state}} = GitHub.open(@repo, :api, {:env_var, @var})
+      assert {:ok, {GitHub, state}} = GitHub.open(@repo, :api, @token, token_env: @var)
       assert state.http == (&Api.request/3)
 
       fake = fn _method, _url, _opts -> {:ok, 200, "{}"} end
       Application.put_env(:vf_repo, :forge_http, fake)
       on_exit(fn -> Application.delete_env(:vf_repo, :forge_http) end)
 
-      assert {:ok, {GitHub, faked}} = GitHub.open(@repo, :api, {:env_var, @var})
+      assert {:ok, {GitHub, faked}} = GitHub.open(@repo, :api, @token, token_env: @var)
       assert faked.http == fake
     end
   end
@@ -133,7 +129,8 @@ defmodule Vf.Forge.GitHubTest do
             "https://github.com/octo/vf/",
             "ssh://git@github.com/octo/vf.git"
           ] do
-        assert {:ok, {GitHub, state}} = Registry.open(registry, url, :api, {:env_var, @var})
+        assert {:ok, {GitHub, state}} =
+                 Registry.open(registry, url, :api, @token, token_env: @var)
 
         assert GitHub.repo(state) == %ForgeRepo{
                  host: "github.com",
@@ -148,7 +145,9 @@ defmodule Vf.Forge.GitHubTest do
       registry = Registry.register(Registry.with_defaults(), GitHub)
 
       assert {:error, {:usage, _message}} =
-               Registry.open(registry, "https://github.com/octo/team/vf", :api, {:env_var, @var})
+               Registry.open(registry, "https://github.com/octo/team/vf", :api, @token,
+                 token_env: @var
+               )
     end
   end
 

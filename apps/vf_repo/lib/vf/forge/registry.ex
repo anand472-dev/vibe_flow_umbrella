@@ -33,15 +33,16 @@ defmodule Vf.Forge.Registry do
 
   @doc """
   Opens a handle on the forge of a remote: parses the remote, detects its flavour with the
-  hint, and asks the adapter for that flavour to open the handle.
+  hint, and asks the adapter for that flavour to open the handle. `token` is the value the caller
+  read from its variable, and `options` are passed on to the adapter (`:token_env`).
   """
-  @spec open(t(), String.t(), Forge.transport(), Forge.secret_source()) ::
+  @spec open(t(), String.t(), Forge.transport(), String.t() | nil, keyword()) ::
           {:ok, Forge.handle()} | {:error, Forge.forge_error()}
-  def open(%__MODULE__{} = registry, remote_url, transport, secret_source) do
+  def open(%__MODULE__{} = registry, remote_url, transport, token, options \\ []) do
     with {:ok, forge_repo} <- Forge.parse_remote(remote_url),
          {:ok, flavour} <- Forge.detect(remote_url, registry.hint),
          {:ok, adapter} <- lookup(registry, flavour) do
-      adapter.open(forge_repo, transport, secret_source)
+      adapter.open(forge_repo, transport, token, options)
     end
   end
 

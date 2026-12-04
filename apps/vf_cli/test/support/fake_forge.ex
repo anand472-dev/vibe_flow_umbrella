@@ -14,8 +14,10 @@ defmodule Vf.CLI.FakeForge do
   def cli, do: {"fakeforge", "1.2.0"}
 
   @doc "Opens a handle, unless the repository is `broken`."
-  def open(%{owner: "broken"}, _transport, _source), do: {:error, {:transport, "cannot open"}}
-  def open(_repo, _transport, _source), do: {:ok, {__MODULE__, :state}}
+  def open(%{owner: "broken"}, _transport, _token, _options),
+    do: {:error, {:transport, "cannot open"}}
+
+  def open(_repo, _transport, _token, _options), do: {:ok, {__MODULE__, :state}}
 
   @doc "Answers the auth probe by the token."
   def auth_probe(:state, "ok"), do: :ok

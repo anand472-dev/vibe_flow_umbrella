@@ -6,15 +6,16 @@ defmodule Vf.Forge.GitHub do
   The endpoints are the table of C16-vf_github: create a release, get a release by its tag,
   upload an asset (a same-name asset is deleted first), and the auth probe. The review calls
   (`create_pr/4` and `pr_state/2`) use the pull request endpoints. Protected branches are
-  unsupported (V2). The CLI transport is not built, so `open/3` refuses every transport but
+  unsupported (V2). The CLI transport is not built, so `open/4` refuses every transport but
   `api`: `cli/0` only names the `gh` binary that the stub used.
 
   Only `github.com` is built. A repository on another host, or an owner that is a path, is
   refused when the handle is opened.
 
-  The token is read once, from the variable that the secret source names, in `open/3`. It is
-  held in the handle and sent only as the bearer header of a request. The handle's `inspect`
-  omits it, and no error message carries it (F-I3, AD-9).
+  The token is the value the caller passes to `open/4`. The caller reads it from the variable
+  that `forge.token_env` names, and the adapter reads no environment. It is held in the handle
+  and sent only as the bearer header of a request. The handle's `inspect` omits it, and no error
+  message carries it (F-I3, AD-9).
 
   The HTTP layer has the shape of `Vf.Forge.Api.request/3`. It is that function, unless the
   `:forge_http` key of the `vf_repo` application environment names another one. That key is
@@ -28,6 +29,7 @@ defmodule Vf.Forge.GitHub do
   @api_host "https://api.github.com"
   @uploads_host "https://uploads.github.com"
   @refspec "+refs/notes/vibeflow:refs/notes/vibeflow"
+  @default_token_env "VF_FORGE_TOKEN"
 
   @derive {Inspect, except: [:token]}
   defstruct [:repo, :token, :token_env, :http]
@@ -48,29 +50,27 @@ defmodule Vf.Forge.GitHub do
   def cli, do: {"gh", "2.93.0"}
 
   @doc """
-  Opens a handle on a GitHub repository. Only the api transport is built, and only a token
-  from a variable is a source. The variable is read here, and a missing one is an auth error that
-  names it.
+  Opens a handle on a GitHub repository, over the api transport. `token` is the value that the
+  caller read from its variable, and a `nil` or empty token is an auth error. `options` takes
+  `:token_env`, the name of that variable (default `VF_FORGE_TOKEN`), which the error names. The
+  adapter reads no environment.
   """
-  @spec open(ForgeRepo.t(), Vf.Forge.transport(), Vf.Forge.secret_source()) ::
+  @spec open(ForgeRepo.t(), Vf.Forge.transport(), String.t() | nil, keyword()) ::
           {:ok, Vf.Forge.handle()} | {:error, Vf.Forge.forge_error()}
-  def open(%ForgeRepo{} = repo, :api, {:env_var, name}) do
-    with :ok <- check_repo(repo) do
-      case System.get_env(name) do
-        token when is_binary(token) and token != "" ->
-          state = %__MODULE__{repo: repo, token: token, token_env: name, http: http()}
-          {:ok, {__MODULE__, state}}
+  def open(%ForgeRepo{} = repo, :api, token, options) do
+    token_env = Keyword.get(options, :token_env, @default_token_env)
 
-        _unset ->
-          {:error, {:auth, "no forge token: set #{name}"}}
+    with :ok <- check_repo(repo) do
+      if is_binary(token) and token != "" do
+        state = %__MODULE__{repo: repo, token: token, token_env: token_env, http: http()}
+        {:ok, {__MODULE__, state}}
+      else
+        {:error, {:auth, "no forge token: set #{token_env}"}}
       end
     end
   end
 
-  def open(_repo, :api, {:keychain, _name}),
-    do: {:error, {:not_available, "the keychain token source is not built in this build"}}
-
-  def open(_repo, transport, _secret),
+  def open(_repo, transport, _token, _options),
     do:
       {:error,
        {:not_available, "the #{transport} transport is not built for github in this build"}}
