@@ -9,11 +9,11 @@ defmodule Vf.MainTest do
   # routed (see the entry tests) and the two that are refused by design. `tag` is routed for
   # `--check` and refused otherwise, so it is not a stub.
   # Doctor, help and version are not stubs.
-  @stub_commands ~w(commit sync integrate publish rebase update)
+  @stub_commands ~w(sync integrate publish rebase update)
 
   @refused_commands ~w(push finish)
 
-  @pipeline_commands ~w(init clone start status log delete rename promote worktree completion add unstage git debug flush policy tag test)
+  @pipeline_commands ~w(init clone start status log delete rename promote worktree completion add unstage commit git debug flush policy tag test)
 
   @built ["doctor", "help", "overview", "shell-init", "version" | @pipeline_commands]
   @commands Enum.sort(@built ++ @stub_commands ++ @refused_commands)
@@ -21,37 +21,38 @@ defmodule Vf.MainTest do
   # Every routed command, by the arguments that name it: the pipeline commands with their subcommands, and
   # the stubs and the refused commands.
   @routed [
-    ["doctor"],
-    ["help"],
-    ["version"],
-    ["overview"],
-    ["shell-init"],
-    ["init"],
-    ["clone"],
-    ["start"],
-    ["status"],
-    ["add"],
-    ["unstage"],
-    ["log"],
-    ["promote"],
-    ["delete"],
-    ["rename"],
-    ["worktree"],
-    ["completion"],
-    ["git"],
-    ["debug"],
-    ["debug", "event"],
-    ["flush"],
-    ["policy"],
-    ["policy", "list"],
-    ["policy", "get"],
-    ["policy", "set"],
-    ["policy", "add"],
-    ["policy", "unset"],
-    ["tag"],
-    ["tag", "--check"],
-    ["test"]
-  ] ++ Enum.map(@stub_commands ++ @refused_commands, &[&1])
+            ["doctor"],
+            ["help"],
+            ["version"],
+            ["overview"],
+            ["shell-init"],
+            ["init"],
+            ["clone"],
+            ["start"],
+            ["status"],
+            ["add"],
+            ["unstage"],
+            ["commit"],
+            ["log"],
+            ["promote"],
+            ["delete"],
+            ["rename"],
+            ["worktree"],
+            ["completion"],
+            ["git"],
+            ["debug"],
+            ["debug", "event"],
+            ["flush"],
+            ["policy"],
+            ["policy", "list"],
+            ["policy", "get"],
+            ["policy", "set"],
+            ["policy", "add"],
+            ["policy", "unset"],
+            ["tag"],
+            ["tag", "--check"],
+            ["test"]
+          ] ++ Enum.map(@stub_commands ++ @refused_commands, &[&1])
 
   # A PATH with no git: doctor stops at its first check, and nothing is probed.
   @env %{"PATH" => ""}

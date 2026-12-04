@@ -40,7 +40,7 @@ defmodule Vf.Main do
   # A spool that cannot be opened exits 75, and the message names its path (C04 I4).
   @spool_failed 75
 
-  @stubs ~w(commit sync integrate
+  @stubs ~w(sync integrate
             publish rebase update)
 
   # Refused by design, not stubs (ADR-E11): the refusal names them "not available yet".
@@ -115,6 +115,8 @@ defmodule Vf.Main do
       "usage: vf start TOPIC [--carry]\n  start a topic branch and its worktree; --carry moves the uncommitted tracked changes into it\n",
     "add" => "usage: vf add <path>...\n  stage paths in the index\n",
     "unstage" => "usage: vf unstage <path>...\n  unstage paths, and keep their changes\n",
+    "commit" =>
+      "usage: vf commit [-m MESSAGE] [-y|--yes]\n  commit the staged changes, with a message from -m or from the commit-message agent; -y skips the review of an agent message\n",
     "status" =>
       "usage: vf status\n  show the branch model of the flow, with each branch's type, parent, base and worktree\n",
     "log" => "usage: vf log\n  show the commits that the topic has and its base does not\n",
@@ -184,6 +186,9 @@ defmodule Vf.Main do
   defp dispatch(["completion" | _] = argv, cwd, env), do: run_pipeline(Completion, argv, cwd, env)
   defp dispatch(["add" | _] = argv, cwd, env), do: run_pipeline(Add, argv, cwd, env)
   defp dispatch(["unstage" | _] = argv, cwd, env), do: run_pipeline(Unstage, argv, cwd, env)
+
+  defp dispatch(["commit" | _] = argv, cwd, env),
+    do: run_pipeline(Vf.Commit.Action, argv, cwd, env)
 
   defp dispatch(["git" | _] = argv, cwd, env) do
     case Git.refusal(argv) do
