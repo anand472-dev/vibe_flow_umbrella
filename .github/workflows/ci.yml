@@ -67,6 +67,9 @@ jobs:
       - name: Check formatting
         run: mix format --check-formatted
 
+      - name: Check Markdown formatting with dprint
+        uses: dprint/check@84bad67496489d795764b52b60d0667746b2961f # v2.7
+
       - name: Compile with warnings as errors
         run: mix compile --warnings-as-errors
 

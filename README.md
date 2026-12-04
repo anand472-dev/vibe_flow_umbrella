@@ -70,7 +70,7 @@ scripts/install_vf.sh [dir]  # builds, then copies vf to dir
 
 ### Checks
 
-- `just vf-check` runs `mix format --check-formatted`, `mix compile --warnings-as-errors`, `mix credo --strict`, `mix dialyzer` and `mix doctor`.
+- `just vf-check` runs `dprint check` (Markdown), `mix format --check-formatted`, `mix compile --warnings-as-errors`, `mix credo --strict`, `mix dialyzer` and `mix doctor`.
 - `just vf-test` runs `MIX_ENV=test mix test` for the umbrella. `mix test` in one app's directory runs that app's tests.
 - CI (`.github/workflows/ci.yml`) runs these gates on every pull request into `dev` and on every push to `dev`. It also runs `mix coveralls` in each app, which must reach 100%, and it installs zsh and fish for the completion tests.
 
