@@ -78,12 +78,16 @@ defmodule Vf.Forge.Api do
 
     headers = [
       {~c"authorization", ~c"Bearer " ++ String.to_charlist(token)},
-      {~c"accept", ~c"application/json"}
+      {~c"accept", ~c"application/json"},
+      # GitHub refuses a request with no User-Agent (403), so every request names the client.
+      {~c"user-agent", ~c"vf"}
     ]
 
     http_opts = [timeout: timeout, autoredirect: false, ssl: ssl_options(url)]
 
-    case :httpc.request(method, request(method, url, headers, opts), http_opts, body_format: :binary) do
+    case :httpc.request(method, request(method, url, headers, opts), http_opts,
+           body_format: :binary
+         ) do
       {:ok, {{_version, status, _reason}, _headers, body}} -> classify(status, body)
       {:error, :timeout} -> {:error, {:transport, "the request timed out"}}
       {:error, _reason} -> {:error, {:transport, "the request could not be made"}}
