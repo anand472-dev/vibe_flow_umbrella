@@ -64,13 +64,14 @@ defmodule Vf.Flow.Store do
 
   @doc "Returns the commit that the local branch `branch` points at, or `nil` when it does not exist."
   @spec tip(Repo.t(), String.t()) :: {:ok, String.t() | nil} | {:error, FlowError.t()}
-  def tip(%Repo{} = repo, branch) do
-    ref = "refs/heads/" <> branch
+  def tip(%Repo{} = repo, branch), do: resolve(repo, "refs/heads/" <> branch)
 
-    with {:ok, refs} <- refs(repo, ref) do
-      {:ok, Enum.find_value(refs, &(&1.name == ref && &1.oid))}
-    end
-  end
+  @doc """
+  Returns the commit that the remote's HEAD names, which a clone keeps as `refs/remotes/origin/HEAD`, or
+  `nil` when the clone knows none. The branch that HEAD names does not have to exist locally.
+  """
+  @spec remote_head(Repo.t()) :: {:ok, String.t() | nil} | {:error, FlowError.t()}
+  def remote_head(%Repo{} = repo), do: resolve(repo, "refs/remotes/origin/HEAD")
 
   @doc "Returns the commit that HEAD names, or `nil` when HEAD names no commit yet."
   @spec head_commit(Repo.t()) :: {:ok, String.t() | nil} | {:error, FlowError.t()}
@@ -172,6 +173,13 @@ defmodule Vf.Flow.Store do
   def git_path(%Repo{root: root} = repo, name) do
     with {:ok, output} <- run(repo, ["rev-parse", "--git-path", name]) do
       {:ok, Path.expand(String.trim(output), root)}
+    end
+  end
+
+  # The commit of the ref `ref` when it exists. A symbolic ref resolves to the commit it names.
+  defp resolve(repo, ref) do
+    with {:ok, refs} <- refs(repo, ref) do
+      {:ok, Enum.find_value(refs, &(&1.name == ref && &1.oid))}
     end
   end
 

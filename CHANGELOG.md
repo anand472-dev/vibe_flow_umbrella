@@ -25,3 +25,4 @@ Each change writes its entry in its own PR, before merge. The release version is
 - minor: a GitHub Actions workflow runs the gates on every PR into `dev`; `vf clone` checks out `dev` when the remote has it, and an init failure after a clone names the directory; the release is built for `vf`, not `vf_cli`.
 - patch: the `vf` app is version 0.5.0, so the escript and the release both report `vf 0.5.0` from `vf version`.
 - patch: the test temp helper's cleanup at VM exit is a named function, so a reload of its module no longer makes the cleanup fail with an invalid function, and the run's folder is removed.
+- patch: `vf init` starts a new `master` at the commit that the remote's HEAD names (`refs/remotes/origin/HEAD`), not at HEAD, so a clone that checks out `dev` gets a `master` at the remote's default branch. Without a remote HEAD, `master` starts at HEAD as before.

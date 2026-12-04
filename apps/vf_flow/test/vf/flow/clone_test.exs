@@ -94,7 +94,48 @@ defmodule Vf.Flow.CloneTest do
     end
   end
 
+  # Makes `name` a local bare repository, a copy of `source` with its branches, so that its HEAD names the
+  # branch `source` is on. The clone of it is the remote of these tests.
+  defp bare_remote(scratch, source, name) do
+    Vf.TestRepo.git!(scratch, ["clone", "--bare", "-q", source, name])
+    Path.join(scratch, name)
+  end
+
   describe "the checkout of dev" do
+    test "init starts master at the remote's default branch, and dev keeps its own tip", %{
+      scratch: scratch,
+      source: source
+    } do
+      dest = Path.join(scratch, "cloned")
+      Vf.TestRepo.git!(source, ["branch", "dev"])
+      TestRepo.commit_on(source, "dev", "work on dev")
+      remote = bare_remote(scratch, source, "remote.git")
+
+      assert %{code: 0} = TestRepo.run(Clone, ["clone", remote, "cloned"], scratch)
+
+      assert {:ok, %{branch: "dev"}} = Wrapper.head(TestRepo.handle(dest))
+      assert TestRepo.tip(dest, "master") == TestRepo.tip(source, "main")
+      refute TestRepo.tip(dest, "master") == TestRepo.tip(dest, "dev")
+      assert TestRepo.tip(dest, "dev") == TestRepo.tip(source, "dev")
+    end
+
+    test "init starts master at the remote's default branch when dev is behind it", %{
+      scratch: scratch,
+      source: source
+    } do
+      dest = Path.join(scratch, "cloned")
+      Vf.TestRepo.git!(source, ["branch", "dev"])
+      TestRepo.commit_on(source, "main", "work on main, not on dev")
+      remote = bare_remote(scratch, source, "remote.git")
+
+      assert %{code: 0} = TestRepo.run(Clone, ["clone", remote, "cloned"], scratch)
+
+      assert {:ok, %{branch: "dev"}} = Wrapper.head(TestRepo.handle(dest))
+      assert TestRepo.tip(dest, "master") == TestRepo.tip(source, "main")
+      refute TestRepo.tip(dest, "master") == TestRepo.tip(dest, "dev")
+      assert TestRepo.tip(dest, "dev") == TestRepo.tip(source, "dev")
+    end
+
     test "a remote with dev is checked out, and init runs on it", %{
       scratch: scratch,
       source: source
