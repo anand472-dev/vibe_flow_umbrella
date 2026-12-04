@@ -41,7 +41,11 @@ defmodule Vf.InterfaceTest do
       commit_signature: 2,
       index_tree: 1,
       worktree_tree: 2,
-      run: 2
+      run: 2,
+      fetch: 2,
+      rebase_start: 2,
+      rebase_continue: 1,
+      rebase_abort: 1
     ],
     Vf.Forge => [
       flavour: 1,

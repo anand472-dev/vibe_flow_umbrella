@@ -113,4 +113,14 @@ defmodule Vf.Git.Backend do
   # Runs git with the given arguments. A non-zero exit is `{:ok, output}` with its status.
   @callback run(handle :: handle(), args :: [String.t()]) ::
               {:ok, output()} | {:error, error()}
+  # Fetches `remote` (a name, such as `origin`) into its remote-tracking refs. No local branch moves.
+  @callback fetch(handle :: handle(), remote :: String.t()) :: :ok | {:error, error()}
+  # Rebases the branch that HEAD names onto `upstream` (a revision), in the worktree of the handle.
+  # `:done` when the rebase finished, `:stopped` when a conflict stopped it and it is in progress.
+  @callback rebase_start(handle :: handle(), upstream :: String.t()) ::
+              {:ok, :done | :stopped} | {:error, error()}
+  # Goes on with a stopped rebase, as `git rebase --continue` does, with the same results.
+  @callback rebase_continue(handle :: handle()) :: {:ok, :done | :stopped} | {:error, error()}
+  # Undoes a rebase that is in progress, as `git rebase --abort` does. The branch goes back to where it was.
+  @callback rebase_abort(handle :: handle()) :: :ok | {:error, error()}
 end

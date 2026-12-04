@@ -30,6 +30,7 @@ defmodule Vf.Main do
 
   alias Vf.CLI.{Add, Completion, Doctor, Git, Overview, Policy, ShellInit, Tag, Unstage, Worktree}
   alias Vf.CLI.Debug.Event, as: DebugEvent
+  alias Vf.Composite.{Rebase, Sync, Update}
   alias Vf.Delivery.Flush
   alias Vf.Flow.{Clone, Delete, Init, Log, Promote, Rename, Start, Status}
   alias Vf.Spool
@@ -40,8 +41,7 @@ defmodule Vf.Main do
   # A spool that cannot be opened exits 75, and the message names its path (C04 I4).
   @spool_failed 75
 
-  @stubs ~w(sync integrate
-            publish rebase update)
+  @stubs ~w(integrate publish)
 
   # Refused by design, not stubs (ADR-E11): the refusal names them "not available yet".
   @refused ~w(push finish)
@@ -100,6 +100,12 @@ defmodule Vf.Main do
                          "usage: vf #{name}\n  #{@descriptions[name]} (not available yet)\n"}
 
   @built_usages %{
+    "rebase" =>
+      "usage: vf rebase [--continue | --abort]\n  rebase a topic branch onto its base; a conflict exits 3, and --continue or --abort goes on or undoes it\n",
+    "update" =>
+      "usage: vf update [--continue | --abort]\n  update a topic branch from its base, or dev from master; a conflict exits 3, and --continue or --abort goes on or undoes it\n",
+    "sync" =>
+      "usage: vf sync [--continue | --abort]\n  fetch origin, bring master and dev up to it, and rebase the current topic; a conflict exits 3, and --continue or --abort goes on or undoes it\n",
     "doctor" =>
       "usage: vf doctor [--probe]\n  check the tools, the repository, the policy, the delivery and the forge\n",
     "help" => "usage: vf help\n  show the commands that vf has\n",
@@ -199,6 +205,9 @@ defmodule Vf.Main do
 
   defp dispatch(["debug" | _] = argv, cwd, env), do: run_pipeline(DebugEvent, argv, cwd, env)
   defp dispatch(["flush" | _] = argv, cwd, env), do: run_pipeline(Flush, argv, cwd, env)
+  defp dispatch(["rebase" | _] = argv, cwd, env), do: run_pipeline(Rebase, argv, cwd, env)
+  defp dispatch(["update" | _] = argv, cwd, env), do: run_pipeline(Update, argv, cwd, env)
+  defp dispatch(["sync" | _] = argv, cwd, env), do: run_pipeline(Sync, argv, cwd, env)
 
   defp dispatch(["policy", "list" | _] = argv, cwd, env),
     do: run_pipeline(Policy.List, argv, cwd, env)

@@ -316,6 +316,18 @@ defmodule Vf.Git.Wrapper do
   @impl true
   def run(handle, args), do: tag_error(Raw.run(handle, args))
 
+  @impl true
+  def fetch(handle, remote), do: git_done(handle, ["fetch", "--quiet", remote])
+
+  @impl true
+  def rebase_start(handle, upstream), do: rebase_step(handle, ["rebase", "--quiet", upstream])
+
+  @impl true
+  def rebase_continue(handle), do: rebase_step(handle, ["rebase", "--continue"])
+
+  @impl true
+  def rebase_abort(handle), do: git_done(handle, ["rebase", "--abort"])
+
   # The git binary is found on the PATH of the handle's environment (DR-I4). Without a PATH in it,
   # the library finds git itself. When the PATH has no git, the name below does not exist, so the
   # call fails with a spawn error.
@@ -367,6 +379,21 @@ defmodule Vf.Git.Wrapper do
   defp git_then_head(handle, args) do
     with :ok <- git_done(handle, args), do: ref_tip(handle, "HEAD")
   end
+
+  # A rebase runs with no editor. Exit 0 means it finished. A non-zero exit with a rebase in progress
+  # means a conflict stopped it. Any other failure is git's error, and the branch did not move.
+  defp rebase_step(handle, args) do
+    with {:ok, %{status: status, stdout: stdout, stderr: stderr}} <-
+           tag_error(Raw.run(handle, args, [{"GIT_EDITOR", "true"}])) do
+      cond do
+        status == 0 -> {:ok, :done}
+        rebasing_in?(handle) -> {:ok, :stopped}
+        true -> {:error, Errors.from_git({stdout <> stderr, status})}
+      end
+    end
+  end
+
+  defp rebasing_in?(handle), do: match?({:ok, %{rebasing?: true}}, head(handle))
 
   # The standard output of a git call that must succeed. A non-zero exit is `{:failed, code, output}`,
   # where the output holds both streams. `env` adds environment pairs to the process.

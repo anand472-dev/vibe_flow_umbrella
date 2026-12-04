@@ -54,7 +54,11 @@ defmodule Vf.Git.CLITest do
       CLI.commit_signature(handle, "HEAD"),
       CLI.index_tree(handle),
       CLI.worktree_tree(handle, Tmp.dir("scratch-index")),
-      CLI.run(handle, ["status"])
+      CLI.run(handle, ["status"]),
+      CLI.fetch(handle, "origin"),
+      CLI.rebase_start(handle, "HEAD"),
+      CLI.rebase_continue(handle),
+      CLI.rebase_abort(handle)
     ]
 
     for result <- results do
