@@ -21,6 +21,9 @@ defmodule Vf.Composite.SyncTest do
     dest = Path.join(scratch, "clone")
     {:ok, ^dest} = Wrapper.clone(TestRepo.handle(scratch), origin, dest)
     dir = TestRepo.real(dest)
+    # A clone takes no identity from the template, and CI has no global one.
+    TestRepo.set_config(dir, "user.name", "vf test")
+    TestRepo.set_config(dir, "user.email", "vf@example.invalid")
     assert %{code: 0} = TestRepo.run(Init, ["init"], dir)
     :ok = Wrapper.switch(TestRepo.handle(dir), "main")
     dir
