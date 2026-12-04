@@ -57,7 +57,7 @@ vf_config adds no command to `vf`.
 
 ## 4. State and files
 
-vf_config only reads. Git reads go through the backend that `load/3` is given (`Vf.Git.Wrapper`).
+vf_config only reads. Git reads go through the backend that `Vf.Git.impl(:wrapper)` gives to `load/3`.
 
 | Location                                                                                                                                                                                  | Kind                   | Written by                                                                                                           | When                                                                  |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
@@ -83,7 +83,7 @@ Warnings are returned with the policy in `Vf.Config.Loaded`, and vf_pipeline pri
 
 ## 6. Dependencies
 
-- **Depends on:** `vf_interface`, for the `Vf.Git.Backend` behaviour that the loader is written against (`lib/vf/config/loader.ex`); `vf_git`, for `Vf.Git.Wrapper`, which `Vf.Config.load/3` and `namespace/2` pass to the loader (`lib/vf/config.ex`). Test only: `vf_testrepo`, for `Vf.TestRepo.Tmp` (`test/support/test_repo.ex`).
+- **Depends on:** `vf_interface`, for the `Vf.Git.Backend` behaviour that the loader is written against (`lib/vf/config/loader.ex`); `vf_git`, for `Vf.Git.impl/1`, which `Vf.Config.load/3` and `namespace/2` use to choose the loader's backend (`lib/vf/config.ex`). Test only: `vf_testrepo`, for `Vf.TestRepo.Tmp` (`test/support/test_repo.ex`).
 - **Used by:** `vf_cli` (the `vf policy` reads and the doctor checks), `vf_commit` (the commit message and agent keys), `vf_composite` (`branches.linear`), `vf_delivery` (`Vf.Config.sinks/1`, `user_file/1`), `vf_flow` (the naming patterns, `branches.linear`, the forge keys, and `git_backend/2` for `clone`), `vf_pipeline` (resolves the policy once per run, `git_backend/2`, `waka.enabled`, `privacy.send_file_paths`), `vf_quality` (the `just.*` recipe names) and `vf_release` (`release.type` and the forge keys).
 
 Both lists match the `mix.exs` files of the apps named, as checked on 2026-12-04.
@@ -96,7 +96,7 @@ Recorded in `DECISIONS.md`:
 - ADR-E09: the test tooling and the coverage gate (§8).
 - ADR-E12: the policy file names. vf writes `vibeflow.json` and `.vibeflow.json`, and also reads the `vf` names (R9, R11).
 - ADR-E16: no supervised process. The app's `mix.exs` has no `mod:`.
-- ADR-E17: git is read through the `Vf.Git.Backend` behaviour, and `Vf.Git.Wrapper` is the backend that `load/3` passes.
+- ADR-E17: git is read through the `Vf.Git.Backend` behaviour, and the backend that `load/3` passes is `Vf.Git.impl(:wrapper)`.
 - ADR-E18: the policy lives in git config, the working tree, the user configuration directory and the environment. This app writes none of them.
 
 No recorded decision applies; the rules are in §3.
@@ -127,7 +127,7 @@ No recorded decision applies; the rules are in §3.
 - Keys with no reader in any app: `commit.max_lines`, `commit.max_file_lines`, `commit.max_files`, `commit.size_exclude` (the size limits are not built, `apps/vf/lib/vf/help.ex`, line 210), `compliance.mode`, `coverage.lines`, `coverage.functions`, `coverage.branches` (the gate reads `coveralls.json`), `just.commit_recipe`, `just.release_recipe`, `just.build_recipe`, `just.publish_recipe`, `test.env_fingerprint`, `privacy.identity` and `privacy.send_branch_names`.
 - The `flow.<class>.<branch>.format`, `upstream_strategy`, `downstream_strategy`, `integrate_into`, `branched_from` and `default_version_bump` keys have no reader. `vf_flow` checks branch names only against `branches.name_pattern` and `branches.version_pattern` (`apps/vf_flow/lib/vf/flow/naming.ex`, `validate/3`).
 - Load errors reach the user as Elixir tuples, not as their messages: `apps/vf_pipeline/lib/vf/pipeline.ex` prints `inspect(reason)` (line 147).
-- `Vf.Config.load/3` and `namespace/2` pass `Vf.Git.Wrapper` directly (`lib/vf/config.ex`, lines 28 and 32). `DECISIONS.md` ADR-E17 says other apps call `Vf.Git`.
+- `Vf.Config.load/3` and `namespace/2` read git through `Vf.Git.impl(:wrapper)`, because no policy is loaded yet to select a backend (`lib/vf/config.ex`, `load/3` and `namespace/2`).
 - `vf policy set`, `add` and `unset` are not built. `apps/vf_cli/lib/vf/cli/policy.ex` (lines 15 to 22) refuses them, and writing policy is not in this app.
 - Module docs cite section numbers of an earlier version of this document, for example `lib/vf/config/key.ex` (line 3) and `lib/vf/config/layer.ex` (line 3). The section numbers no longer match this document.
 - The rule that only `vf_flow` reads the policy from this app is not met. Eight apps depend on it (§6).

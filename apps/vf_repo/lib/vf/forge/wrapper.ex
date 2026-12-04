@@ -11,8 +11,8 @@ defmodule Vf.Forge.Wrapper do
 
   alias Vf.Forge
   alias Vf.Forge.Capabilities
+  alias Vf.Git
   alias Vf.Git.Backend
-  alias Vf.Git.Wrapper, as: GitWrapper
 
   @notes_refspec "+refs/notes/vibeflow:refs/notes/vibeflow"
 
@@ -33,7 +33,7 @@ defmodule Vf.Forge.Wrapper do
     name = "remote.#{remote}.url"
     handle = Backend.handle(path, Map.get(state, :env, %{}))
 
-    case GitWrapper.config_list(handle, "^" <> Regex.escape(name) <> "$") do
+    case Git.impl(:wrapper).config_list(handle, "^" <> Regex.escape(name) <> "$") do
       {:ok, [{^name, url} | _]} -> {:ok, url}
       {:ok, _entries} -> {:error, {:usage, "no remote named #{remote} is configured"}}
       {:error, _reason} -> {:error, {:usage, "git config could not be read"}}
