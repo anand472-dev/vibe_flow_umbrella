@@ -28,6 +28,16 @@ defmodule Vf.Config.KeyTest do
     assert Key.lookup("flow.topic.feature") == :error
   end
 
+  test "forge.transport defaults to wrapper, and publish and integrate have no key" do
+    assert %{default: "wrapper", nullable: false} = spec!("forge.transport")
+    assert Key.lookup("forge.transport.publish") == :error
+    assert Key.lookup("forge.transport.integrate") == :error
+    assert Key.api_only?("forge.transport.publish")
+    assert Key.api_only?("forge.transport.integrate")
+    refute Key.api_only?("forge.transport.status")
+    refute Key.api_only?("commit.max_lines")
+  end
+
   test "static_defaults lists every static key with its raw default" do
     defaults = Map.new(Key.static_defaults())
 

@@ -6,9 +6,9 @@ defmodule Vf.Flow.Integrate do
 
   This build runs the integration sequence up to the changelog:
 
-    1. preflight: no argument, a topic branch of the flow checked out, the transport of `integrate`
-       is `api` (`forge.transport.integrate`, through `Vf.Forge.Access`), and the forge of `origin`
-       has a registered adapter (`Vf.Forge.GitHub`) that opens with its token.
+    1. preflight: no argument, a topic branch of the flow checked out, the forge calls on the api
+       transport (through `Vf.Forge.Access`), and the forge of `origin` has a registered adapter
+       (`Vf.Forge.GitHub`) that opens with its token.
     2. the gate: a passing attestation for HEAD in the ledger (`refs/notes/vibeflow`, C07).
        The quality gate command (C08) is not built, so the attestation is the record the gate leaves.
     3. the review request: the open request of the topic into its target, or a new one (`create_pr/4`).
@@ -104,16 +104,15 @@ defmodule Vf.Flow.Integrate do
   defp passed?(%{gates: %{result: :pass}}), do: true
   defp passed?(_attestation), do: false
 
-  # The review calls run only on the api transport. The cli transport is not built, and the wrapper
-  # refuses every call that is not git-level (Vf.Forge.Access).
+  # Always the api transport (design/vf_flow.md R18), whatever forge.transport says.
   defp open_forge(repo, policy) do
-    Access.divert("integrate", &Config.forge_transport(policy, &1), :create_pr, %{
+    Access.divert("integrate", fn _command -> :api end, :create_pr, %{
       api: fn -> forge_handle(repo, policy) end
     })
   end
 
   defp review(repo, policy, topic) do
-    Access.divert("integrate", &Config.forge_transport(policy, &1), :create_pr, %{
+    Access.divert("integrate", fn _command -> :api end, :create_pr, %{
       api: fn -> open_review(repo, policy, topic) end
     })
   end

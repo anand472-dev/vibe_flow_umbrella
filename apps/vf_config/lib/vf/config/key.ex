@@ -45,6 +45,8 @@ defmodule Vf.Config.Key do
   @known_agents ["agy", "copilot", "codex", "cursor", "claude"]
   @git_backends ["wrapper", "cli"]
   @transports ["cli", "api", "wrapper"]
+  # These commands always use the api transport, so no forge.transport key may name them.
+  @api_commands ["publish", "integrate"]
 
   @static [
     {"branches.linear", :bool, true},
@@ -78,7 +80,7 @@ defmodule Vf.Config.Key do
     {"privacy.send_file_paths", :str, "relative"},
     {"waka.enabled", :bool, false},
     {"forge.flavour", {:enum, ["forgejo", "github", "gitlab", "gitea"]}, nil},
-    {"forge.transport", {:enum, @transports}, "cli"},
+    {"forge.transport", {:enum, @transports}, "wrapper"},
     {"forge.token_env", {:match, "^[A-Za-z_][A-Za-z0-9_]*$"}, "VF_FORGE_TOKEN"}
   ]
 
@@ -102,7 +104,7 @@ defmodule Vf.Config.Key do
   defp lookup_dynamic("git.backend." <> command),
     do: command_spec("git.backend", command, @git_backends)
 
-  defp lookup_dynamic("forge.transport." <> command),
+  defp lookup_dynamic("forge.transport." <> command) when command not in @api_commands,
     do: command_spec("forge.transport", command, @transports)
 
   defp lookup_dynamic("flow." <> rest), do: Flow.spec(rest)
@@ -119,6 +121,14 @@ defmodule Vf.Config.Key do
   @doc "Returns every static key with its raw default, in table order."
   @spec static_defaults() :: [{String.t(), term()}]
   def static_defaults, do: Enum.map(@static, fn {name, _type, default} -> {name, default} end)
+
+  @doc """
+  Returns true for a `forge.transport.<command>` name that no setting may use, because
+  `publish` and `integrate` always use the api transport. `lookup/1` does not know these names.
+  """
+  @spec api_only?(String.t()) :: boolean()
+  def api_only?("forge.transport." <> command), do: command in @api_commands
+  def api_only?(_name), do: false
 
   @doc "Returns the commit-message agents this build knows (design §11.1)."
   @spec known_agents() :: [String.t()]

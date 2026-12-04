@@ -5,7 +5,7 @@ defmodule Vf.Forge.Access do
   `divert/4` decides which transport a forge call uses, from the transport that the caller
   resolved for the command, and then runs that transport's handler. The resolution itself
   is vf_config's `forge_transport/2`, which applies the command key, then the global key,
-  then `cli`. divert never reads configuration, so there is one rule and one place for it.
+  then `wrapper`. divert never reads configuration, so there is one rule and one place for it.
 
   A call the transport cannot make is `{:error, {:not_available, _}}`. Nothing falls back to
   another transport (vf_interface §5.5, R2).

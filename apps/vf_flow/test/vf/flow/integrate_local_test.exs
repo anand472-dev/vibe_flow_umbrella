@@ -12,7 +12,6 @@ defmodule Vf.Flow.IntegrateLocalTest do
   @token "tok-SECRET-land"
   @var "VF_FORGE_TOKEN"
   @remote "git@github.com:octo/vf.git"
-  @api %{"forge.transport.integrate" => {:str, "api"}}
   @topic "feature/x-y"
 
   # The origin of the topic is a local bare repository, and the forge's URL is the GitHub one. The push
@@ -56,7 +55,7 @@ defmodule Vf.Flow.IntegrateLocalTest do
     wt
   end
 
-  defp run(dir, values \\ @api),
+  defp run(dir, values \\ %{}),
     do: TestRepo.run(Integrate, ["integrate"], dir, policy: TestRepo.policy(values))
 
   # Runs the action once, which opens the review request, and then approves that request.
@@ -293,7 +292,7 @@ defmodule Vf.Flow.IntegrateLocalTest do
     end
 
     defp approved_cx(wt, rule, backend \\ FaultyBackend) do
-      TestRepo.cx(wt, ["integrate"], fail: rule, backend: backend, policy: @api)
+      TestRepo.cx(wt, ["integrate"], fail: rule, backend: backend)
     end
 
     test "a failed listing of the worktrees stops before anything moves", %{wt: wt, dir: dir} do

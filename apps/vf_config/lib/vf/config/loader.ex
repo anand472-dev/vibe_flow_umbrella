@@ -128,11 +128,20 @@ defmodule Vf.Config.Loader do
     end
   end
 
+  # publish and integrate keys are refused in every layer: no setting may select their transport.
   # Runtime and `.env` names are read only when they match; others are not policy.
-  defp unknown(_key, source) when source in [:dotenv, :runtime], do: :skip
+  defp unknown(key, source) do
+    cond do
+      Key.api_only?(key) ->
+        {:error, {:invalid, key, "unknown key: vf publish and vf integrate always use the api transport"}}
 
-  defp unknown(key, source),
-    do: {:warning, "unknown key #{key} in the #{describe(source)} is ignored"}
+      source in [:dotenv, :runtime] ->
+        :skip
+
+      true ->
+        {:warning, "unknown key #{key} in the #{describe(source)} is ignored"}
+    end
+  end
 
   defp describe(:user), do: "user policy file"
   defp describe(:repo), do: "repository policy file"

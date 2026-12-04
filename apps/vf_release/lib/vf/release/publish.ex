@@ -102,14 +102,15 @@ defmodule Vf.Release.Publish do
     end
   end
 
+  # Always the api transport (design/vf_release.md R5), whatever forge.transport says.
   defp open_forge(repo, policy) do
-    Access.divert("publish", &Config.forge_transport(policy, &1), :upload_asset, %{
+    Access.divert("publish", fn _command -> :api end, :upload_asset, %{
       api: fn -> forge_handle(repo, policy) end
     })
   end
 
   defp upload(repo, policy, tag, files) do
-    Access.divert("publish", &Config.forge_transport(policy, &1), :upload_asset, %{
+    Access.divert("publish", fn _command -> :api end, :upload_asset, %{
       api: fn -> upload_files(repo, policy, tag, files) end
     })
   end

@@ -439,7 +439,7 @@ defmodule Vf.Help do
     "integrate" => """
     usage: vf integrate
 
-    Opens or finds the review request of the topic that HEAD names, on the forge of origin, and reads its approval; it needs a passing gate attestation for HEAD, forge.transport.integrate set to api, and origin on GitHub, and a request that is not approved fails with exit 1. An approved topic is integrated locally: it is fast-forwarded into the branch its type integrates into (dev for a feature), that branch is pushed to origin, and the topic's remote and local branches, its worktree and its gitflow keys are removed, so a successful run deletes the topic's remote branch. It refuses with exit 2 and moves nothing when the target cannot fast-forward, the topic has uncommitted changes, or the topic is checked out in the main worktree; a failed push, merge or cleanup exits 1, and the steps before it stay done.
+    Opens or finds the review request of the topic that HEAD names, on the forge of origin, and reads its approval; it needs a passing gate attestation for HEAD and origin on GitHub, and a request that is not approved fails with exit 1. An approved topic is integrated locally: it is fast-forwarded into the branch its type integrates into (dev for a feature), that branch is pushed to origin, and the topic's remote and local branches, its worktree and its gitflow keys are removed, so a successful run deletes the topic's remote branch. It refuses with exit 2 and moves nothing when the target cannot fast-forward, the topic has uncommitted changes, or the topic is checked out in the main worktree; a failed push, merge or cleanup exits 1, and the steps before it stay done.
 
     Examples:
       $ vf integrate
@@ -452,7 +452,7 @@ defmodule Vf.Help do
     "publish" => """
     usage: vf publish TAG
 
-    Uploads the files of dist/ to the forge release of TAG, through the forge of origin, replacing an asset that has the same name. When the forge has no release for TAG, it is created first, with the notes "vf release TAG", and an existing release is reused. It needs release.type set to forge and forge.transport.publish set to api; a missing or empty dist/ exits 2 before any forge request, and a refused create or upload fails with exit 1 as publish-failed, with the uploads before it kept.
+    Uploads the files of dist/ to the forge release of TAG, through the forge of origin, replacing an asset that has the same name. When the forge has no release for TAG, it is created first, with the notes "vf release TAG", and an existing release is reused. It needs release.type set to forge; a missing or empty dist/ exits 2 before any forge request, and a refused create or upload fails with exit 1 as publish-failed, with the uploads before it kept.
 
     Examples:
       $ vf publish v1.2.0
