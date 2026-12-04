@@ -3,6 +3,20 @@ defmodule Vf.TestRepo.TmpTest do
 
   alias Vf.TestRepo.Tmp
 
+  test "remove takes a root and everything under it, and a root that is gone is fine" do
+    root =
+      Path.join(
+        System.tmp_dir!(),
+        "vf-test-remove-#{Base.url_encode64(:crypto.strong_rand_bytes(6), padding: false)}"
+      )
+
+    File.mkdir_p!(Path.join(root, "nested"))
+
+    assert Tmp.remove(root) == :ok
+    refute File.exists?(root)
+    assert Tmp.remove(root) == :ok
+  end
+
   test "a dir is under the run's root, unique, and not created" do
     a = Tmp.dir("status view")
     b = Tmp.dir("status view")
