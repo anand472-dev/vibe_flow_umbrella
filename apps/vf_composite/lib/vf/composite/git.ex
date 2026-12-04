@@ -111,6 +111,33 @@ defmodule Vf.Composite.Git do
     end
   end
 
+  @doc """
+  Puts the branch checked out in the worktree at `path` back on `commit`, and its files with it. This
+  undoes a rebase that has finished. Git refuses when a file that the move would change has a local
+  change, so nothing that is not committed is lost.
+  """
+  @spec reset_keep(Repo.t(), Path.t(), String.t()) :: :ok | {:error, FlowError.t()}
+  def reset_keep(repo, path, commit) do
+    with {:ok, _output} <- Store.run_at(repo, path, ["reset", "--keep", "--quiet", commit]),
+         do: :ok
+  end
+
+  @doc """
+  Fast-forwards the branch checked out in the worktree at `path` to `upstream`, as `git merge --ff-only`
+  does. The branch is moved by git in its worktree, so the files follow it. A branch that `upstream`
+  does not extend is git's error, and nothing moves.
+  """
+  @spec merge_ff(Repo.t(), Path.t(), String.t()) :: :ok | {:error, FlowError.t()}
+  def merge_ff(%Repo{backend: backend, handle: handle}, path, upstream) do
+    case backend.merge_ff(%{handle | path: path}, upstream) do
+      :ok ->
+        :ok
+
+      {:error, reason} ->
+        {:error, FlowError.failed("could not fast-forward to #{upstream}", reason)}
+    end
+  end
+
   # The handle of the worktree at `path`, with the environment of the repository.
   defp at(%Repo{backend: backend, handle: handle}, path),
     do: %{backend: backend, handle: %{handle | path: path}}

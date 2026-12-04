@@ -328,6 +328,9 @@ defmodule Vf.Git.Wrapper do
   @impl true
   def rebase_abort(handle), do: git_done(handle, ["rebase", "--abort"])
 
+  @impl true
+  def merge_ff(handle, upstream), do: git_done(handle, ["merge", "--ff-only", "--quiet", upstream])
+
   # The git binary is found on the PATH of the handle's environment (DR-I4). Without a PATH in it,
   # the library finds git itself. When the PATH has no git, the name below does not exist, so the
   # call fails with a spawn error.

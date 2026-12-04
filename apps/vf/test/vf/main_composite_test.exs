@@ -115,7 +115,12 @@ defmodule Vf.MainCompositeTest do
       remote = commit_in(origin, "remote.txt", "remote\n", "remote work")
 
       topic_worktree = Path.join([clone, ".wt", "feature/y"])
-      assert %{code: 0, out: "sync: done\n"} = vf(["sync"], topic_worktree, ctx.env)
+      assert %{
+               code: 0,
+               out:
+                 "feature/y: not pushed, so there is nothing to fast-forward\nSKIP retest: no justfile in the repository\nsync: done\n"
+             } =
+               vf(["sync"], topic_worktree, ctx.env)
       assert TestRepo.git!(clone, ["rev-parse", "dev"]) == remote
       assert :other in flow_ops(ctx.env)
     end

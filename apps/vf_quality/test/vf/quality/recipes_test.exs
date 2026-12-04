@@ -28,6 +28,16 @@ defmodule Vf.Quality.RecipesTest do
     end
   end
 
+  describe "justfile?/1" do
+    test "is true for each name a justfile can have, and false for a repository without one" do
+      for name <- ["justfile", "Justfile", ".justfile"] do
+        assert Recipes.justfile?(repo(name))
+      end
+
+      refute Recipes.justfile?(repo("Makefile"))
+    end
+  end
+
   describe "discover/3" do
     test "a repository with no justfile is an error, and just is not run" do
       root = repo("Makefile")

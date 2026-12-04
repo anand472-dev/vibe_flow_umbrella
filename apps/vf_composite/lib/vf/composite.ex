@@ -6,9 +6,9 @@ defmodule Vf.Composite do
 
     * `Vf.Composite.Rebase`: `vf rebase`, the current topic onto its base.
     * `Vf.Composite.Update`: `vf update`, the current branch, a topic or `dev`, onto its base.
-    * `Vf.Composite.Sync`: `vf sync`, fetches `origin`, brings `master` and `dev` up to it, and rebases the
-      current topic onto its base. It never pushes, and it runs no retest: the test step needs the quality
-      gates (`vf test`), which are not built.
+    * `Vf.Composite.Sync`: `vf sync`, fetches `origin`, brings `master` and `dev` up to it, rebases the
+      current topic onto its base, and retests it with the steps of `vf test` (`Vf.Composite.Retest`). It
+      never pushes.
 
   The engine is `Vf.Composite.Run`. Its steps are in `Vf.Composite.Plan`, its state is `Vf.Composite.State`,
   and the attestation remap of a rebase is `Vf.Composite.Remap`. The git calls go through the backend.
