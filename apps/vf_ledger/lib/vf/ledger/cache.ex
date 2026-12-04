@@ -1,13 +1,13 @@
 defmodule Vf.Ledger.Cache do
   @moduledoc """
-  The attested cache (C07, ADR-E14): a derived index of the ledger, one row per attested commit,
+  The attested cache (C07): a derived index of the ledger, one row per attested commit,
   kept in one JSON document, `<state>/state/attested.json`. It is never the source of truth (I5).
   `rebuild/2` makes it again from the notes, and `missing/2` lists the commits whose rows are
   absent or stale.
 
   Rows are keyed by repository and commit, so one document can hold several repositories. Each
   write rewrites the whole document: a temporary file is synced and renamed over the old one, so
-  a crash keeps either the old document or the new one (ADR-E14). There is no lock.
+  a crash keeps either the old document or the new one. There is no lock.
 
   A row keeps the note line it was built from in `lines`, and the blob of the note in
   `note_blob`. The state path is the caller's. Resolving `VF_STATE_DIR` is not built yet.

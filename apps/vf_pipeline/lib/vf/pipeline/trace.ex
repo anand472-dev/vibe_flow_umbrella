@@ -1,6 +1,6 @@
 defmodule Vf.Pipeline.Trace do
   @moduledoc """
-  The trace of one run (D2): the run's span and its duration, as OTLP/JSON, in the `trace` event.
+  The trace of one run: the run's span and its duration, as OTLP/JSON, in the `trace` event.
 
   The payload holds the command name, the exit code, the duration, and the service name and version,
   and nothing else. It has no repository, branch, worktree or human (I3, PL-17, PL-18). The arguments

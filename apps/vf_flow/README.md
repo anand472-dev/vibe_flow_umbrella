@@ -31,4 +31,4 @@ Each verb implements `name/0`, `needs/0`, `mutation/0`, `preflight/1` and `act/1
 
 ## Design
 
-No design document covers `vf_flow`. The branch-flow keys that its verbs read are in [vf_config.md](../../design/vf_config.md) section 11.3, and the steps of `integrate` are in [ARCHITECTURE.md](../../design/ARCHITECTURE.md) section 6.
+[vf_flow.md](../../design/vf_flow.md) covers the branch model, the git-flow verbs, the topic worktrees under `.wt/`, and the review and local steps of `integrate`.

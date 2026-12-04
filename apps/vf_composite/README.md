@@ -24,4 +24,4 @@ The composite verbs of `vf`: `rebase`, `update` and `sync`. Each is a `Vf.Pipeli
 
 ## Design
 
-No design document covers `vf_composite`. Its dependency edges are in [ARCHITECTURE.md](../../design/ARCHITECTURE.md) section 1, and [vf_pipeline.md](../../design/vf_pipeline.md) lists it among the commands that run the pipeline.
+[vf_composite.md](../../design/vf_composite.md) covers the composite verbs: their plans, the resumable step engine, the state file, the attestation remap of a rebase and the retest of `sync`.

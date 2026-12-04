@@ -28,4 +28,4 @@ Resolves the policy for a repository. The sources, from lowest to highest preced
 
 ## Design
 
-[vf_config.md](../../design/vf_config.md): the key table (section 11), the layers and the load (sections 6 and 7), and the branch-flow keys (section 11.3).
+[vf_config.md](../../design/vf_config.md) covers the policy: the key table, the layers and their load order, the policy files, the runtime variables, the sinks loader and the fingerprint.

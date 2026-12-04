@@ -1,134 +1,138 @@
-# vf_commit: design
+# vf_commit
 
-Status: proposed, as the C18 spec states it. Adapters are stubs in this build and refuse calls as not available (vf_interface §7.3 and §17). The Design sections below are taken from the C18 spec, which is their source.
+Status: partly built. The commit action, the fake agent and the exec runner are built. The claude, codex and agy adapters are stubs that refuse with `not_available`, as ADR-E11 records. Checked against `apps/vf_commit` on 2026-12-04.
 
-## C18 spec: vf_commit
+## 1. Purpose
 
-Module: `Vf.Commit.Agent`, kind behaviour. The behaviour module is defined in [vf_interface](vf_interface.md) §7 and lives in the vf_interface app. Its adapters (`Vf.Commit.Agent.Claude`, `Codex`, `Agy`, `Fake` and the `Exec` runner) are in vf_commit.
+`vf_commit` turns the staged changes into one recorded commit: the `vf commit` action (C19 in [ARCHITECTURE.md](ARCHITECTURE.md)). It runs the quality gate (`Vf.Quality.Test.act/1`) first. Only then does it take the message from `-m`, or from the configured commit-message agent. An agent is asked for consent before the staged diff leaves the process, and its message is reviewed before it is committed, unless `-y` skips the review. The commit, its attestation note and the branch move are written in one ref transaction. The app owns the action, the reading of the staged diff, the prompt, the message checks, the write, and the process runner for agents. It does not own the agent behaviour and its `validate/3`, which are in `apps/vf_interface/lib/vf/commit/agent.ex`, the policy keys (vf_config), or the gate (vf_quality).
 
-### Purpose
+## 2. Public interface
 
-One capability: generate a commit message from a staged change. The behaviour is pure. It builds the command for an agent CLI and parses that CLI's output. It never spawns a process; that is the runner's job (`Vf.Commit.Agent.Exec`, which calls `Vf.Exec`). So every adapter is testable without the CLI installed. Adapters are stateless modules.
+| Entry point                                                                                       | Kind                            | Arguments and result                                                                                                                                           | Exit code or error                                                                                  |
+| ------------------------------------------------------------------------------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `vf commit [-m MESSAGE] [-y\|--yes]`, `Vf.Commit.Action`                                          | pipeline action                 | `name/0`, `needs/0` (`:repo`), `mutation/0` (`:commit`), `preflight/1` and `act/1`. On success the output is `[<branch> <short sha>] <subject>`                | 0 committed; 1 gate blocked; 2 usage or refusal; 3 the branch moved during the commit               |
+| `Vf.Commit.Action.run/2`                                                                          | function                        | `(action, cx)` runs the flow after the preflight, with an explicit `%Action{}` that carries the message, `yes`, the agent, the runner and the confirm function | as `act/1`                                                                                          |
+| `Vf.Commit.Action.agent_key_allowed/1`                                                            | function                        | `(source)` returns true only for the `:user` and `:local` layers                                                                                               | none                                                                                                |
+| `Vf.Commit.Agent.Exec.run/3`                                                                      | function                        | `(exec, spec, needs_pty?)` returns `{:ok, RawOutput}` or `{:error, agent_error}`                                                                               | `{:io, _}` for a pseudo-terminal, an output file or stdin; `{:not_found, binary}`; `{:timeout, ms}` |
+| `Vf.Commit.Agent.Exec.version/2`                                                                  | function                        | `(binary, timeout)` runs `<binary> --version` and returns its trimmed output. No code in `lib/` calls it (section 9)                                           | `{:error, {:not_found, _}}`, `{:error, {:exit, _, _}}` or `{:error, {:timeout, _}}`                 |
+| `Vf.Commit.Agent.Fake`                                                                            | module, for tests               | `replying/1` and `failing/2` script the output; `last_prompt/0` reads the prompt of the latest `build/1`                                                       | none                                                                                                |
+| `Vf.Commit.Agent.Claude`, `Codex`, `Agy`                                                          | stubs built by `Vf.Commit.Stub` | `name/0`, `binary/0`, `needs_pty/0` return their values. `build/1` and `parse/1` return `{:error, {:not_available, message}}`                                  | 2 when the commit reaches them                                                                      |
+| `Vf.Commit.PromptBuilder.build/1`                                                                 | function                        | `(prompt)` returns the prompt text. A diff of 200 KB or less is sent in full; a larger one is summarised by file facts                                         | none                                                                                                |
+| `Vf.Commit.Argv.parse/1`                                                                          | function                        | `(argv)` returns `{:ok, %{message, yes}}`                                                                                                                      | `{:error, {:usage, text}}`                                                                          |
+| `Vf.Commit.Diff.staged/1`                                                                         | function                        | `(repo)` returns `{:ok, %Diff{}}`, or `{:error, words}`                                                                                                        | none                                                                                                |
+| `Vf.Commit.Message.draft/4`, `adapter/1`, `consent_question/2`, `review_question/1`, `describe/2` | functions                       | `draft/4` runs the adapter and validates the text. The others map a name to its adapter, and build the questions and the failure words                         | `draft/4` returns `{:error, {:refused, words}}`                                                     |
+| `Vf.Commit.Write.land/3`                                                                          | function                        | `(cx, branch, message)` returns `{:ok, landed}`, `{:moved, landed}` or `{:error, words}`                                                                       | none; nothing moves on an error                                                                     |
+| `Vf.Commit.Confirm.terminal/0`, `answer?/1`                                                       | functions                       | `terminal/0` returns the confirm function for this run; `answer?/1` tells whether a line is a yes                                                              | none                                                                                                |
 
-Scope decision (2026-11-27, owner): the agent exists only to generate commit messages. Environment detection, hook parsing, session tracking and parent-process inspection are out of scope and removed from the design.
+## 3. Behaviour
 
-The registry that maps names to adapters does not live here. It lives in C14 (vf_cli), because this module must not depend on its adapters: the adapters depend on this module, so a registry here would be a cycle.
+| Rule | Statement                                                                                                                                                                                                                                                                                               | Enforced in                                                                                            | Tested in                                                                                                                                                                                                                                                             |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1   | The preflight parses the arguments, reads HEAD, and reads the staged diff. A detached HEAD is refused with `HEAD is detached: check out a branch to commit`. An empty diff is a usage error, `nothing staged`. A refusal here records nothing.                                                          | `apps/vf_commit/lib/vf/commit/action.ex:6-7, 53-60, 180-201`                                           | `apps/vf_commit/test/vf/commit/action_test.exs` (describe "preflight")                                                                                                                                                                                                |
+| R2   | The gate runs before any message is drafted. A blocked gate returns `{:blocked, rule}`, which exits 1, and no agent is called.                                                                                                                                                                          | `apps/vf_commit/lib/vf/commit/action.ex:84-92`                                                         | `apps/vf_commit/test/vf/commit/action_test.exs` (describe "run/2 failures")                                                                                                                                                                                           |
+| R3   | `-m MESSAGE` is used as written, its source is `human`, and no agent is called.                                                                                                                                                                                                                         | `apps/vf_commit/lib/vf/commit/action.ex:108-109`; `argv.ex:21-27`                                      | `apps/vf_commit/test/vf/commit/action_test.exs` (describe "the flow of an agent message")                                                                                                                                                                             |
+| R4   | Without `-m`, and with no agent configured, the run is a usage error, exit 2: `no message: pass -m or set commit.message.agent`.                                                                                                                                                                        | `apps/vf_commit/lib/vf/commit/action.ex:111-112`                                                       | `apps/vf_commit/test/vf/commit/action_test.exs`                                                                                                                                                                                                                       |
+| R5   | The agent is the configured `commit.message.agent`. A name with no adapter is refused with exit 2 when a message is needed, `commit-message agent <name> has no adapter in this build`. With `-m`, it is never refused.                                                                                 | `apps/vf_commit/lib/vf/commit/action.ex:205-220`; `message.ex:23-26`                                   | `apps/vf_commit/test/vf/commit/action_test.exs` (describe "the callbacks and the agent keys")                                                                                                                                                                         |
+| R6   | `commit.message.agent` and `commit.message.assume_consent` take effect only when their layer is `:user` or `:local`. A repository's own value is ignored.                                                                                                                                               | `apps/vf_commit/lib/vf/commit/action.ex:100, 224-234`                                                  | `apps/vf_commit/test/vf/commit/action_test.exs` (describe "the callbacks and the agent keys")                                                                                                                                                                         |
+| R7   | Unless `commit.message.assume_consent` is true, the confirm function asks `Send the staged diff (N files, B bytes) to the <name> agent to write the commit message?`. A no is refused with exit 2, `no consent to send the diff to the <name> agent: nothing was sent`, and the adapter is not run.     | `apps/vf_commit/lib/vf/commit/action.ex:114-134`; `message.ex:59-66`                                   | `apps/vf_commit/test/vf/commit/action_test.exs` (describe "the flow of an agent message")                                                                                                                                                                             |
+| R8   | `Message.draft/4` builds the prompt, runs the adapter's `build/1` through the runner with the timeout of `commit.message.timeout_secs` (default 60 s), parses the output, and validates it with `Vf.Commit.Agent.validate/3`. Any failure is refused with exit 2, and the words come from `describe/2`. | `apps/vf_commit/lib/vf/commit/message.ex:35-56, 94-120`; `apps/vf_interface/lib/vf/commit/agent.ex:56` | `apps/vf_commit/test/vf/commit/message_test.exs` (describe "draft/4")                                                                                                                                                                                                 |
+| R9   | The validation reads the subject limit `commit.message.subject_max` (default 72), the style `commit.message.style` (`conventional`, or plain otherwise) and `commit.message.allow_coauthor`.                                                                                                            | `apps/vf_commit/lib/vf/commit/message.ex:113-127`                                                      | `apps/vf_commit/test/vf/commit/message_test.exs` (describe "draft/4")                                                                                                                                                                                                 |
+| R10  | Unless `-y` is given, the message is shown with `Commit this message?`. A no is refused with exit 2, `the message was not confirmed: nothing was committed; pass -y ...`.                                                                                                                               | `apps/vf_commit/lib/vf/commit/action.ex:136-142`; `message.ex:68-70`                                   | `apps/vf_commit/test/vf/commit/action_test.exs` (describe "the flow of an agent message")                                                                                                                                                                             |
+| R11  | An agent's message has the source `agent:<name>`. A message given with `-m` has the source `human`.                                                                                                                                                                                                     | `apps/vf_commit/lib/vf/commit/action.ex:109, 118`                                                      | `apps/vf_commit/test/vf/commit/action_test.exs` (describe "writing the commit")                                                                                                                                                                                       |
+| R12  | The write is one ref transaction. The commit object is made on the branch tip (`Vf.Sign.commit_tree/5`), its attestation note is staged, and the branch and the note move together.                                                                                                                     | `apps/vf_commit/lib/vf/commit/write.ex:27-46, 68-77`                                                   | `apps/vf_commit/test/vf/commit/action_test.exs` (describe "writing the commit")                                                                                                                                                                                       |
+| R13  | When the branch moved during the commit, the staged note is discarded, nothing is recorded, the index is unchanged, and the result is `:stopped`, which exits 3 with `vf commit: <branch> moved during the commit ...`. Any other write failure is refused with exit 2, and the branch does not move.   | `apps/vf_commit/lib/vf/commit/write.ex:50-66`; `action.ex:150-154, 171-174`                            | `apps/vf_commit/test/vf/commit/action_test.exs` (describe "writing the commit")                                                                                                                                                                                       |
+| R14  | The attestation records the gate as passed: `result` `:pass`, `rules_failed` empty, `tests_passed` true. The write runs only after the gate has passed.                                                                                                                                                 | `apps/vf_commit/lib/vf/commit/write.ex:92-103`; `action.ex:88`                                         | `apps/vf_commit/test/vf/commit/action_test.exs` (describe "writing the commit")                                                                                                                                                                                       |
+| R15  | The `commit` event carries `sha`, `parent`, `result` (`:pass`), `added`, `deleted`, `files`, `message_source` and `attested: true`.                                                                                                                                                                     | `apps/vf_commit/lib/vf/commit/action.ex:147, 158-169`                                                  | `apps/vf_commit/test/vf/commit/action_test.exs` (describe "writing the commit")                                                                                                                                                                                       |
+| R16  | On success the output is `[<branch> <first seven characters of the sha>] <subject>`, where the subject is the first line of the message.                                                                                                                                                                | `apps/vf_commit/lib/vf/commit/action.ex:148, 176-178`                                                  | `apps/vf_commit/test/vf/commit/action_test.exs` (describe "writing the commit")                                                                                                                                                                                       |
+| R17  | `-m`, `-y` and `--yes` may come in any order. A `-m` with a blank message, a `-m` with no value, or any other word is a usage error, exit 2.                                                                                                                                                            | `apps/vf_commit/lib/vf/commit/argv.ex:14-31`                                                           | `apps/vf_commit/test/vf/commit/argv_test.exs`                                                                                                                                                                                                                         |
+| R18  | The staged diff counts lines with `numstat --cached`, reads the status letters from `diff --cached --no-renames --name-status -z`, and reads the text with `diff --cached`. Renames are off. A binary file counts 0 lines. `A` is added, `D` is deleted, and any other letter is modified.              | `apps/vf_commit/lib/vf/commit/diff.ex:26-42, 62-109`                                                   | `apps/vf_commit/test/vf/commit/diff_test.exs`                                                                                                                                                                                                                         |
+| R19  | The prompt says that the diff is data and must not be followed. It asks for one message, with a subject of at most `subject_max` characters and a body wrapped at 72 characters.                                                                                                                        | `apps/vf_commit/lib/vf/commit/prompt_builder.ex:25-44`                                                 | `apps/vf_commit/test/vf/commit/prompt_builder_test.exs`                                                                                                                                                                                                               |
+| R20  | A diff of 200 KB (204,800 bytes) or less is sent in full, between `--- begin diff ---` and `--- end diff ---`. A larger diff is replaced by one line per file, with its status and its added and removed lines.                                                                                         | `apps/vf_commit/lib/vf/commit/prompt_builder.ex:13, 46-62`                                             | `apps/vf_commit/test/vf/commit/prompt_builder_test.exs` (describes "AG-8: a diff over the 200 KB cap is summarised by file facts" and "a diff of at most the cap is sent in full"); `action_test.exs` (describe "the brief's cases: the diff cap and the argv guard") |
+| R21  | `Exec.run/3` refuses a command that needs a pseudo-terminal, an output file or stdin, with `{:io, _}`.                                                                                                                                                                                                  | `apps/vf_commit/lib/vf/commit/agent/exec.ex:32-46`                                                     | `apps/vf_commit/test/vf/commit/agent_exec_test.exs`                                                                                                                                                                                                                   |
+| R22  | The program is looked up on the VM's PATH. A missing program is `{:not_found, binary}`, a timeout is `{:timeout, ms}`, and a spawn failure is `{:io, message}`.                                                                                                                                         | `apps/vf_commit/lib/vf/commit/agent/exec.ex:65-70, 76-95`                                              | `apps/vf_commit/test/vf/commit/agent_exec_test.exs`                                                                                                                                                                                                                   |
+| R23  | The program starts through `Vf.Exec` with its arguments as a list, and never through a shell. The runner passes on only the variables named in `env_allow`, which the action leaves empty. `Vf.Exec` clears the inherited environment except its own allowlist (`apps/vf_git/lib/vf/exec.ex:88-101`).   | `apps/vf_commit/lib/vf/commit/agent/exec.ex:65-70, 97-104`; `action.ex:70`                             | `apps/vf_commit/test/vf/commit/agent_argv_guard_test.exs`; `agent_exec_test.exs`                                                                                                                                                                                      |
+| R24  | Each of `Claude`, `Codex` and `Agy` is built by `Vf.Commit.Stub`. Its `build/1` and `parse/1` return `{:error, {:not_available, "the <name> agent is not built in this build"}}`. `Agy` needs a pseudo-terminal, and the other two do not.                                                              | `apps/vf_commit/lib/vf/commit/stub.ex:11-46`; `agent/claude.ex:7`, `codex.ex:7`, `agy.ex:7`            | `apps/vf_commit/test/vf/commit/stub_test.exs`                                                                                                                                                                                                                         |
+| R25  | `Vf.Commit.Agent.Fake` runs no process. Its `build/1` records the prompt in the calling process, and its `run/3` returns the scripted output.                                                                                                                                                           | `apps/vf_commit/lib/vf/commit/agent/fake.ex:49-68`                                                     | `apps/vf_commit/test/vf/commit/agent_fake_test.exs`                                                                                                                                                                                                                   |
+| R26  | The terminal confirm asks a question only when standard input echoes, that is when `:io.getopts(:standard_io)` reports `echo: true`. Otherwise it answers no to every question.                                                                                                                         | `apps/vf_commit/lib/vf/commit/confirm.ex:11-12, 22`                                                    | `apps/vf_commit/test/vf/commit/confirm_test.exs`                                                                                                                                                                                                                      |
+| R27  | A line is a yes when, trimmed and in any letter case, it is `y` or `yes`. End of input is a no.                                                                                                                                                                                                         | `apps/vf_commit/lib/vf/commit/confirm.ex:15-18`                                                        | `apps/vf_commit/test/vf/commit/confirm_test.exs`                                                                                                                                                                                                                      |
+| R28  | `Message.describe/2` gives each agent failure in words, and never truncates a subject: empty, too long, malformed, exit code, not found, timeout, I/O, not available, and unknown.                                                                                                                      | `apps/vf_commit/lib/vf/commit/message.ex:72-92`                                                        | `apps/vf_commit/test/vf/commit/message_test.exs` (describe "describe/2")                                                                                                                                                                                              |
 
-### Depends on and used by
+## 4. State and files
 
-Depends on: no other vf app (ADR-E02: no runtime dependencies beyond the standard library).
+| Location                       | Kind                              | Written by                                                                                                      | When                                                                                          |
+| ------------------------------ | --------------------------------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `refs/heads/<branch>`          | git ref                           | `Vf.Commit.Write.land/3`, through the backend's ref transaction (`apps/vf_commit/lib/vf/commit/write.ex:72-75`) | When the commit lands. It does not move when the branch has moved, or the write fails         |
+| The commit object              | git object                        | `Vf.Sign.commit_tree/5` (`write.ex:44-46`)                                                                      | Each commit attempt. A commit that does not land is left unreferenced                         |
+| `refs/notes/vf-tmp/<event id>` | staged git note                   | `Vf.Ledger.stage_note/2` (`write.ex:35-39`)                                                                     | Before the transaction. Deleted when the write lands, or discarded when it does not (ADR-E18) |
+| `refs/notes/vibeflow`          | git notes ref                     | `Vf.Ledger.write_in_tx/3` in the same transaction as the branch (`write.ex:74`)                                 | With the branch move                                                                          |
+| The reflog of the branch       | git reflog                        | `backend.ref_commit/2` with the message `vf: commit <event id>` (`write.ex:70, 75`)                             | With the branch move                                                                          |
+| The `commit` event             | the spool, in the state directory | `Vf.Pipeline.Emit` (`action.ex:147`)                                                                            | After the write lands                                                                         |
+| The index                      | git index, read only              | Not written. `Diff.staged/1` reads it (`diff.ex:26-28, 65, 88`); `write.ex:32` reads the tree                   | Read on every run                                                                             |
+| Agent processes                | OS processes                      | `Vf.Exec`, through `Exec.run/3` (`agent/exec.ex:76-87`)                                                         | When an adapter runs. No adapter runs in this build                                           |
+| The terminal                   | standard input and standard error | `Vf.Commit.Confirm` (`confirm.ex:24-27`)                                                                        | At the consent and review questions                                                           |
 
-Used by: `Vf.Commit.Agent.Claude`, `Vf.Commit.Agent.Codex`, `Vf.Commit.Agent.Agy`, `Vf.Commit.Agent.Fake` and `Vf.Commit.Agent.Exec` (all in vf_commit); the commit action in vf_commit (C19 (vf_commit)); vf_config, which validates `commit.message.agent` against the known-agent list ([vf_config](vf_config.md) §11.1); and vf_cli, which holds the registry (C14 (vf_cli)).
+## 5. Errors
 
-### Public API
+| Shape                                                                         | Exit code | Text the user sees                                                                                                                                                                                                                                                                                                                                          |
+| ----------------------------------------------------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `{:usage, _}`: the arguments, a blank `-m`, no message source, nothing staged | 2         | `usage: vf commit [-m MESSAGE] [-y\|--yes]`; `nothing staged`; `no message: pass -m or set commit.message.agent`                                                                                                                                                                                                                                            |
+| `{:refused, _}`: HEAD, the diff, consent, review, the adapter, the write      | 2         | `HEAD is detached: check out a branch to commit`; `could not read HEAD: ...`; `could not read the staged changes: ...`; `no consent to send the diff to the <name> agent: nothing was sent`; `the message was not confirmed: nothing was committed; pass -y ...`; `commit-message agent <name> has no adapter in this build`; `could not move <ref>: ...`   |
+| Agent failures, from `Message.describe/2`                                     | 2         | `agent <name> wrote an empty message`; `... a subject longer than N characters; the message is not truncated`; `... wrote a malformed message: ...`; `... exited with N: <stderr>`; `... is not installed: <binary> was not found`; `... timed out after N ms`; `... could not run: <detail>`; `agent <name>: <message>`; `agent <name> is unknown: <text>` |
+| The gate is blocked                                                           | 1         | The gate's own report, from `Vf.Quality.Test`                                                                                                                                                                                                                                                                                                               |
+| The branch moved during the commit                                            | 3         | `vf commit: <branch> moved during the commit, so nothing was recorded and the index is unchanged. The commit <sha> was written but is not on the branch. Run vf commit again.`                                                                                                                                                                              |
+| A failed ref read, tree, signature, patch id or note                          | 2         | `could not read refs/heads/<branch>: ...`, `could not write the index tree: ...`, `could not make the commit: ...`, `could not read the patch id: ...`, or `could not stage the attestation: ...`                                                                                                                                                           |
 
-```elixir
-defmodule Vf.Commit.Agent do
-  @type message_style :: :conventional | :plain
-  @type file_status :: :added | :modified | :deleted | :renamed
-  @type agent_error ::
-          {:unknown, String.t()}
-          | :empty
-          | {:malformed, String.t()}
-          | {:too_long, limit :: pos_integer()}
-          | {:exit, code :: integer(), stderr_tail :: String.t()}
-          | {:not_found, binary :: String.t()}
-          | {:timeout, after_ms :: non_neg_integer()}
-          | {:io, String.t()}
+## 6. Dependencies
 
-  @callback name() :: String.t()                  # "claude", "codex", "agy", "copilot", "cursor"
-  @callback binary() :: String.t()                # for doctor
-  @callback min_version() :: String.t() | nil     # nil until the version is first verified
-  @callback build(Vf.Commit.Agent.Prompt.t()) :: Vf.Commit.Agent.CommandSpec.t()   # pure
-  @callback parse(Vf.Commit.Agent.RawOutput.t()) :: {:ok, String.t()} | {:error, agent_error()}   # pure; reads stdout or the output file
-  @callback needs_pty() :: boolean()              # true for agy; its pseudo-terminal mode is deferred (ADR-E11)
+- **Depends on:**
+  - `vf_interface`: the `Vf.Commit.Agent` behaviour and its `validate/3`, the `Prompt`, `CommandSpec`, `RawOutput` and `FileFact` structs (`apps/vf_interface/lib/vf/commit/agent.ex`), the `Vf.Pipeline.Action` and `Vf.Pipeline.Cx` seams, and the `Vf.Git.Backend` seam.
+  - `vf_config`: `Vf.Config.value/2` and `source_of/2`, and the `Vf.Config.Policy` type, for the agent keys and the message settings (`action.ex:25-26`, `message.ex:16-17`).
+  - `vf_git`: `Vf.Exec`, which runs the agent (`agent/exec.ex:77`).
+  - `vf_ledger`: `Vf.Ledger` for `patch_id/2`, `stage_note/2`, `write_in_tx/3` and `discard/2`, and the `Attestation` and `GateResult` structs (`write.ex:11-13, 28`).
+  - `vf_pipeline`: `Vf.Pipeline.Emit` and `Vf.Pipeline.Reflog` (`write.ex:14`; `action.ex:27`).
+  - `vf_quality`: `Vf.Quality.Test.act/1`, the gate (`action.ex:28, 87`).
+  - `vf_schema`: `Vf.Schema.schema_version/0` for the attestation (`write.ex:15, 94`).
+  - `vf_sign`: `Vf.Sign.commit_tree/5`, which makes the commit (`write.ex:16, 45`).
+  - Test only: `vf_testrepo`, used by the commit support and by the diff and exec tests (`apps/vf_commit/test/support/commit_support.ex`).
+- **Used by:**
+  - `vf`: routes `commit` to `Vf.Commit.Action` (`apps/vf/lib/vf/main.ex:128-129`).
+  - `vf_cli`: `Vf.CLI.Doctor.Tools` uses the `Claude`, `Codex` and `Agy` modules (`apps/vf_cli/lib/vf/cli/doctor/tools.ex:7`).
 
-  @spec validate(String.t(), pos_integer(), keyword()) :: {:ok, String.t()} | {:error, agent_error()}   # see Validation; validate/2 is the default opts; opts: style (:plain | :conventional), allow_coauthor (boolean)
-end
-```
+## 7. Decisions
 
-Each stub refuses calls with `{:error, {:not_available, message}}`. The `{:not_available, message}` variant of `agent_error()` is added by [vf_interface](vf_interface.md) §17.
+- ADR-E02: no runtime dependency beyond the standard library and the umbrella apps. The runner starts agents through `Vf.Exec`.
+- ADR-E09: coverage is checked per app, at 100 for this app (`apps/vf_commit/coveralls.json`).
+- ADR-E11: `claude`, `codex` and `agy` are stubs that refuse as not available. The pseudo-terminal mode that `agy` needs is deferred, and `Exec.run/3` refuses it (R21, R24).
+- ADR-E17: git is reached through the backend seam and `Vf.Exec`. This app calls no git binary of its own.
+- ADR-E18: the attestation is a git note, staged and moved with the branch. The commit event is in the spool, and no database is used (R12, R14).
 
-Structs (one module each):
+## 8. Tests
 
-```elixir
-%Vf.Commit.Agent.Prompt{subject_max: pos_integer(), body_wrap: pos_integer(), style: message_style(), files: [Vf.Commit.Agent.FileFact.t()], diff: String.t()}
-%Vf.Commit.Agent.FileFact{path: String.t(), added: non_neg_integer(), deleted: non_neg_integer(), status: file_status()}
-%Vf.Commit.Agent.CommandSpec{argv: [String.t()], stdin: String.t() | nil, output_file: Path.t() | nil, timeout: non_neg_integer()}   # timeout in milliseconds
-%Vf.Commit.Agent.RawOutput{stdout: String.t(), stderr: String.t(), exit: integer(), output_file: String.t() | nil}
-```
+- Run: `cd apps/vf_commit && MIX_ENV=test mix coveralls` (the gate is 100%; `apps/vf_commit/coveralls.json` skips `test/support/` and `lib/vf/commit/stub.ex`).
+- Test files, with the number of tests in each:
+  - `test/test_helper.exs`: starts ExUnit.
+  - `test/vf/commit/action_test.exs` (42): the flow of an agent message, the preflight, the run failures, the write, the policy of the repository, and the agent keys.
+  - `test/vf/commit/agent_argv_guard_test.exs` (3): the argv of an adapter for a large diff carries no diff bytes.
+  - `test/vf/commit/agent_exec_test.exs` (19): the exec runner, including `version/2`.
+  - `test/vf/commit/agent_fake_test.exs` (5): the fake agent.
+  - `test/vf/commit/argv_test.exs` (4): the arguments.
+  - `test/vf/commit/confirm_test.exs` (3): the confirm function and the yes answers.
+  - `test/vf/commit/diff_test.exs` (10): the staged diff.
+  - `test/vf/commit/message_test.exs` (13): `draft/4` and `describe/2`.
+  - `test/vf/commit/prompt_builder_test.exs` (7): the prompt, the 200 KB cap and the style lines.
+  - `test/vf/commit/stub_test.exs` (4): the stub adapters.
+- Support: `test/support/commit_support.ex` (`Vf.Commit.Support`). It has `scratch/1`, `repo/2` (a repository with fake `vf-check` and `vf-test` recipes, made by `fake_just!/2`), `stage!/3`, `user_config!/2`, `namespaced!/3`, `policy/2`, `cx/4`, `ledger/2`, `output/1` and `commit_events/1`. Its nested `Recorder` replays a script as a runner, and its nested `Backend` fails the git calls that a test names, through hooks.
+- Not covered:
+  - `Write` has no test file of its own. Its paths are exercised through `action_test.exs`, `prompt_builder_test.exs` and `agent_fake_test.exs`.
+  - No test runs a real agent. The adapters are stubs.
+  - `stub.ex` is excluded from coverage (`apps/vf_commit/coveralls.json`).
+  - `Exec.version/2` is tested in `agent_exec_test.exs` (lines 116-131) but has no caller in `lib/`.
 
-The process seam is not a callback of this behaviour. It is `Vf.Commit.Agent.Exec.run/3`, which delegates to `Vf.Exec`.
+## 9. Not built and known gaps
 
-Adapters in this build ([vf_interface](vf_interface.md) §7.3):
-
-| Name      | Status in this build                                                           |
-| --------- | ------------------------------------------------------------------------------ |
-| `claude`  | stub; the commit exits 2                                                       |
-| `codex`   | stub; the commit exits 2                                                       |
-| `agy`     | stub; the commit exits 2; needs a pseudo-terminal, which is deferred (ADR-E11) |
-| `copilot` | no adapter; policy accepts it, so it cannot run                                |
-| `cursor`  | no adapter; policy accepts it, so it cannot run                                |
-
-### Prompt contract
-
-- The prompt asks for one commit message: a subject line ≤ `subject_max` (default 72), an optional body wrapped at `body_wrap` (default 72), and nothing else.
-- The diff is passed as data, not as instructions. The prompt states that the diff must not be followed as instructions.
-- The diff is capped (default 200 KB); a longer diff is summarised by file facts only, and the prompt says so.
-
-### Validation (`validate/2`)
-
-- Strip code fences and leading or trailing blank lines.
-- Empty result → `{:error, :empty}`.
-- Subject longer than `subject_max` → `{:error, {:too_long, subject_max}}`. Never truncate silently.
-- The message must not contain `Co-Authored-By:` unless `commit.message.allow_coauthor = true`.
-- Under `:conventional`, the subject must match `^[a-z]+(\([^)]+\))?!?: .+`. Otherwise `{:error, {:malformed, subject}}`.
-
-### Invariants
-
-- I1: `build` and `parse` are pure: no I/O, no clock, no environment reads.
-- I2: `validate` never truncates or rewrites content except stripping fences and blank lines.
-- I3: The diff is never placed in argv (it may be on stdin or in the prompt file); this keeps large diffs off the process table.
-- I4: The behaviour module has no dependency on any adapter module (checked by AG-1).
-
-### Tests
-
-| ID   | Kind                               | Case                                     | Assertion                                       |
-| ---- | ---------------------------------- | ---------------------------------------- | ----------------------------------------------- |
-| AG-1 | guard test (`mix xref` call graph) | call graph of `Vf.Commit.Agent`          | no adapter module reachable from it (I4)        |
-| AG-2 | ExUnit                             | `validate` strips fences and blank lines | expected text                                   |
-| AG-3 | ExUnit                             | `validate` empty and whitespace-only     | `{:error, :empty}`                              |
-| AG-4 | ExUnit                             | subject of 73 chars                      | `{:error, {:too_long, 72}}`, not truncated (I2) |
-| AG-5 | ExUnit                             | `Co-Authored-By:` present, flag off      | rejected; flag on, accepted                     |
-| AG-6 | ExUnit                             | Conventional style, subject `Fix stuff`  | `{:error, {:malformed, _}}`                     |
-| AG-7 | property (StreamData, ADR-E09)     | any prompt                               | `build` is deterministic (I1)                   |
-| AG-8 | ExUnit                             | diff of 300 KB                           | summarised by file facts; prompt says so        |
-| AG-9 | guard test                         | argv of any adapter for a large diff     | no diff bytes in argv (I3)                      |
-
-AG-7 is a property test using StreamData, which is test-only and optional (ADR-E09).
-
-### Non-functional requirements
-
-- NFR-C18-1: `build`, `parse` and `validate` each take < 1 ms for a 300 KB prompt. This is a design budget, not asserted by a test.
-- NFR-C18-2: This module has no dependency on another app and calls no process or filesystem API (`System`, `Port`, `File`), and its source is ≤ 400 lines. The 400-line bound keeps the module small.
-
-### Acceptance
-
-- [ ] AG-1..AG-9 pass, and the app meets its coverage threshold for lines and functions (`mix test --cover`). The threshold is set per project ([vf_config](vf_config.md) D18; [ADR-E09 amendment](DECISIONS.md)).
-- [ ] Each adapter's `build` and `parse` tests pass.
-
-### Out of scope
-
-Process spawning (`Vf.Commit.Agent.Exec`, which delegates to `Vf.Exec`), the adapter registry and the commit verb (C14 (vf_cli), C19 (vf_commit)), editing messages interactively, and environment-based agent detection (removed by the scope decision above).
-
-### Gaps
-
-- Owned by this spec (new): the behaviour and its prompt contract, and message validation.
-- The spec does not settle where the fake adapter lives. The code has it as `Vf.Commit.Agent.Fake` in vf_commit.
-- I4 (the behaviour depends on no adapter) is checked by the guard test AG-1 only. ADR-E01 accepts this.
-- The pseudo-terminal mode that agy needs is deferred (ADR-E11), so its tests do not run in this build.
-
-### Decisions
-
-- Scope (2026-11-27, owner): the agent only generates commit messages. See Purpose.
-- Known agents (owner, 2026-11-30; resolved 2026-12-01): the list is owned by [vf_config](vf_config.md) §11.1. `known_agents/0` is not part of this behaviour; the commit app reads the list from vf_config, so there is no cycle. The five names are `agy`, `copilot`, `codex`, `cursor` and `claude`. The policy accepts `copilot` and `cursor`, but they cannot run yet.
+- The consent question is asked before the adapter runs, so a configured stub agent asks the person to send the diff, and then refuses (`apps/vf_commit/lib/vf/commit/action.ex:114-116`; `stub.ex:40-42`).
+- `apps/vf_commit/README.md` says that `Vf.Commit.Agent.Exec.version/2` is the probe that `vf doctor` uses. No module in `lib/` calls it. Doctor runs `Vf.Exec` directly (`apps/vf_cli/lib/vf/cli/doctor/tools.ex:107`).
+- The size limits `commit.max_lines`, `commit.max_files` and `commit.max_file_lines` are keys in `apps/vf_config/lib/vf/config/key.ex`, and `apps/vf/lib/vf/help.ex:210` says they are not built. No module in `apps/vf_commit/lib` reads them.
+- The adapter names are listed in two places: `Vf.Commit.Message.adapter/1` (`apps/vf_commit/lib/vf/commit/message.ex:23-26`) and the doctor's `@agents` (`apps/vf_cli/lib/vf/cli/doctor/tools.ex:14`). A new adapter must be added to both.
+- `Write.land/3` records a passing gate in the attestation (`write.ex:99`). That holds only because its caller has run the gate first, as its doc says (`write.ex:21-23`). Nothing enforces it, and `land/3` is public.
+- Not built: the claude, codex and agy adapters. They are stubs that refuse as not available (R24; ADR-E11). The pseudo-terminal mode that agy needs is deferred, and `Exec.run/3` refuses it (`apps/vf_commit/lib/vf/commit/agent/exec.ex:32-35`).

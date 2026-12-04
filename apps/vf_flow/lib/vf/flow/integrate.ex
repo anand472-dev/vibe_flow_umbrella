@@ -9,7 +9,7 @@ defmodule Vf.Flow.Integrate do
     1. preflight: no argument, a topic branch of the flow checked out, the transport of `integrate`
        is `api` (`forge.transport.integrate`, through `Vf.Forge.Access`), and the forge of `origin`
        has a registered adapter (`Vf.Forge.GitHub`) that opens with its token.
-    2. the gate: a passing attestation for HEAD in the ledger (`refs/notes/vibeflow`, C07, D-gate-commit).
+    2. the gate: a passing attestation for HEAD in the ledger (`refs/notes/vibeflow`, C07).
        The quality gate command (C08) is not built, so the attestation is the record the gate leaves.
     3. the review request: the open request of the topic into its target, or a new one (`create_pr/4`).
     4. the approval: `pr_state/2`. A request that is not approved exits 1 and says so.
@@ -17,8 +17,7 @@ defmodule Vf.Flow.Integrate do
        the topic is fast-forwarded into its target, the target is pushed to `origin`, and the topic's
        remote and local branches, its worktree and its keys are removed.
 
-  The changelog and the bump record (step 7) are not built in this build. The forge never merges
-  (D-integrate-local).
+  The changelog and the bump record (step 7) are not built in this build. The forge never merges.
   """
 
   @behaviour Vf.Pipeline.Action

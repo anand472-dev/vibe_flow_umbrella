@@ -54,7 +54,7 @@ defmodule Vf.Forge.Wrapper do
 
   @doc """
   Returns the capabilities of the forge. In this build every capability is false, so a
-  caller that checks them takes the `unsupported` path (D-caps-off).
+  caller that checks them takes the `unsupported` path.
   """
   @spec capabilities(state()) :: Capabilities.t()
   def capabilities(_state) do

@@ -4,7 +4,7 @@ defmodule Vf.CLI.Git do
   given, through the repository's backend (`run/2`), and prints git's standard output when the run
   passes. Git's standard error is printed as it comes.
 
-  The backend is always `wrapper` (C03, C14, D9), whatever `git.backend` says, because
+  The backend is always `wrapper` (C03, C14), whatever `git.backend` says, because
   `Vf.Config.git_backend/2` selects it for this command. A git call that exits non-zero is a failure of
   the run, with exit 2 and git's output in the message. The pipeline's exit codes are the table of C14,
   so git's own status is not passed on.

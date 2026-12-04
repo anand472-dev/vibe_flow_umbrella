@@ -1,6 +1,6 @@
 defmodule Vf.Delivery.State do
   @moduledoc """
-  The delivery state of one sink: `<state>/sink-state/<key>.json`, one JSON document per sink (ADR-E14).
+  The delivery state of one sink: `<state>/sink-state/<key>.json`, one JSON document per sink.
 
   The document holds the `cursor`, the number of spool events the sink has settled, in spool order.
   It holds the failures in a row and the breaker that they open, and the claim of the pass that is

@@ -67,7 +67,7 @@ defmodule Vf.Commit.Agent do
     end
   end
 
-  # Only a fence that wraps the whole message is removed (D-agent-fence).
+  # Only a fence that wraps the whole message is removed.
   defp strip(message) do
     message
     |> String.split("\n")

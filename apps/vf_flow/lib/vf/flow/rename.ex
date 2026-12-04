@@ -1,6 +1,6 @@
 defmodule Vf.Flow.Rename do
   @moduledoc """
-  `vf rename <from> <to>` (C11, FB-8, D11). It moves a topic branch, its worktree and its keys to a new
+  `vf rename <from> <to>` (C11, FB-8). It moves a topic branch, its worktree and its keys to a new
   name of the same type. The branch, the worktree and the keys move as steps (`Vf.Flow.Steps`): when the
   worktree cannot be moved, the branch and the keys go back, and the verb exits 2 with a usage error.
 
@@ -144,7 +144,7 @@ defmodule Vf.Flow.Rename do
     end)
   end
 
-  # A worktree that cannot move is the failure of the rename itself (D11), so it is a usage error.
+  # A worktree that cannot move is the failure of the rename itself, so it is a usage error.
   defp moved(:ok), do: :ok
 
   defp moved({:error, {_tag, message}}),

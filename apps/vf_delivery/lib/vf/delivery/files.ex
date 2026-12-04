@@ -4,7 +4,7 @@ defmodule Vf.Delivery.Files do
 
   `append/2` adds whole lines to a sink's file and syncs the file before it returns (ADR-E02). The
   sink's ack is that sync. `replace/2` writes a whole document to a temporary file, syncs it, and
-  renames it over the old one (ADR-E14), so a crash keeps the old document or the new one, never half
+  renames it over the old one, so a crash keeps the old document or the new one, never half
   of each.
   """
 

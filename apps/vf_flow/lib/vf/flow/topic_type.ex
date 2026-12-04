@@ -1,6 +1,6 @@
 defmodule Vf.Flow.TopicType do
   @moduledoc """
-  A topic type of the branch model (C11, D4): its name, the branch it merges into (`parent`), the
+  A topic type of the branch model (C11): its name, the branch it merges into (`parent`), the
   branch a new topic starts from (`start_point`), the prefix its branch names carry, whether its
   finish is tagged (`tag`), and the worktree template of its branches.
 

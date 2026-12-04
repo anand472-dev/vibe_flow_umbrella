@@ -21,4 +21,4 @@ The boundary between `vf` and an external transporter that sends waka heartbeats
 
 ## Design
 
-[vf_waka.md](../../design/vf_waka.md) has the transporter contract, with the status "proposed". In this build the `transporter` file sink in `vf_delivery` writes the lines that the transporter reads, in place of this adapter.
+[vf_waka.md](../../design/vf_waka.md) covers the transporter boundary: the stub adapter that is built, and the live adapter, the protocol and the heartbeat builder that are planned and not built.

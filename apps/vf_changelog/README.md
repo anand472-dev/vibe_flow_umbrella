@@ -28,4 +28,4 @@ Changelog entries and the release version. `Vf.Changelog` writes an entry as a b
 
 ## Design
 
-[ARCHITECTURE.md](../../design/ARCHITECTURE.md): section 2 and the changes of 2026-12-03, which give this app the semver computation. The entry format is in [docs/README.md](../../docs/README.md).
+[vf_changelog.md](../../design/vf_changelog.md) covers the changelog entry format, the bump rule, the release version and the file handling of `record/2`.

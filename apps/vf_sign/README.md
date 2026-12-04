@@ -23,4 +23,4 @@ The signing flag of `vf commit`. `Vf.Sign` maps the flag to `git commit-tree` ar
 
 ## Design
 
-No design document covers `vf_sign`. Its caller is the commit write step in `vf_commit`, and the data flow of a state-changing command is in [ARCHITECTURE.md](../../design/ARCHITECTURE.md) section 6.
+[vf_sign.md](../../design/vf_sign.md) covers the signing flag, the `commit-tree` arguments, the signer-failure rule and the signature status.

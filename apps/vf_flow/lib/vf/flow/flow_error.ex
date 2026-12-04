@@ -3,8 +3,7 @@ defmodule Vf.Flow.FlowError do
   The error of a flow verb (C11). It is a tagged tuple, the shape `Vf.Pipeline.Action` takes, so the
   pipeline prints its message and maps it to an exit code:
 
-    * `{:usage, message}`: an argument or a name is not valid, or a worktree could not be moved
-      (D11). The pipeline exits 2.
+    * `{:usage, message}`: an argument or a name is not valid, or a worktree could not be moved. The pipeline exits 2.
     * `{:refused, message}`: the repository is in a state that the verb does not change, such as an
       unmerged topic, a branch that exists, or a model that is not initialized. The pipeline exits 2.
     * `{:failed, message}`: a git call failed. The pipeline exits 2.

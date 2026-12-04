@@ -25,4 +25,4 @@ The attestation ledger of `vf`: one git note per attested commit, under the note
 
 ## Design
 
-No design document covers `vf_ledger`. Its dependency edges are in [ARCHITECTURE.md](../../design/ARCHITECTURE.md) section 1 and the changes of 2026-12-03. The notes ref is recorded in [DECISIONS.md](../../design/DECISIONS.md) as ADR-E12.
+[vf_ledger.md](../../design/vf_ledger.md) covers the attestation codec, the staged note that lands with its branch, and the derived attested cache.

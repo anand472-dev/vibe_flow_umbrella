@@ -269,7 +269,7 @@ defmodule Vf.MainPipelineTest do
 
       assert %{code: 0} = vf(["log"], Path.join(repo, ".wt/feature/x"), env)
 
-      # init and start each write a trace, a flow event and a command; log writes no batch (D2).
+      # init and start each write a trace, a flow event and a command; log writes no batch.
       kinds = env |> recorded() |> Enum.map(& &1.kind)
       assert kinds == [:trace, :flow, :command, :trace, :flow, :command]
     end
@@ -289,7 +289,7 @@ defmodule Vf.MainPipelineTest do
              feature/x  feature  dev     dev   .wt/feature/x
              """
 
-      # init and start each write a trace, a flow event and a command; status writes no batch (D2).
+      # init and start each write a trace, a flow event and a command; status writes no batch.
       kinds = env |> recorded() |> Enum.map(& &1.kind)
       assert kinds == [:trace, :flow, :command, :trace, :flow, :command]
     end

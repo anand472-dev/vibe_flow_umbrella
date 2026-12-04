@@ -1,6 +1,6 @@
 defmodule Vf.Composite.Retest do
   @moduledoc """
-  The retest of `vf sync` (C12, D7). After the topic is rebased, the quality steps of `vf test` run in the
+  The retest of `vf sync` (C12). After the topic is rebased, the quality steps of `vf test` run in the
   worktree that the rebase moved: the check recipe and the test recipe of the justfile, through
   `Vf.Quality.Test.run/4`. Each step prints its recipe's output, then its PASS, FAIL or SKIP line.
 

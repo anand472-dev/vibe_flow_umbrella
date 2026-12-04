@@ -4,6 +4,7 @@ Each change writes its entry in its own PR, before merge. The release version is
 
 ## Unreleased
 
+- patch: `design/` has one document per app, written to the template in `docs/design-template.md` and checked against the code. The citations of decision numbers that have no record are removed from the code and the documents, and the rules they stated are kept in each app's document.
 - patch: every app README has one structure, and the root README covers why, what, how, installation and setup.
 - patch: the help of each command, which `vf <command> -h` and `--help` print, is one text in `Vf.Help` with one shape: a usage line, a paragraph, the options, two to four examples, and a note when the command is refused or not built yet. `vf help` lists the commands as before.
 - minor: `vf start` writes the new worktree's absolute path, with no newline, into the file that `VF_CD` names when `VF_CD` is set, so the shell function of `vf shell-init` moves into the worktree. The write is the last step, so a refused or failed start writes nothing; with `VF_CD` unset or empty, nothing changes.
@@ -17,7 +18,7 @@ Each change writes its entry in its own PR, before merge. The release version is
 - minor: `vf_composite` (C12) is added: `vf rebase`, `vf update` and `vf sync` run as pipeline actions, with `--continue` and `--abort`. A run is a plan of steps, and its state is `vf-composite.json` in the repository's git directory, so a conflict stops it with exit 3 and `--continue` resumes it. The attestations of a rebased commit are copied onto its new commit (`Vf.Composite.Remap`). `vf` routes the three verbs, and `vf` depends on `vf_composite`.
 - minor: `Vf.Git.Backend` gains `fetch/2`, `rebase_start/2`, `rebase_continue/1` and `rebase_abort/1`, implemented by `Vf.Git.Wrapper` and refused by `Vf.Git.CLI`.
 - minor: `vf doctor` runs the tool, repository, policy, delivery and forge checks, one PASS, WARN or FAIL line each. `Vf.Config.value/2` is added, and a transporter sink needs a `command` argv list. `Vf.Forge.Registry.lookup/2` is added, and the forge stubs gain `cli/0` and `auth_probe/2`.
-- patch: the grilled decisions are recorded in `design/ARCHITECTURE.md` and `design/DECISIONS.md`: `vf` owns `Vf.Application`, the changelog and the test-mock app are added, and ADR-E06 is deferred.
+- patch: the grilled decisions are recorded in `design/ARCHITECTURE.md` and `design/DECISIONS.md`: `vf` owns `Vf.Application`, the changelog and the test-mock app are added, and one decision is deferred.
 - minor: `vf_ledger` (C07) is added: attestation notes in `refs/notes/vibeflow`, the reads and health, the staged note write (`stage_note/2`, `write_in_tx/3`, `discard/2`) and the attested cache. Git goes through a `Vf.Git.Backend` module that the ledger struct holds.
 - patch: the ledger tests run on the git wrapper, with a shared template repository.
 - minor: `vf_pipeline` (C06) is added: `Vf.Pipeline.run/3`, the run order and the exit codes, the record step as one batch frame (the trace, the kind events the action emitted, the `waka` events, and the `command` event last), the interrupt contract, `sanitise/2`, the trace builder and the reflog message. The spool, the flush kick, the waka builder, the reconcile slot and the interrupt count are seams that the entry app wires in.

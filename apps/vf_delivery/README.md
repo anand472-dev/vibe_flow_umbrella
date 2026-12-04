@@ -24,4 +24,4 @@ The delivery of spooled events to sinks. It opens the sinks that the user file d
 
 ## Design
 
-[vf_delivery.md](../../design/vf_delivery.md) is the design of the queue. [ARCHITECTURE.md](../../design/ARCHITECTURE.md) section 4 records that this build has no delivery daemon, and that the kick is a detached OS process.
+[vf_delivery.md](../../design/vf_delivery.md) covers the delivery of spooled events: the file sinks, the flush pass, the breaker, the flush lock, the kick and `vf flush`.

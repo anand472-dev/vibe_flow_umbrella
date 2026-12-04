@@ -56,7 +56,7 @@ defmodule Vf.CLI.Doctor.Forge do
   end
 
   # The adapter's open is local: it makes no request. A stub refuses it, so a stub is
-  # recognised here, and every other check of this forge is skipped (D-doctor-stub).
+  # recognised here, and every other check of this forge is skipped.
   defp adapter_lines(adapter, repo, flavour, policy, env, token_env, opts) do
     case adapter.open(repo, :api, token_value(env, token_env), token_env: token_env) do
       {:error, {:not_available, _message}} ->
@@ -84,7 +84,7 @@ defmodule Vf.CLI.Doctor.Forge do
   defp transport_lines(:wrapper, _adapter, _repo, _token_env, _env), do: []
 
   # The forge CLI is on PATH, and at least its minimum version. Missing or old is a WARN in
-  # this build (design §5.1, D-doctor-cli).
+  # this build (design §5.1).
   defp cli_lines(adapter, repo, env) do
     {binary, minimum} = adapter.cli()
 

@@ -23,4 +23,4 @@ The quality gate of `vf`. `vf test` runs the check recipe and then the test reci
 
 ## Design
 
-No design document covers `vf_quality`. Its dependency edges and the testing rules are in [ARCHITECTURE.md](../../design/ARCHITECTURE.md) sections 1 and 9, and the `just.*` keys are in [vf_config.md](../../design/vf_config.md) section 11.
+[vf_quality.md](../../design/vf_quality.md) covers the step rules of `vf test`, its exit codes, its dependencies and the gaps in the gate.
