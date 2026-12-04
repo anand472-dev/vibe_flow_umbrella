@@ -1,6 +1,6 @@
 # vf_config: design
 
-Status: design, confirmed by the owner on 2026-12-02. Built in `apps/vf_config`, checked on 2026-12-04: the key table, the layers and the load, the user and repository files, `.env`, the runtime variables, the namespace, the sinks loader, the branch-flow keys, the size-exclude rule, the fingerprint, and the git-backend and forge-transport resolution. Its tests are in `apps/vf_config/test`. Not built: the `vf policy` set, add and unset forms (`vf` refuses them), and the delivery behaviour, whose app does not exist yet (its behaviour is in vf_interface §8). This document stands on its own: every key, rule, test and decision it depends on is stated here.
+Status: design, confirmed by the owner on 2026-12-02. Built in `apps/vf_config`, checked on 2026-12-04: the key table, the layers and the load, the user and repository files, `.env`, the runtime variables, the namespace, the sinks loader, the branch-flow keys, the size-exclude rule, the fingerprint, and the git-backend and forge-transport resolution. Its tests are in `apps/vf_config/test`. Not built: the `vf policy` set, add and unset forms (`vf` refuses them). This document stands on its own: every key, rule, test and decision it depends on is stated here.
 
 ## 1. Purpose and scope
 
@@ -12,7 +12,7 @@ vf_config owns:
 - layer precedence, the rule for locked keys, and the rule for agent keys (§6, §7);
 - the base-tip rule: a topic branch reads the repository policy file from the tip of its base branch (§7);
 - the runtime variables and the `env:` references (§9);
-- the sinks loader, which reads sink declarations from the user file. The sink behaviour is in vf_interface (§8, D15); the delivery app, vf_delivery, is not built;
+- the sinks loader, which reads sink declarations from the user file. The sink behaviour is in vf_interface (§8, D15) and is built in vf_delivery;
 - the list of known commit-message agents (§11.1);
 - the branch-flow keys: the long-running branches, the topic types, their parents, formats and version bumps (§11.3). The branch app owns what they do;
 - the policy fingerprint (§13).
@@ -173,9 +173,9 @@ A value outside the options listed for its key is `{:invalid, key, reason}`.
 
 | Key | Type | Default | Notes |
 |---|---|---|---|
-| `branches.linear` | bool | `true` | |
+| `branches.linear` | bool | `true` |  |
 | `branches.name_pattern` | regex | `^[a-z0-9]+(-[a-z0-9]+)*$` | Applies to every branch name, together with the type's format (D30) |
-| `branches.version_pattern` | regex | `^v?[0-9]+\.[0-9]+\.[0-9]+$` | |
+| `branches.version_pattern` | regex | `^v?[0-9]+\.[0-9]+\.[0-9]+$` |  |
 | `flow.<class>.<branch>.<field>`, `flow.topic.<type>.<field>` | see §11.3 | see §11.3 | The branch-flow keys (§11.3) |
 | `commit.max_lines` | int | `3000` | 0 means no limit |
 | `commit.max_file_lines` | int | `1000` | per counted file |
@@ -185,9 +185,9 @@ A value outside the options listed for its key is `{:invalid, key, reason}`.
 | `coverage.lines` | percent | `99` | Fractional values allowed. Each project sets its own; typical value is 99. |
 | `coverage.functions` | percent | `0` | Fractional values allowed. Each project sets its own; typical value is 99. |
 | `coverage.branches` | percent | `0` | Fractional values allowed. Each project sets its own; typical value is 98. |
-| `just.check_recipe` | str | `vf-check` | |
-| `just.test_recipe` | str | `vf-test` | |
-| `just.commit_recipe` | str | unset | |
+| `just.check_recipe` | str | `vf-check` |  |
+| `just.test_recipe` | str | `vf-test` |  |
+| `just.commit_recipe` | str | unset |  |
 | `just.release_recipe` | str | `vf-release` | Empty means the step never runs |
 | `just.build_recipe` | str | `vf-build` | Empty means the step never runs |
 | `just.publish_recipe` | str | `publish` | Empty means the step never runs. A failure of the recipe fails loudly: `just` exits non-zero and the publish step fails with `publish-failed`. |
@@ -198,11 +198,11 @@ A value outside the options listed for its key is `{:invalid, key, reason}`.
 | `commit.message.agent` | str | unset | One of the names in §11.1. Honoured from the user, local, `.env` and runtime layers, not the repository layer (A6). Unset means a person writes every message. |
 | `commit.message.assume_consent` | bool | `false` | Skips the per-run question before a diff is sent to an agent. Same layers as `commit.message.agent`. |
 | `commit.message.style` | str | `plain` | `conventional` or `plain` |
-| `commit.message.subject_max` | int | `72` | |
+| `commit.message.subject_max` | int | `72` |  |
 | `commit.message.allow_coauthor` | bool | `false` | Allows a `Co-Authored-By:` line in an agent message |
 | `commit.message.timeout_secs` | int | `60` | Per agent call. 0 is refused. |
 | `privacy.identity` | str | `hashed` | Identity stays hashed |
-| `privacy.send_branch_names` | bool | `true` | |
+| `privacy.send_branch_names` | bool | `true` |  |
 | `privacy.send_file_paths` | str | `relative` | Read by the pipeline only |
 | `forge.flavour` | str | unset | `forgejo`, `github`, `gitlab` or `gitea`. `codeberg` is not accepted; the host `codeberg.org` is detected as forgejo. Names the forge before its host is detected. |
 | `forge.transport` | str | `cli` | `cli`, `api` or `wrapper` (§12.1) |
@@ -372,7 +372,7 @@ Reason: the wrapper is the only working backend. The `cli` backend is a stub unt
 2. Serialise the list as canonical JSON: sorted keys, LF line endings, no whitespace. Floats use the shortest round-trip form.
 3. Return `"sha256:"` followed by the first 16 lowercase hex digits of the SHA-256 digest.
 
-Fingerprints are SHA-256, not BLAKE3, and they are not byte-compatible with any earlier implementation. Tests compare the fixture by structure and length, not by bytes (P-11). Identical inputs give identical output on every platform (I5).
+Fingerprints use SHA-256, not BLAKE3, because SHA-256 is in the standard library and BLAKE3 is not (D12). Tests compare the fixture by structure and length, not by bytes (P-11). Identical inputs give identical output on every platform (I5).
 
 ## 14. Errors, exit codes and messages
 
@@ -410,7 +410,7 @@ Tests are ExUnit unless marked. "Real git" means a temporary repository created 
 | P-8 | ExUnit, real git | Topic branch whose base holds a locked key changed in the working tree | The locked value from the base commit wins (I1) |
 | P-9 | ExUnit, real git | No `gitflow.branch.<b>.base`, not in a worktree | The working-tree policy is read |
 | P-10 | ExUnit, real git | Base key set, base ref missing | `{:precondition, _}`, exit 2 |
-| P-11 | Golden fixture | Fingerprint of the default policy | Matches the stored fixture by structure and length, not bytes |
+| P-11 | Golden fixture | Fingerprint of the default policy | Matches the fixture kept in the app's test/fixtures folder, by structure and length, not bytes |
 | P-12 | Property (stream_data) | Any two equal policies | Equal fingerprints. Changing one key changes the fingerprint. |
 | P-13 | ExUnit, tempdir | `sinks/1` over two namespaces | Keys `acme.local` and `other.local` |
 | P-14 | ExUnit, tempdir | A sink with an unsupported kind | A warning, not a failure |
@@ -493,9 +493,9 @@ The gaps below are the work this design must close. The status column shows desi
 Each decision was taken by the owner on the date given, unless marked as a design choice.
 
 - **D1. `.env` is its own source (2026-12-02).** It ranks between local and runtime. `source_of` reports `:dotenv` for values from `.env`.
-- **D2. Runtime names use double underscores (2026-12-02).** The form is `<NS>__<SECTION>__<KEY>`, as in `VF__FORGE__TYPE`.
+- **D2. Runtime names use double underscores (2026-12-02).** The form is `<NS>__<SECTION>__<KEY>`, as in `VF__FORGE__FLAVOUR`.
 - **D3. `env:KEY` reads `.env` only (2026-12-02).**
-- **D4. Key schema (2026-12-02).** The dotted keys of §11, written as nested JSON objects. The camelCase example from an earlier draft is retired.
+- **D4. Key schema (2026-12-02).** The dotted keys of §11, written as nested JSON objects.
 - **D5. User file location (2026-12-02).** `~/.config/vibeflow.json` on all three operating systems, with `XDG_CONFIG_HOME` honoured when it is set.
 - **D6. Entry points (2026-12-02).** `load(repo_root, user_file, env)`, `namespace(repo_root)`, and `sinks(user_file)`.
 - **D7. The pipeline resolves policy once (2026-12-02).** It passes the result down. Other apps do not depend on vf_config, except vf_flow, which reads the flow keys (§3).
@@ -509,7 +509,7 @@ Each decision was taken by the owner on the date given, unless marked as a desig
 - **D15. Behaviours in a single app (2026-12-02).** All interface behaviours are in `vf_interface`, not in their owning apps. This departs from the usual rule that a behaviour lives in the app that owns it.
 - **D16. Zero runtime dependencies (2026-11-30).** Only the standard library and `:crypto`. No processes in this app.
 - **D17. Agent keys from the repository layer are ignored (design choice).** A cloned repository must not be able to enable sending a diff to an agent, which is an outward-facing action. This is the reason for the repository-layer rule.
-- **D18. Coverage thresholds are per project (2026-12-02).** The policy defaults for `coverage.lines`, `coverage.functions` and `coverage.branches` are 99, 0 and 0. A project sets its own values, typically 99, 99 and 98. This replaces the earlier default of 98 for lines and the 100% target.
+- **D18. Coverage thresholds are per project (2026-12-02).** The policy defaults for `coverage.lines`, `coverage.functions` and `coverage.branches` are 99, 0 and 0. A project sets its own values, typically 99, 99 and 98. It supersedes the 100% target of ADR-E09 for lines and functions.
 - **D19. The sink key is a string (2026-12-02).** It has the form `"<namespace>.<name>"`, for example `acme.local`. The delivery behaviour's key callback returns this string. No separate sink key type exists.
 - **D20. JSON `null` means unset (2026-12-02, design choice).** It is valid only for keys whose default is unset. The default document must show every key, including keys with no value, so `null` is the only way to write "unset" in JSON.
 - **D21. Per-command overrides are literal dotted keys (2026-12-02, design choice).** `git.backend` holds a value, so it cannot also be an object. Its per-command overrides are therefore written as literal dotted keys, such as `"git.backend.status": "cli"`.
@@ -542,7 +542,7 @@ These defaults were confirmed on 2026-12-02 and stand as written.
 - A5. `locked` applies to the `:local`, `:dotenv` and `:runtime` layers. The user file sits below the repository layer, so `locked` does not affect it.
 - A6. `commit.message.agent` and `commit.message.assume_consent` are honoured from the user, local, `.env` and runtime layers. Only the repository layer is ignored. Confirmed (D28).
 - A7. The namespace pattern is `^[a-z][a-z0-9]*$`.
-- A8. `.env` parsing uses a small parser inside vf_config, so the app keeps its single dependency. The alternative is to reuse the parser of vf_repo, which would add a `vf_config` → `vf_repo` edge. This design chooses the first. It can be reconciled later.
+- A8. `.env` parsing uses a small parser inside vf_config, so the app adds no dependency for it. The alternative is to reuse the parser of vf_repo, which would add a `vf_config` → `vf_repo` edge. This design chooses the first. It can be reconciled later.
 - A9. The user file path is `$XDG_CONFIG_HOME/vibeflow.json` when that variable is set, otherwise `~/.config/vibeflow.json` on all three operating systems. On Windows, `~` means `%USERPROFILE%`.
 - A10. The fingerprint covers resolved values only, not sources.
 
@@ -551,3 +551,39 @@ Risks:
 - R1. The JSON decoder may not expose the error position (§14). The diagnostics requirement would then be a partial miss.
 - R2. `vf git push` is refused in this build, so a push must run outside vf until it is built (D9).
 - R3. Apps that take policy as an argument cannot be built until the pipeline and CLI designs define how they receive it.
+
+## C03 spec: process and configuration brief
+
+The rules below are the process and configuration rules that the Elixir build follows. The key table is in §11, and the branch-flow keys are in §11.3.
+
+### Branch types and flow
+
+- Long-running branches are `master` (type root), `dev` (type base), `support/<version>` (type support) and `release/<version>` (type release). `<version>` is a major version, optionally with a minor version (`v1` or `v1.2`).
+- Topic types are `feature`, `bugfix`, `doc`, `chore`, `test`, `ci`, `nfr` and `refactor`. Their defaults are in §11.3.
+- Additional base branches and topic types can be defined. A new base branch takes the base defaults, and a new topic type takes the topic defaults (D32).
+- Every change starts from a type, a branch named `<prefix>/<slug>` and a worktree at `<repo_root>/worktrees/<branch>`.
+- A branch name is valid only if it passes `branches.name_pattern` and the format of its type (D30). A name that fails validation is held, and a rename is requested.
+- No commit is made directly on a long-running branch, local or remote (D34).
+- A long-running branch changes only through a reviewed request, integrated by rebase or fast-forward. No merge commit is made (D29, D34).
+
+These rules are checked in §11.3 of this file, in §9.6 of vf_interface.md, and by D29 to D34.
+
+### Change steps
+
+1. Create the branch and its worktree for a type and a topic of change, by a person or an AI agent.
+2. Make the changes in the worktree.
+3. Commit locally as often as needed.
+4. Pass the quality gates.
+5. Push the same branch to the remote.
+6. Open a request from the branch into its integrate target: `dev`, `release/<version>` or `support/<version>`.
+7. Integrate the request into that target by rebase or fast-forward, after the quality gate clears.
+8. Delete the remote branch, the local branch and the local worktree.
+9. Write a changelog entry for the change.
+10. Record whether the change is a major (breaking), minor or patch change. The topic's `default_version_bump` (§11.3) is the default.
+
+### Configuration reading and priority
+
+- The configuration is read when a command starts. A change applies to the next command.
+- The sources, from lowest to highest priority, are the defaults, the user file, the repository file, `.git/config`, `.env` and the runtime variables. The rank of each layer is in §6.
+- If neither the repository file nor `.git/config` gives a namespace, the user file and the runtime variables do not apply (§8).
+- A value written as `env:KEY` is read from `.env`, under `KEY` (§9).
