@@ -1,7 +1,8 @@
 # The static gates of CI, in CI's order. `vf test` runs vf-check, then vf-test.
 
-# Format check, strict compile, credo, dialyzer and doctor.
+# Markdown format check with dprint, Elixir format check, strict compile, credo, dialyzer and doctor.
 vf-check:
+    dprint check
     mix format --check-formatted
     mix compile --warnings-as-errors
     mix credo --strict
