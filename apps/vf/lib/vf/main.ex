@@ -39,7 +39,7 @@ defmodule Vf.Main do
   # A spool that cannot be opened exits 75, and the message names its path (C04 I4).
   @spool_failed 75
 
-  @stubs ~w(commit test sync integrate
+  @stubs ~w(commit sync integrate
             publish rebase update flush)
 
   # Refused by design, not stubs (ADR-E11): the refusal names them "not available yet".
@@ -118,6 +118,8 @@ defmodule Vf.Main do
     "log" => "usage: vf log\n  show the commits that the topic has and its base does not\n",
     "tag" =>
       "usage: vf tag --check\n  check the release tags of the umbrella; creating tags is not built yet\n",
+    "test" =>
+      "usage: vf test\n  run the check and test recipes of the justfile, and report pass or fail for each\n",
     "promote" => "usage: vf promote\n  promote a change to the next long-running branch\n",
     "delete" =>
       "usage: vf delete TOPIC [-f]\n  delete a topic branch and its worktree; -f abandons it\n",
@@ -198,6 +200,7 @@ defmodule Vf.Main do
 
   defp dispatch(["tag", "--check"] = argv, cwd, env), do: run_pipeline(Tag, argv, cwd, env)
   defp dispatch(["tag" | _] = argv, _cwd, _env), do: Tag.refuse(argv)
+  defp dispatch(["test" | _] = argv, cwd, env), do: run_pipeline(Vf.Quality.Test, argv, cwd, env)
 
   defp dispatch([command | _args], _cwd, _env) when command in @stubs,
     do: {2, "", "vf #{command}: not available in this build\n"}
