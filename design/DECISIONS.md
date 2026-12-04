@@ -7,7 +7,7 @@ Relevant to `vf_config` and `vf_interface`: ADR-E01, E02, E04, E05, E09, E11, E1
 
 **Context.** The Rust build splits 43 crates, each with its own version and test target. An Elixir project per crate would add 43 `../mix.exs` files and 43 compile units with no runtime benefit.
 
-**Decision.** One umbrella, `vibe_flow_ex`, with 17 apps grouped by layer (ARCHITECTURE §2; the four apps for C10 to C13 were added on 2026-11-30, and `vf_semver` on 2026-12-01 as its own app, not folded into `vf_schema`; on 2026-12-03 `vf_semver` was superseded: its semver computation is in `vf_changelog`). The count was 19 until the check of 2026-12-04, which found 17 directories under `apps/`: vf, vf_changelog, vf_cli, vf_commit, vf_config, vf_flow, vf_git, vf_interface, vf_ledger, vf_pipeline, vf_repo, vf_schema, vf_sign, vf_spool, vf_test_mock, vf_testrepo and vf_waka. An app is the boundary that a Rust crate was. The Rust crate names stay in the mapping table.
+**Decision.** One umbrella, `vf`, with 17 apps grouped by layer (ARCHITECTURE §2; the four apps for C10 to C13 were added on 2026-11-30, and `vf_semver` on 2026-12-01 as its own app, not folded into `vf_schema`; on 2026-12-03 `vf_semver` was superseded: its semver computation is in `vf_changelog`). The count was 19 until the check of 2026-12-04, which found 17 directories under `apps/`: vf, vf_changelog, vf_cli, vf_commit, vf_config, vf_flow, vf_git, vf_interface, vf_ledger, vf_pipeline, vf_repo, vf_schema, vf_sign, vf_spool, vf_test_mock, vf_testrepo and vf_waka. An app is the boundary that a Rust crate was. The Rust crate names stay in the mapping table.
 
 **Consequence.** Boundaries are enforced by `mix xref graph --format cycles` (no cycles) and by the test-only dependency on `vf_testrepo` (corrected from `vf_testsupport` on 2026-12-04), not by Cargo. Apps are tagged `<app>-v<version>` with the same `vf tag` rule as the Rust crates.
 
@@ -84,7 +84,7 @@ Relevant to `vf_config` and `vf_interface`: ADR-E01, E02, E04, E05, E09, E11, E1
 
 ## ADR-E12: naming
 
-**Decision.** The umbrella is `vibe_flow_ex`. Apps are `vf_*` and modules are `Vf.*`. The binary is `vf`, as in the Rust build. Rust crate names appear only in the mapping table and in the spec references.
+**Decision.** The umbrella is `vf`. Apps are `vf_*` and modules are `Vf.*`. The binary is `vf`, as in the Rust build. Rust crate names appear only in the mapping table and in the spec references.
 
 
 ## ADR-E13: policy files are JSON, not TOML

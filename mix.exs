@@ -1,4 +1,4 @@
-defmodule VibeFlowUmbrella.MixProject do
+defmodule Vf.Umbrella.MixProject do
   use Mix.Project
 
   def project do
