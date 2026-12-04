@@ -5,6 +5,7 @@ Each change writes its entry in its own PR, before merge. The release version is
 ## Unreleased
 
 - patch: `design/` has one document per app, written to the template in `docs/design-template.md` and checked against the code. The citations of decision numbers that have no record are removed from the code and the documents, and the rules they stated are kept in each app's document.
+- patch: the old doc path is removed: the `docs` alias in `mix.exs`, `scripts/docs_app.sh`, and the `/doc/` ignore. `just sdk` is the only way to build the API docs.
 - patch: `just sdk` builds the API documentation of every app into `docs/sdk`, with an index page, using ex_doc. `scripts/sdk.exs` is written in Elixir, so it runs on every platform Elixir runs on, and the recipes run under PowerShell on Windows.
 - patch: `just sdk` builds one API site for the whole umbrella into `docs/sdk`: one index page, and the modules of all apps grouped by app in the sidebar, using ex_doc. `scripts/sdk.exs` is written in Elixir, so it runs on every platform Elixir runs on, and the recipes run under PowerShell on Windows.
 - patch: every app README has one structure, and the root README covers why, what, how, installation and setup.

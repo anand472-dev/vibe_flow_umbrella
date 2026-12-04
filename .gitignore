@@ -1,7 +1,6 @@
 /_build/
 cover/
 /deps/
-/doc/
 # The API documentation that `just sdk` builds (scripts/sdk.exs)
 /docs/sdk/
 /.fetch
