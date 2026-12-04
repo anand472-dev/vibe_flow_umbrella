@@ -1,26 +1,24 @@
 # vf_waka
 
-`vf_waka` is meant to hand waka heartbeats to an external transporter (design C21). In this build it is a stub. `Vf.Transport.Exec`, the live adapter that would run the transporter as a child process, refuses every batch with `{:error, {:not_available, _}}` and starts nothing (ADR-E11). The heartbeat builder that the design also places in this app (C20) is not in the code. Status: stub.
+The boundary between `vf` and an external transporter that sends waka heartbeats. In this build it is a stub. `Vf.Transport.Exec`, the live adapter that would run the transporter as a child process, refuses every batch with `{:error, {:not_available, _}}` and starts nothing. The `Vf.Transport` behaviour that it implements is defined in `vf_interface`, and the heartbeat builder is not in the code. Version 0.1.0. Status: stub.
 
 ## Public entry points
 
 - `Vf.Transport.Exec.send/2`: refuses the batch as not available in this build.
 - `Vf.Transport.Exec.name/1`: returns `"exec"`.
 
-The `Vf.Transport` behaviour is defined in `vf_interface`.
-
 ## Depends on
 
-`vf_interface`.
+- `vf_interface`
 
 ## Used by
 
-None.
+- None.
 
 ## Tests
 
-Run `mix test` in `apps/vf_waka`. Coverage threshold: `minimum_coverage` 100 in `coveralls.json`.
+`cd apps/vf_waka && mix test`. Minimum coverage: 100 (`coveralls.json`, which skips `test/support/`).
 
 ## Design
 
-[C21 spec](../../design/specs/vf_interface/C21-vf_transport.md), status "proposed". The C20 spec is not in `design/`.
+[vf_waka.md](../../design/vf_waka.md) has the transporter contract, with the status "proposed". In this build the `transporter` file sink in `vf_delivery` writes the lines that the transporter reads, in place of this adapter.

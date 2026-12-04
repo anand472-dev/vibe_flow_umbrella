@@ -12,16 +12,19 @@ This folder is the index of the project's documents. It holds no design text of 
 
 | File | Covers |
 |---|---|
-| [ARCHITECTURE.md](../design/ARCHITECTURE.md) | An excerpt of the architecture: the shape and app mapping (§1, §2), behaviours (§3), supervision and the exit path (§4, §5), the data flow (§6) and testing (§9). It ends with the change notes of 2026-12-02 and 2026-12-03. |
-| [DECISIONS.md](../design/DECISIONS.md) | An excerpt of the ADR-E records that bear on `vf_config` and `vf_interface` (E01, E02, E04, E05, E09, E11, E12, E13, E16, E17). |
-| [vf_cli.md](../design/vf_cli.md) | The `vf doctor` command: its checks, output, exit codes, invariants and tests. |
-| [vf_config.md](../design/vf_config.md) | `vf_config`: the policy layers and precedence, the load algorithm, the key table, the default policy document, the branch-flow keys and the decisions. |
-| [vf_interface.md](../design/vf_interface.md) | `vf_interface`: the callbacks, structs and rules of the git backend, the forge, the release target, the commit-message agent, the delivery sink, the pipeline action and the transporter. |
-| [vf_repo.md](../design/vf_repo.md) | `vf_repo`: the forge access, the diverting function, the api and wrapper transports, the registry and the stubs. |
+| [ARCHITECTURE.md](../design/ARCHITECTURE.md) | The shape of the umbrella: the apps and their dependencies (§1, §2), the behaviours (§3), the supervision tree and the exit path (§4, §5), the data flow of a state-changing command (§6) and the testing architecture (§9). It has no §7 or §8, and it ends with the change notes of 2026-12-02 to 2026-12-04. |
+| [DECISIONS.md](../design/DECISIONS.md) | The ADR-E records E01, E02, E04, E05, E09, E11, E12, E13, E16 and E17, with the amendments and notes that follow them. |
+| [vf_cli.md](../design/vf_cli.md) | `vf doctor`: its checks, output, exit codes, invariants and tests. |
+| [vf_commit.md](../design/vf_commit.md) | The commit-message agent behaviour, its adapters and its prompt. The adapters are stubs in this build. |
+| [vf_config.md](../design/vf_config.md) | The policy: the layers and precedence, the load, the key table, the default policy document, the branch-flow keys and the decisions. |
+| [vf_delivery.md](../design/vf_delivery.md) | The delivery queue: the sinks, the flush pass, the breaker, the background kick and `vf flush`. |
+| [vf_git.md](../design/vf_git.md) | The git behaviour, `Vf.Git.Backend`, and the wrapper that implements it. |
+| [vf_interface.md](../design/vf_interface.md) | The callbacks, structs and rules of the behaviours that the apps implement: git backend, forge, commit agent, delivery sink, pipeline action and transporter. |
+| [vf_pipeline.md](../design/vf_pipeline.md) | The command pipeline: the run order, the `Action` contract, the record step and the trace. |
+| [vf_repo.md](../design/vf_repo.md) | The forge access: the diverting function, the api and wrapper transports, the registry and the stubs. |
+| [vf_waka.md](../design/vf_waka.md) | The transporter contract and its live adapter, which is a stub in this build. |
 
-`design/specs/` holds the migrated spec files, in the subfolders `vf_config/` and `vf_interface/`. It is not flat, so it is not in the table above. See [design/specs/](../design/specs/).
-
-Some status lines in these documents predate the code. `vf_config.md` and `vf_interface.md` say nothing is built yet, and `vf_cli.md` says the command-line entry is not built. The code and `CHANGELOG.md` show what is built now.
+Status lines in these documents can lag the code. The code and `CHANGELOG.md` show what is built now.
 
 ## CHANGELOG.md
 
