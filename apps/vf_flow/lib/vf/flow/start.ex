@@ -10,14 +10,22 @@ defmodule Vf.Flow.Start do
   of the current HEAD with `git apply --index`, and then resets the current worktree. It never runs
   `git stash`. Untracked files stay where they are.
 
+  When the environment has `VF_CD` (the shell function of `vf shell-init` sets it), the last step
+  writes the worktree's absolute path into the file that `VF_CD` names, with no newline, so the shell
+  moves into the worktree. With `VF_CD` unset or empty, nothing is written.
+
   The writes are steps (`Vf.Flow.Steps`): when one fails, the ones before it are undone, so no key or
-  branch is left behind (I2).
+  branch is left behind (I2). The path is written last, so a start that fails writes nothing to the file.
   """
 
   @behaviour Vf.Pipeline.Action
 
   alias Vf.Flow.{FlowConfig, FlowError, Naming, Steps, Store, Worktree}
   alias Vf.Pipeline.{Cx, Emit, Reflog, Repo}
+
+  # The environment variable that names the file the shell function reads the path from.
+  @cd_var "VF_CD"
+  @cd_error "could not write the worktree path"
 
   @impl true
   def name, do: "start"
@@ -126,7 +134,19 @@ defmodule Vf.Flow.Start do
         {fn -> Worktree.exclude(repo) end, fn -> :ok end},
         {fn -> Worktree.add(repo, plan.path, plan.branch) end,
          fn -> Worktree.remove(repo, plan.path, true) end}
-      ] ++ carry(repo, plan)
+      ] ++ carry(repo, plan) ++ cd(cx, plan)
+  end
+
+  # The path is written after everything else, so the shell moves only into a worktree that the start
+  # completed. Nothing runs after it, so its undo has nothing to do.
+  defp cd(cx, plan) do
+    case Map.get(cx.env, @cd_var) do
+      file when file in [nil, ""] ->
+        []
+
+      file ->
+        [{fn -> write_file(file, plan.path, @cd_error) end, fn -> :ok end}]
+    end
   end
 
   defp keys(repo, plan) do
@@ -147,7 +167,8 @@ defmodule Vf.Flow.Start do
     file = plan.patch_file
 
     [
-      {fn -> write_patch(file, plan.patch) end, fn -> File.rm(file) end},
+      {fn -> write_file(file, plan.patch, "could not stage the carried changes") end,
+       fn -> File.rm(file) end},
       {fn -> ok(Store.run_at(repo, plan.path, ["apply", "--index", file])) end, fn -> :ok end},
       {fn -> ok(Store.run(repo, ["reset", "--hard", "--quiet"])) end, fn -> :ok end},
       {fn -> remove(file) end, fn -> :ok end}
@@ -159,13 +180,10 @@ defmodule Vf.Flow.Start do
     :ok
   end
 
-  defp write_patch(file, patch) do
-    case File.write(file, patch) do
-      :ok ->
-        :ok
-
-      {:error, reason} ->
-        {:error, FlowError.failed("could not stage the carried changes", reason)}
+  defp write_file(file, content, context) do
+    case File.write(file, content) do
+      :ok -> :ok
+      {:error, reason} -> {:error, FlowError.failed(context, reason)}
     end
   end
 

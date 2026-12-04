@@ -234,6 +234,19 @@ defmodule Vf.MainPipelineTest do
       assert "feature/x" in branches(repo)
       assert File.dir?(Path.join(repo, ".wt/feature/x"))
     end
+
+    test "with VF_CD set, it writes the new worktree's path into the file that VF_CD names", %{
+      repo: repo,
+      env: env,
+      scratch: scratch
+    } do
+      init!(repo, env)
+      cd = Path.join(scratch, "cd")
+      File.write!(cd, "")
+
+      assert %{code: 0, err: ""} = vf(["start", "feature/x"], repo, Map.put(env, "VF_CD", cd))
+      assert File.read!(cd) == Path.join(real(repo), ".wt/feature/x")
+    end
   end
 
   describe "log" do
@@ -268,6 +281,7 @@ defmodule Vf.MainPipelineTest do
       start!(repo, env)
 
       assert %{code: 0, out: out, err: ""} = vf(["status"], repo, env)
+
       assert out == """
              BRANCH     TYPE     PARENT  BASE  WORKTREE
              master     base     -       -     -
@@ -799,6 +813,12 @@ defmodule Vf.MainPipelineTest do
 
   defp start!(repo, env) do
     assert %{code: 0} = vf(["start", "feature/x"], repo, env)
+  end
+
+  # The directory with its symbolic links resolved, as git reports the root of a repository.
+  defp real(dir) do
+    {out, 0} = System.cmd("pwd", ["-P"], cd: dir)
+    String.trim(out)
   end
 
   defp branches(repo) do
