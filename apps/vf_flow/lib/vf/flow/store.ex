@@ -121,6 +121,18 @@ defmodule Vf.Flow.Store do
     end
   end
 
+  @doc """
+  Returns the absolute path of the main worktree, the one the repository was made in. Git lists it
+  first, whichever worktree the call runs in.
+  """
+  @spec main_worktree(Repo.t()) :: {:ok, Path.t()} | {:error, FlowError.t()}
+  def main_worktree(%Repo{backend: backend, handle: handle}) do
+    case backend.worktrees(handle) do
+      {:ok, [main | _paths]} -> {:ok, Path.expand(main)}
+      {:error, reason} -> {:error, FlowError.failed("could not list the worktrees", reason)}
+    end
+  end
+
   @doc "Returns whether `ancestor` is an ancestor of `descendant`, or the same commit."
   @spec ancestor?(Repo.t(), String.t(), String.t()) :: {:ok, boolean()} | {:error, FlowError.t()}
   def ancestor?(%Repo{backend: backend, handle: handle}, ancestor, descendant) do

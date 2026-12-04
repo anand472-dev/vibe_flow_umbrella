@@ -216,18 +216,21 @@ defmodule Vf.Flow.IntegrateTest do
       assert Fake.pull_state(fake, 2) == nil
     end
 
-    test "an approved request is refused, since the local integration is not built", %{
-      dir: dir,
-      fake: fake
-    } do
+    test "an approved request of a topic checked out in the main worktree is refused, and nothing moves",
+         %{dir: dir, fake: fake} do
       attest!(dir, :pass)
       assert %{code: 1} = run(dir)
       Fake.put_review(fake, 1, "alice", "APPROVED")
+      dev = TestRepo.tip(dir, "dev")
 
       assert %{code: 2, err: err} = run(dir)
 
       assert err ==
-               "vf integrate: review request 1 is approved; the local integration is not built in this build\n"
+               "vf integrate: feature/x-y is checked out in the main worktree: integrate it from its own worktree, " <>
+                 "since integrate removes that worktree\n"
+
+      assert TestRepo.tip(dir, "dev") == dev
+      assert TestRepo.tip(dir, "feature/x-y") == head(dir)
     end
 
     test "a request with changes requested waits, and says so", %{dir: dir, fake: fake} do
@@ -257,13 +260,6 @@ defmodule Vf.Flow.IntegrateTest do
 
       assert IO.iodata_to_binary(waited.output) =~
                "review request 3 for feature/x-y into dev is open"
-    end
-
-    test "an approved request is refused with not_available", %{cx: cx, topic: topic} do
-      assert Integrate.verdict(cx, topic, %{id: 3}, :approved) ==
-               {:error,
-                {:not_available,
-                 "review request 3 is approved; the local integration is not built in this build"}}
     end
   end
 end

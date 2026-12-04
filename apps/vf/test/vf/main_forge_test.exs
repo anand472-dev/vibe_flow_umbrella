@@ -106,11 +106,10 @@ defmodule Vf.MainForgeTest do
 
       Fake.put_review(fake, 1, "alice", "APPROVED")
 
+      # The topic is checked out in the main worktree, which integrate cannot remove, so the approved
+      # request is refused before any git call changes a ref or reaches the remote.
       assert %{code: 2, err: err} = run(["integrate"], root, env)
-
-      assert err =~
-               "review request 1 is approved; the local integration is not built in this build"
-
+      assert err =~ "feature/x is checked out in the main worktree"
       refute err =~ @token
     end
 
