@@ -10,7 +10,7 @@ defmodule Vf.Main do
     * `doctor`, `overview`, `shell-init`, `help`, `version`, and the usage errors return
       `{exit, stdout, stderr}`.
     * The pipeline commands `init`, `clone`, `start`, `status`, `log`, `delete`, `rename`, `promote`,
-      `worktree`, `completion`, `add`, `unstage`, `git`, `debug event`, `policy list`, `policy get` and
+      `worktree`, `completion`, `add`, `unstage`, `git`, `debug event`, `flush`, `policy list`, `policy get` and
       `tag --check` return the exit code alone. The pipeline prints its own output: the output of the
       action on standard output whenever the action ran, and the failures and the config warnings on
       standard error. A test captures them with `ExUnit.CaptureIO`. `main/1` adds nothing to that output.
@@ -30,6 +30,7 @@ defmodule Vf.Main do
 
   alias Vf.CLI.{Add, Completion, Doctor, Git, Overview, Policy, ShellInit, Tag, Unstage, Worktree}
   alias Vf.CLI.Debug.Event, as: DebugEvent
+  alias Vf.Delivery.Flush
   alias Vf.Flow.{Clone, Delete, Init, Log, Promote, Rename, Start, Status}
   alias Vf.Spool
   alias Vf.Spool.PathEnv
@@ -40,7 +41,7 @@ defmodule Vf.Main do
   @spool_failed 75
 
   @stubs ~w(commit sync integrate
-            publish rebase update flush)
+            publish rebase update)
 
   # Refused by design, not stubs (ADR-E11): the refusal names them "not available yet".
   @refused ~w(push finish)
@@ -56,7 +57,8 @@ defmodule Vf.Main do
     "unstage" => "unstage changes",
     "commit" => "commit the staged changes, with a message from an agent",
     "test" => "run the quality gates",
-    "status" => "show the branch model of the flow, with each branch's type, parent, base and worktree",
+    "status" =>
+      "show the branch model of the flow, with each branch's type, parent, base and worktree",
     "log" => "show the history of the flow",
     "sync" => "sync the long-running branches with their remote",
     "promote" => "promote a change to the next long-running branch",
@@ -69,7 +71,7 @@ defmodule Vf.Main do
     "update" => "update a topic branch from its base",
     "worktree" => "list the worktrees and the branch each has checked out",
     "debug" => "record a debug event, given as a JSON object",
-    "flush" => "deliver the queued heartbeats",
+    "flush" => "deliver the queued events to the delivery sinks",
     "shell-init" => "print a shell function that moves the shell into new worktrees",
     "completion" => "print the shell completion script",
     "policy" => "list and get the resolved policy (set, add and unset are not built yet)",
@@ -138,7 +140,9 @@ defmodule Vf.Main do
     "policy add" => "usage: vf policy add <key> <value>\n  add a policy value (not built yet)\n",
     "policy unset" => "usage: vf policy unset <key>\n  unset a policy value (not built yet)\n",
     "git" =>
-      "usage: vf git <args>...\n  run git through vf, and record the call; push is not available yet\n"
+      "usage: vf git <args>...\n  run git through vf, and record the call; push is not available yet\n",
+    "flush" =>
+      "usage: vf flush [--background] [--retry-now]\n  deliver the queued events to the delivery sinks; --background is the kick's form, --retry-now clears the breakers\n"
   }
 
   @usages Map.merge(@built_usages, Map.merge(@stub_usages, @refused_usages))
@@ -189,6 +193,7 @@ defmodule Vf.Main do
   end
 
   defp dispatch(["debug" | _] = argv, cwd, env), do: run_pipeline(DebugEvent, argv, cwd, env)
+  defp dispatch(["flush" | _] = argv, cwd, env), do: run_pipeline(Flush, argv, cwd, env)
 
   defp dispatch(["policy", "list" | _] = argv, cwd, env),
     do: run_pipeline(Policy.List, argv, cwd, env)
@@ -274,7 +279,14 @@ defmodule Vf.Main do
         cleanup = Vf.Interrupt.register_cleanup(interrupt, fn -> Spool.close(handle) end)
 
         try do
-          run_action(action, argv, Keyword.put(opts, :spool, {Spool, handle}))
+          # A recorded run kicks the background flush (C05). The kick reads VF_NO_FLUSH from this environment.
+          opts = Keyword.put(opts, :spool, {Spool, handle})
+
+          run_action(
+            action,
+            argv,
+            Keyword.put_new(opts, :kick, fn -> Vf.Delivery.flush_kick(env) end)
+          )
         after
           # A second interrupt runs the cleanup, which closes the spool, and then halts. Otherwise this
           # closes it, so the spool closes once either way.
