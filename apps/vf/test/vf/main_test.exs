@@ -9,11 +9,11 @@ defmodule Vf.MainTest do
   # routed (see the entry tests) and the two that are refused by design. `tag` is routed for
   # `--check` and refused otherwise, so it is not a stub.
   # Doctor, help and version are not stubs.
-  @stub_commands ~w(commit sync integrate publish rebase update flush)
+  @stub_commands ~w(commit sync integrate publish rebase update)
 
   @refused_commands ~w(push finish)
 
-  @pipeline_commands ~w(init clone start status log delete rename promote worktree completion add unstage git debug policy tag test)
+  @pipeline_commands ~w(init clone start status log delete rename promote worktree completion add unstage git debug flush policy tag test)
 
   @built ["doctor", "help", "overview", "shell-init", "version" | @pipeline_commands]
   @commands Enum.sort(@built ++ @stub_commands ++ @refused_commands)
@@ -41,6 +41,7 @@ defmodule Vf.MainTest do
     ["git"],
     ["debug"],
     ["debug", "event"],
+    ["flush"],
     ["policy"],
     ["policy", "list"],
     ["policy", "get"],
