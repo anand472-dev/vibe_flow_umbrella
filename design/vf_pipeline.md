@@ -74,27 +74,27 @@ end
 
 The rows marked hermetic test environment need that environment, which is not built (ARCHITECTURE.md §9).
 
-| ID | Kind | Case | Assertion |
-|---|---|---|---|
-| PL-1 | ExUnit, hermetic test environment | `commit`-like action with a fake act | one trace then one command event, same batch frame |
-| PL-2 | ExUnit, real git, hermetic test environment | record fails (inject) | exit 75, act's git change present, message names it |
-| PL-3 | ExUnit, hermetic test environment | interrupt before act | exit 130, zero events |
-| PL-4 | ExUnit, hermetic test environment | interrupt during act | `interrupted` command event, exit 130 |
-| PL-5 | ExUnit, hermetic test environment | second Ctrl-C | exit 130 immediately |
-| PL-6 | ExUnit | `sanitise` `vf git commit -m secret` | value replaced, flag kept |
-| PL-7 | ExUnit | URL with userinfo | userinfo stripped |
-| PL-8 | ExUnit | `send_file_paths = none` | no path in data |
-| PL-9 | ExUnit, hermetic test environment | `vf debug event` | `debug` then `command`; id printed (exit 0) |
-| PL-10 | ExUnit, hermetic test environment | bad debug input | exit 2, nothing recorded |
-| PL-11 | ExUnit, hermetic test environment | policy write | no trace recorded |
-| PL-12 | ExUnit, real git, hermetic test environment, golden fixture kept in the app's test/fixtures folder | command event for a `start` with refs_changed | matches the golden fixture |
-| PL-13 | ExUnit, hermetic test environment | flush-kick called after record | spawns once (or skipped under `VF_NO_FLUSH`) |
-| PL-14 | ExUnit | event id equal to reflog message id | I2 |
-| PL-15 | ExUnit, real git, hermetic test environment | `waka.enabled = true`, commit of 3 files | three `waka` events, same batch frame, before `command` (C20 W-8 inverse) |
-| PL-16 | ExUnit, real git, hermetic test environment | `waka.enabled = false`, same commit | zero `waka` events; `command` event still written (C20 I1, W-8) |
-| PL-17 | ExUnit, real git, hermetic test environment | `vf commit` on branch `feature/x` in a worktree | the `trace` event has no `repo`, `branch`, `worktree` or `actor.human`; the `command` event still has them (I3) |
-| PL-18 | ExUnit | the trace builder's `finish` on a run with a repository path, branch and commit in its arguments | the OTLP payload holds only `vf.command`, `process.exit.code`, duration and `service.*` (I3) |
-| PL-19 | ExUnit, hermetic test environment | read-only command (`vf status`) | one `trace` event, no `command` event; OTLP payload has the run's span and metrics (owner, 2026-11-27) |
+| ID    | Kind                                                                                               | Case                                                                                             | Assertion                                                                                                       |
+| ----- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| PL-1  | ExUnit, hermetic test environment                                                                  | `commit`-like action with a fake act                                                             | one trace then one command event, same batch frame                                                              |
+| PL-2  | ExUnit, real git, hermetic test environment                                                        | record fails (inject)                                                                            | exit 75, act's git change present, message names it                                                             |
+| PL-3  | ExUnit, hermetic test environment                                                                  | interrupt before act                                                                             | exit 130, zero events                                                                                           |
+| PL-4  | ExUnit, hermetic test environment                                                                  | interrupt during act                                                                             | `interrupted` command event, exit 130                                                                           |
+| PL-5  | ExUnit, hermetic test environment                                                                  | second Ctrl-C                                                                                    | exit 130 immediately                                                                                            |
+| PL-6  | ExUnit                                                                                             | `sanitise` `vf git commit -m secret`                                                             | value replaced, flag kept                                                                                       |
+| PL-7  | ExUnit                                                                                             | URL with userinfo                                                                                | userinfo stripped                                                                                               |
+| PL-8  | ExUnit                                                                                             | `send_file_paths = none`                                                                         | no path in data                                                                                                 |
+| PL-9  | ExUnit, hermetic test environment                                                                  | `vf debug event`                                                                                 | `debug` then `command`; id printed (exit 0)                                                                     |
+| PL-10 | ExUnit, hermetic test environment                                                                  | bad debug input                                                                                  | exit 2, nothing recorded                                                                                        |
+| PL-11 | ExUnit, hermetic test environment                                                                  | policy write                                                                                     | no trace recorded                                                                                               |
+| PL-12 | ExUnit, real git, hermetic test environment, golden fixture kept in the app's test/fixtures folder | command event for a `start` with refs_changed                                                    | matches the golden fixture                                                                                      |
+| PL-13 | ExUnit, hermetic test environment                                                                  | flush-kick called after record                                                                   | spawns once (or skipped under `VF_NO_FLUSH`)                                                                    |
+| PL-14 | ExUnit                                                                                             | event id equal to reflog message id                                                              | I2                                                                                                              |
+| PL-15 | ExUnit, real git, hermetic test environment                                                        | `waka.enabled = true`, commit of 3 files                                                         | three `waka` events, same batch frame, before `command` (C20 W-8 inverse)                                       |
+| PL-16 | ExUnit, real git, hermetic test environment                                                        | `waka.enabled = false`, same commit                                                              | zero `waka` events; `command` event still written (C20 I1, W-8)                                                 |
+| PL-17 | ExUnit, real git, hermetic test environment                                                        | `vf commit` on branch `feature/x` in a worktree                                                  | the `trace` event has no `repo`, `branch`, `worktree` or `actor.human`; the `command` event still has them (I3) |
+| PL-18 | ExUnit                                                                                             | the trace builder's `finish` on a run with a repository path, branch and commit in its arguments | the OTLP payload holds only `vf.command`, `process.exit.code`, duration and `service.*` (I3)                    |
+| PL-19 | ExUnit, hermetic test environment                                                                  | read-only command (`vf status`)                                                                  | one `trace` event, no `command` event; OTLP payload has the run's span and metrics (owner, 2026-11-27)          |
 
 ### Non-functional requirements
 

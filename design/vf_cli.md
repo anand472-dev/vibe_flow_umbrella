@@ -16,18 +16,18 @@ Sources: the doctor design is built in `apps/vf_cli` (`lib/vf/cli/doctor.ex` and
 
 vf_cli is a library (ARCHITECTURE §1 and §4, changes of 2026-12-03). It holds the command modules, and the entry app `vf` (`Vf.Main`, `apps/vf`, the escript entry point) routes each argv to them. The built command modules are:
 
-| Command | Module | Notes |
-|---|---|---|
-| `doctor` | `Vf.CLI.Doctor` | this document, §2 to §10 |
-| `overview` | `Vf.CLI.Overview` | reads only; the repository view of the flow (§10) |
-| `add`, `unstage` | `Vf.CLI.Add`, `Vf.CLI.Unstage` | pipeline actions |
-| `worktree` | `Vf.CLI.Worktree` | reads only |
-| `git` | `Vf.CLI.Git` | runs git through the wrapper and refuses `push` (§10) |
+| Command                     | Module                                    | Notes                                                   |
+| --------------------------- | ----------------------------------------- | ------------------------------------------------------- |
+| `doctor`                    | `Vf.CLI.Doctor`                           | this document, §2 to §10                                |
+| `overview`                  | `Vf.CLI.Overview`                         | reads only; the repository view of the flow (§10)       |
+| `add`, `unstage`            | `Vf.CLI.Add`, `Vf.CLI.Unstage`            | pipeline actions                                        |
+| `worktree`                  | `Vf.CLI.Worktree`                         | reads only                                              |
+| `git`                       | `Vf.CLI.Git`                              | runs git through the wrapper and refuses `push` (§10)   |
 | `policy list`, `policy get` | `Vf.CLI.Policy.List`, `Vf.CLI.Policy.Get` | `set`, `add` and `unset` are refused by `Vf.CLI.Policy` |
-| `tag --check` | `Vf.CLI.Tag` | other `tag` forms are refused by `Vf.CLI.Tag.refuse/1` |
-| `completion` | `Vf.CLI.Completion` | prints the completion script |
-| `shell-init` | `Vf.CLI.ShellInit` | prints the shell function |
-| `debug event` | `Vf.CLI.Debug.Event` | records a debug event |
+| `tag --check`               | `Vf.CLI.Tag`                              | other `tag` forms are refused by `Vf.CLI.Tag.refuse/1`  |
+| `completion`                | `Vf.CLI.Completion`                       | prints the completion script                            |
+| `shell-init`                | `Vf.CLI.ShellInit`                        | prints the shell function                               |
+| `debug event`               | `Vf.CLI.Debug.Event`                      | records a debug event                                   |
 
 The flow commands (`init`, `clone`, `start`, `status`, `log`, `delete`, `rename`, `promote`) are in vf_flow as `Vf.Flow.*`, and `vf` routes them too. `vf` also answers `help` and `version`, refuses `push` and `finish` as "not available yet", and answers the other commands of ADR-E11 (`commit`, `test`, `sync`, `integrate`, `publish`, `rebase`, `update`, `flush`) with exit 2 and "not available in this build". Each command's `-h` or `--help` prints its usage and runs nothing.
 
@@ -48,12 +48,12 @@ vf doctor [--probe]
 
 ## 4. Exit codes
 
-| Code | When |
-|---|---|
-| 0 | No check FAILs. |
-| 1 | At least one check FAILs. |
-| 2 | A usage error (§2). |
-| 127 | A required tool is not on PATH: git always, and just when a recipe is named or a justfile exists (§5.1). |
+| Code | When                                                                                                     |
+| ---- | -------------------------------------------------------------------------------------------------------- |
+| 0    | No check FAILs.                                                                                          |
+| 1    | At least one check FAILs.                                                                                |
+| 2    | A usage error (§2).                                                                                      |
+| 127  | A required tool is not on PATH: git always, and just when a recipe is named or a justfile exists (§5.1). |
 
 - 127 is the only place a missing tool gives that code (R7).
 - WARN never changes the exit code (DR-I6).
@@ -121,16 +121,16 @@ Nothing is printed after the last check. The exit code is decided by §4.
 
 ## 7. Changes from the first draft
 
-| Point | First draft | This design | Reason |
-|---|---|---|---|
-| Exit 127 for a missing just | Exit 1 | 127 | R7 gives 127 for a missing required tool, so the first draft was at fault (D-doctor-127). |
-| Namespace absent in a repository | FAIL | WARN | vf_config §8: a namespace is optional, and the defaults apply without one (D-doctor-namespace). |
-| Policy error | FAIL, exit 1 | FAIL, exit 1 | vf_config §14 says config errors exit 2 for its own commands. A doctor run is a report, so it fails with 1 (D-doctor-policy). |
-| Token missing for the cli transport | FAIL | No line | The forge CLI reads its own credentials. Only the api transport needs `VF_FORGE_TOKEN` (D-doctor-token). |
-| Forge CLI missing, this build | FAIL or WARN | WARN | The cli transport is a stub and refuses every call, so a missing CLI does not break anything that runs (D-doctor-cli). |
-| Adapters | Real adapters | Stubs | ADR-E11 (the forge adapters are stubs). A stub is never a FAIL (D-doctor-stub). |
-| Queue and delivery daemon | Checked | WARN, not built | Neither is built in this build (§5.4). The spool itself is built (vf_spool). |
-| git-flow line | None | None | Git-flow is not checked by doctor. The flow keys are validated by vf_config at load (D-doctor-no-gitflow). |
+| Point                               | First draft   | This design     | Reason                                                                                                                        |
+| ----------------------------------- | ------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Exit 127 for a missing just         | Exit 1        | 127             | R7 gives 127 for a missing required tool, so the first draft was at fault (D-doctor-127).                                     |
+| Namespace absent in a repository    | FAIL          | WARN            | vf_config §8: a namespace is optional, and the defaults apply without one (D-doctor-namespace).                               |
+| Policy error                        | FAIL, exit 1  | FAIL, exit 1    | vf_config §14 says config errors exit 2 for its own commands. A doctor run is a report, so it fails with 1 (D-doctor-policy). |
+| Token missing for the cli transport | FAIL          | No line         | The forge CLI reads its own credentials. Only the api transport needs `VF_FORGE_TOKEN` (D-doctor-token).                      |
+| Forge CLI missing, this build       | FAIL or WARN  | WARN            | The cli transport is a stub and refuses every call, so a missing CLI does not break anything that runs (D-doctor-cli).        |
+| Adapters                            | Real adapters | Stubs           | ADR-E11 (the forge adapters are stubs). A stub is never a FAIL (D-doctor-stub).                                               |
+| Queue and delivery daemon           | Checked       | WARN, not built | Neither is built in this build (§5.4). The spool itself is built (vf_spool).                                                  |
+| git-flow line                       | None          | None            | Git-flow is not checked by doctor. The flow keys are validated by vf_config at load (D-doctor-no-gitflow).                    |
 
 ## 8. Changes needed in other apps
 
@@ -161,50 +161,50 @@ These are the calls doctor makes into other apps. Checked on 2026-12-04, each on
 
 Each check is tested with a PATH the test controls, a temporary repository, and a fake registry.
 
-| Case | Scope |
-|---|---|
-| git missing from PATH exits 127 and prints one FAIL line | §4 |
-| git older than 2.54 is FAIL | §5.1 |
-| just missing and required exits 127; just missing and not required prints nothing | §5.1 |
-| a justfile at the root makes just required | §5.1 |
-| a commit agent set in policy is WARN, and its PATH is not checked | §5.1 |
-| outside a repository is WARN, and the policy still loads | §5.2 |
-| a `.git` that git cannot read is FAIL, and the policy checks are skipped | §5.2 |
-| a policy error is FAIL with exit 1, and names the file and the key | §5.3 |
-| no namespace in a repository is WARN | §5.3 |
-| a transporter sink whose command is not on PATH is FAIL | §5.4 |
-| a transporter sink with no command is FAIL | §5.4 |
-| the spool and delivery daemon lines are WARN | §5.4 |
-| no origin remote, or a remote that is not a forge, prints no forge lines | §5.5 |
-| `forge.transport = api` with no token is FAIL, naming the variable | §5.5 |
-| `forge.transport = cli` prints no token line | §5.5 |
-| a stub adapter is WARN and never FAIL | §5.5 |
-| `--probe` absent makes no request, and `--probe` present calls the probe once | §5.5, DR-I2 |
-| no token value appears in any output, for any check | DR-I3 |
-| an unknown argument is a usage error with exit 2 | §2 |
-| doctor creates no file and removes no lock | DR-I1 |
+| Case                                                                              | Scope       |
+| --------------------------------------------------------------------------------- | ----------- |
+| git missing from PATH exits 127 and prints one FAIL line                          | §4          |
+| git older than 2.54 is FAIL                                                       | §5.1        |
+| just missing and required exits 127; just missing and not required prints nothing | §5.1        |
+| a justfile at the root makes just required                                        | §5.1        |
+| a commit agent set in policy is WARN, and its PATH is not checked                 | §5.1        |
+| outside a repository is WARN, and the policy still loads                          | §5.2        |
+| a `.git` that git cannot read is FAIL, and the policy checks are skipped          | §5.2        |
+| a policy error is FAIL with exit 1, and names the file and the key                | §5.3        |
+| no namespace in a repository is WARN                                              | §5.3        |
+| a transporter sink whose command is not on PATH is FAIL                           | §5.4        |
+| a transporter sink with no command is FAIL                                        | §5.4        |
+| the spool and delivery daemon lines are WARN                                      | §5.4        |
+| no origin remote, or a remote that is not a forge, prints no forge lines          | §5.5        |
+| `forge.transport = api` with no token is FAIL, naming the variable                | §5.5        |
+| `forge.transport = cli` prints no token line                                      | §5.5        |
+| a stub adapter is WARN and never FAIL                                             | §5.5        |
+| `--probe` absent makes no request, and `--probe` present calls the probe once     | §5.5, DR-I2 |
+| no token value appears in any output, for any check                               | DR-I3       |
+| an unknown argument is a usage error with exit 2                                  | §2          |
+| doctor creates no file and removes no lock                                        | DR-I1       |
 
 ## 10. Decisions
 
-| ID | Decision |
-|---|---|
-| D-doctor-127 | 127 for a missing git, and for a missing just when required. |
-| D-doctor-policy | A policy load error is FAIL, and the exit code is 1. |
-| D-doctor-namespace | No namespace in a repository is WARN. |
-| D-doctor-token | The token check runs only for the api transport. |
-| D-doctor-cli | The forge CLI is checked on PATH and by version. A missing or old one is WARN, because the cli transport is not built and nothing runs through the CLI yet. |
-| D-doctor-exit | A missing required tool (127) outranks a FAIL (1). The order is 127, then 1, then 0. |
-| D-doctor-sink-shape | A transporter sink without a valid `command` fails the whole sinks load. Doctor prints one FAIL for it, and no other sink. |
-| D-doctor-probe-token | `auth_probe/2` takes the token value as an argument. The adapter never reads the process environment. |
-| D-doctor-wrapper | The wrapper transport gets no forge line. It runs git-level calls only (access.ex). |
-| D-doctor-stub | A stub adapter is WARN and never FAIL, and it is recognised by its `not_available` refusal. |
-| D-doctor-probe | In this build, the probe is WARN, because no flavour has an auth endpoint yet. |
-| D-doctor-backlog | The delivery queue and the delivery daemon are WARN, not built. |
-| D-doctor-no-gitflow | Doctor does not check git-flow. |
-| D-doctor-read-only | Doctor writes nothing, removes nothing, and makes no request without `--probe`. |
-| D-status-overview | `vf status` is the topic-branch status. The repository view (the checked-out branch, the changes and the upstream) is in `vf overview`. Settled by the owner, 2026-12-04. |
-| D-init-master | `vf init` starts a new `master` at the commit that the remote's default branch names (`refs/remotes/origin/HEAD`, which a clone keeps). Without one, it starts at HEAD. `dev` starts from `master` (vf_config D37). Settled by the owner, 2026-12-04. |
-| D-git-pass-through | `vf git` runs git through the wrapper backend, and refuses `push` before the spool opens (vf_config D9). Settled by the owner. Recorded as vf_config D9, 2026-12-03. |
+| ID                   | Decision                                                                                                                                                                                                                                              |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D-doctor-127         | 127 for a missing git, and for a missing just when required.                                                                                                                                                                                          |
+| D-doctor-policy      | A policy load error is FAIL, and the exit code is 1.                                                                                                                                                                                                  |
+| D-doctor-namespace   | No namespace in a repository is WARN.                                                                                                                                                                                                                 |
+| D-doctor-token       | The token check runs only for the api transport.                                                                                                                                                                                                      |
+| D-doctor-cli         | The forge CLI is checked on PATH and by version. A missing or old one is WARN, because the cli transport is not built and nothing runs through the CLI yet.                                                                                           |
+| D-doctor-exit        | A missing required tool (127) outranks a FAIL (1). The order is 127, then 1, then 0.                                                                                                                                                                  |
+| D-doctor-sink-shape  | A transporter sink without a valid `command` fails the whole sinks load. Doctor prints one FAIL for it, and no other sink.                                                                                                                            |
+| D-doctor-probe-token | `auth_probe/2` takes the token value as an argument. The adapter never reads the process environment.                                                                                                                                                 |
+| D-doctor-wrapper     | The wrapper transport gets no forge line. It runs git-level calls only (access.ex).                                                                                                                                                                   |
+| D-doctor-stub        | A stub adapter is WARN and never FAIL, and it is recognised by its `not_available` refusal.                                                                                                                                                           |
+| D-doctor-probe       | In this build, the probe is WARN, because no flavour has an auth endpoint yet.                                                                                                                                                                        |
+| D-doctor-backlog     | The delivery queue and the delivery daemon are WARN, not built.                                                                                                                                                                                       |
+| D-doctor-no-gitflow  | Doctor does not check git-flow.                                                                                                                                                                                                                       |
+| D-doctor-read-only   | Doctor writes nothing, removes nothing, and makes no request without `--probe`.                                                                                                                                                                       |
+| D-status-overview    | `vf status` is the topic-branch status. The repository view (the checked-out branch, the changes and the upstream) is in `vf overview`. Settled by the owner, 2026-12-04.                                                                             |
+| D-init-master        | `vf init` starts a new `master` at the commit that the remote's default branch names (`refs/remotes/origin/HEAD`, which a clone keeps). Without one, it starts at HEAD. `dev` starts from `master` (vf_config D37). Settled by the owner, 2026-12-04. |
+| D-git-pass-through   | `vf git` runs git through the wrapper backend, and refuses `push` before the spool opens (vf_config D9). Settled by the owner. Recorded as vf_config D9, 2026-12-03.                                                                                  |
 
 ## 11. To confirm
 

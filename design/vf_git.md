@@ -56,13 +56,13 @@ The planned callbacks are listed in vf_interface §4.1 and are not repeated here
 
 These planned callbacks are answered by a built callback with the same meaning and another shape. The built callback is the only one, so no second callback answers the same question.
 
-| Planned | Built | Difference |
-|---|---|---|
-| `root(repo)` | `root/1` | returns `{:ok, path}` and an error outside a repository |
-| `head_branch(repo)` | `head/1`, field `branch` | `head/1` also gives `linked?` and `rebasing?`; `branch` is nil when HEAD is detached |
-| `rev_parse(repo, rev)` | `ref_tip/2` | the rev is peeled to a commit (`^{commit}`); a missing rev is an error, not `{:ok, nil}` |
-| `ref_tx(repo)`, the ref transaction | `ref_tx/1`, `ref_update/4`, `ref_delete/3`, `ref_commit/2` | the transaction is an opaque term of the wrapper. The `Vf.Git.RefTx` module is not built, and its errors are the built ones (`{:moved, ref}`, `:locked`, `{:failed, code, output}`) |
-| `notes_read(repo, notes_ref, commit)` | `notes_read/3` | the same |
+| Planned                               | Built                                                      | Difference                                                                                                                                                                          |
+| ------------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `root(repo)`                          | `root/1`                                                   | returns `{:ok, path}` and an error outside a repository                                                                                                                             |
+| `head_branch(repo)`                   | `head/1`, field `branch`                                   | `head/1` also gives `linked?` and `rebasing?`; `branch` is nil when HEAD is detached                                                                                                |
+| `rev_parse(repo, rev)`                | `ref_tip/2`                                                | the rev is peeled to a commit (`^{commit}`); a missing rev is an error, not `{:ok, nil}`                                                                                            |
+| `ref_tx(repo)`, the ref transaction   | `ref_tx/1`, `ref_update/4`, `ref_delete/3`, `ref_commit/2` | the transaction is an opaque term of the wrapper. The `Vf.Git.RefTx` module is not built, and its errors are the built ones (`{:moved, ref}`, `:locked`, `{:failed, code, output}`) |
+| `notes_read(repo, notes_ref, commit)` | `notes_read/3`                                             | the same                                                                                                                                                                            |
 
 #### Built for the planned surface
 
@@ -106,36 +106,36 @@ Paths are relative to `apps/vf_git`.
 
 #### Built tests
 
-| ID | Kind | Case | Assertion | File |
-|---|---|---|---|---|
-| B-1 | ExUnit, real git | `head/1`: branch, detached HEAD, linked worktree, stopped rebase, unborn repository | `branch`, `linked?` and `rebasing?` as the state says | `test/vf/git/wrapper_test.exs` |
-| B-2 | ExUnit, real git | `ref_tip/2`: an existing and a missing ref | the commit id, or `{:error, _}` | `test/vf/git/wrapper_test.exs` |
-| B-3 | ExUnit, real git | `root/1`, from a subdirectory and outside a repository | the top-level path, or an error | `test/vf/git/wrapper_test.exs` |
-| B-4 | ExUnit, real git | `config_list/2`, `show_file/3`, and their error cases | the entries, the file contents, or `:not_found` | `test/vf/git/wrapper_test.exs` |
-| B-5 | ExUnit, real git | `status/1` in a clone of a bare remote | ok, and the pushed commit reaches the remote | `test/vf/git/wrapper_test.exs` |
-| B-6 | ExUnit | `Vf.Git.CLI` refuses every callback | `{:error, {:not_available, _}}` | `test/vf/git/cli_test.exs` |
-| B-7 | ExUnit | `impl/1` maps `:wrapper` and `:cli` | the module names | `test/vf/git_test.exs` |
-| B-8 | ExUnit | `GitDirs` arguments and output parsing | the two dirs, or an error | inside `head/1` (see Acceptance) |
+| ID  | Kind             | Case                                                                                | Assertion                                             | File                             |
+| --- | ---------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------- | -------------------------------- |
+| B-1 | ExUnit, real git | `head/1`: branch, detached HEAD, linked worktree, stopped rebase, unborn repository | `branch`, `linked?` and `rebasing?` as the state says | `test/vf/git/wrapper_test.exs`   |
+| B-2 | ExUnit, real git | `ref_tip/2`: an existing and a missing ref                                          | the commit id, or `{:error, _}`                       | `test/vf/git/wrapper_test.exs`   |
+| B-3 | ExUnit, real git | `root/1`, from a subdirectory and outside a repository                              | the top-level path, or an error                       | `test/vf/git/wrapper_test.exs`   |
+| B-4 | ExUnit, real git | `config_list/2`, `show_file/3`, and their error cases                               | the entries, the file contents, or `:not_found`       | `test/vf/git/wrapper_test.exs`   |
+| B-5 | ExUnit, real git | `status/1` in a clone of a bare remote                                              | ok, and the pushed commit reaches the remote          | `test/vf/git/wrapper_test.exs`   |
+| B-6 | ExUnit           | `Vf.Git.CLI` refuses every callback                                                 | `{:error, {:not_available, _}}`                       | `test/vf/git/cli_test.exs`       |
+| B-7 | ExUnit           | `impl/1` maps `:wrapper` and `:cli`                                                 | the module names                                      | `test/vf/git_test.exs`           |
+| B-8 | ExUnit           | `GitDirs` arguments and output parsing                                              | the two dirs, or an error                             | inside `head/1` (see Acceptance) |
 
 #### Conformance cases (GT, built)
 
 Written as ExUnit in `apps/vf_git/test/conformance/`, against `Vf.Git.Wrapper`, with real git. Each case asserts one callback's result and covers its error case. GT-10 is not here: the acceptance line omits it, and the spec gives no reason (see Gaps).
 
-| ID | Callback | Assertion | Error case | File |
-|---|---|---|---|---|
-| GT-1 | `config_get/2` | the effective value (local, then global); nil for an unset key | a key with no section; outside a repository | `test/conformance/config_test.exs` |
-| GT-2 | `config_set/3` | writes the local value, and a second write replaces it | outside a repository | `test/conformance/config_test.exs` |
-| GT-3 | `refs/2` | the refs under the pattern, with their commits; no match is `[]` | outside a repository | `test/conformance/refs_test.exs` |
-| GT-4 | `reflog/3` | newest first, with the whole subject; `since` keeps the later entries | a missing reference | `test/conformance/refs_test.exs` |
-| GT-5 | `log_range/3` | commits of every include, minus the exclude; an empty include is `[]` | an unknown commit; a missing directory (spawn) | `test/conformance/history_test.exs` |
-| GT-6 | `numstat/2` | added and deleted lines per path; binary is nil; a rename is a delete and an add | an unknown range | `test/conformance/history_test.exs` |
-| GT-7 | `is_ancestor/3` | true for an ancestor; false for a diverged commit and for a descendant | an unknown commit | `test/conformance/history_test.exs` |
-| GT-8 | `worktrees/1` | the main checkout and each linked worktree | outside a repository | `test/conformance/history_test.exs` |
-| GT-9 | `commit_index/3` | a commit on the parent with the index tree; no ref moves; nil parent makes a root | an unknown parent | `test/conformance/trees_test.exs` |
-| GT-11 | guard | no module in `lib/` starts a process except `Vf.Exec` | (app-wide) | `test/vf/git/spawn_guard_test.exs` (built earlier) |
-| GT-12 | `index_tree/1` | the tree of the index, not of the working tree | outside a repository | `test/conformance/trees_test.exs` |
-| GT-13 | `worktree_tree/2` | every working-tree path; the real index is unchanged; no index yet starts empty | a scratch path in a missing directory (spawn) | `test/conformance/trees_test.exs` |
-| GT-14 | `run/2` | the status, and stdout and stderr apart; the handle's PATH chooses git | a missing directory (spawn) | `test/conformance/run_test.exs` |
+| ID    | Callback          | Assertion                                                                         | Error case                                     | File                                               |
+| ----- | ----------------- | --------------------------------------------------------------------------------- | ---------------------------------------------- | -------------------------------------------------- |
+| GT-1  | `config_get/2`    | the effective value (local, then global); nil for an unset key                    | a key with no section; outside a repository    | `test/conformance/config_test.exs`                 |
+| GT-2  | `config_set/3`    | writes the local value, and a second write replaces it                            | outside a repository                           | `test/conformance/config_test.exs`                 |
+| GT-3  | `refs/2`          | the refs under the pattern, with their commits; no match is `[]`                  | outside a repository                           | `test/conformance/refs_test.exs`                   |
+| GT-4  | `reflog/3`        | newest first, with the whole subject; `since` keeps the later entries             | a missing reference                            | `test/conformance/refs_test.exs`                   |
+| GT-5  | `log_range/3`     | commits of every include, minus the exclude; an empty include is `[]`             | an unknown commit; a missing directory (spawn) | `test/conformance/history_test.exs`                |
+| GT-6  | `numstat/2`       | added and deleted lines per path; binary is nil; a rename is a delete and an add  | an unknown range                               | `test/conformance/history_test.exs`                |
+| GT-7  | `is_ancestor/3`   | true for an ancestor; false for a diverged commit and for a descendant            | an unknown commit                              | `test/conformance/history_test.exs`                |
+| GT-8  | `worktrees/1`     | the main checkout and each linked worktree                                        | outside a repository                           | `test/conformance/history_test.exs`                |
+| GT-9  | `commit_index/3`  | a commit on the parent with the index tree; no ref moves; nil parent makes a root | an unknown parent                              | `test/conformance/trees_test.exs`                  |
+| GT-11 | guard             | no module in `lib/` starts a process except `Vf.Exec`                             | (app-wide)                                     | `test/vf/git/spawn_guard_test.exs` (built earlier) |
+| GT-12 | `index_tree/1`    | the tree of the index, not of the working tree                                    | outside a repository                           | `test/conformance/trees_test.exs`                  |
+| GT-13 | `worktree_tree/2` | every working-tree path; the real index is unchanged; no index yet starts empty   | a scratch path in a missing directory (spawn)  | `test/conformance/trees_test.exs`                  |
+| GT-14 | `run/2`           | the status, and stdout and stderr apart; the handle's PATH chooses git            | a missing directory (spawn)                    | `test/conformance/run_test.exs`                    |
 
 ### Non-functional requirements
 

@@ -62,13 +62,13 @@ The process seam is not a callback of this behaviour. It is `Vf.Commit.Agent.Exe
 
 Adapters in this build ([vf_interface](vf_interface.md) §7.3):
 
-| Name | Status in this build |
-|---|---|
-| `claude` | stub; the commit exits 2 |
-| `codex` | stub; the commit exits 2 |
-| `agy` | stub; the commit exits 2; needs a pseudo-terminal, which is deferred (ADR-E11) |
-| `copilot` | no adapter; policy accepts it, so it cannot run |
-| `cursor` | no adapter; policy accepts it, so it cannot run |
+| Name      | Status in this build                                                           |
+| --------- | ------------------------------------------------------------------------------ |
+| `claude`  | stub; the commit exits 2                                                       |
+| `codex`   | stub; the commit exits 2                                                       |
+| `agy`     | stub; the commit exits 2; needs a pseudo-terminal, which is deferred (ADR-E11) |
+| `copilot` | no adapter; policy accepts it, so it cannot run                                |
+| `cursor`  | no adapter; policy accepts it, so it cannot run                                |
 
 ### Prompt contract
 
@@ -93,17 +93,17 @@ Adapters in this build ([vf_interface](vf_interface.md) §7.3):
 
 ### Tests
 
-| ID | Kind | Case | Assertion |
-|---|---|---|---|
-| AG-1 | guard test (`mix xref` call graph) | call graph of `Vf.Commit.Agent` | no adapter module reachable from it (I4) |
-| AG-2 | ExUnit | `validate` strips fences and blank lines | expected text |
-| AG-3 | ExUnit | `validate` empty and whitespace-only | `{:error, :empty}` |
-| AG-4 | ExUnit | subject of 73 chars | `{:error, {:too_long, 72}}`, not truncated (I2) |
-| AG-5 | ExUnit | `Co-Authored-By:` present, flag off | rejected; flag on, accepted |
-| AG-6 | ExUnit | Conventional style, subject `Fix stuff` | `{:error, {:malformed, _}}` |
-| AG-7 | property (StreamData, ADR-E09) | any prompt | `build` is deterministic (I1) |
-| AG-8 | ExUnit | diff of 300 KB | summarised by file facts; prompt says so |
-| AG-9 | guard test | argv of any adapter for a large diff | no diff bytes in argv (I3) |
+| ID   | Kind                               | Case                                     | Assertion                                       |
+| ---- | ---------------------------------- | ---------------------------------------- | ----------------------------------------------- |
+| AG-1 | guard test (`mix xref` call graph) | call graph of `Vf.Commit.Agent`          | no adapter module reachable from it (I4)        |
+| AG-2 | ExUnit                             | `validate` strips fences and blank lines | expected text                                   |
+| AG-3 | ExUnit                             | `validate` empty and whitespace-only     | `{:error, :empty}`                              |
+| AG-4 | ExUnit                             | subject of 73 chars                      | `{:error, {:too_long, 72}}`, not truncated (I2) |
+| AG-5 | ExUnit                             | `Co-Authored-By:` present, flag off      | rejected; flag on, accepted                     |
+| AG-6 | ExUnit                             | Conventional style, subject `Fix stuff`  | `{:error, {:malformed, _}}`                     |
+| AG-7 | property (StreamData, ADR-E09)     | any prompt                               | `build` is deterministic (I1)                   |
+| AG-8 | ExUnit                             | diff of 300 KB                           | summarised by file facts; prompt says so        |
+| AG-9 | guard test                         | argv of any adapter for a large diff     | no diff bytes in argv (I3)                      |
 
 AG-7 is a property test using StreamData, which is test-only and optional (ADR-E09).
 
