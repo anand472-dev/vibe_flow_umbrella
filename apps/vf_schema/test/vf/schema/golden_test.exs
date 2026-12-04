@@ -2,7 +2,7 @@ defmodule Vf.Schema.GoldenTest do
   use ExUnit.Case, async: true
 
   # S-1: one golden fixture per kind, minimal and full. Each fixture is read, written back, and
-  # compared with the fixture. Hash-valued fields are compared by prefix and length (ADR-E04).
+  # compared with the fixture. Hash-valued fields are compared by prefix and length.
 
   alias Vf.Schema.Envelope
 

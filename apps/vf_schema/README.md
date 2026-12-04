@@ -26,4 +26,4 @@ The wire contract that the apps share when they record and deliver events. It ho
 
 ## Design
 
-No design document covers `vf_schema`. The hash and id rules are recorded in [DECISIONS.md](../../design/DECISIONS.md): ADR-E02 (standard library only) and ADR-E04 (SHA-256 hashes).
+No design document covers `vf_schema`. The id rules are in the moduledoc of `Vf.Schema`, under "Hashed ids": `repo_id/2` and `human_id/2` are hashed ids with the `r:` and `user:` prefixes, and the machine id, the policy fingerprint and the test hashes are `sha256:` followed by 16 hex digits of SHA-256. The standard library is the only runtime dependency ([DECISIONS.md](../../design/DECISIONS.md), ADR-E02).

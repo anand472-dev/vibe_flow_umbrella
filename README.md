@@ -45,7 +45,7 @@ The main choices, and why:
 - **An umbrella of Elixir apps.** Each app owns one contract (git access, policy, the wire schema, the forge, delivery), and the dependencies run one way, so an app can be tested on its own. The design's units were not made into separate projects, because that would add compile units with no runtime benefit (ADR-E01). The test-only apps never ship in the release.
 - **Standard library only at runtime.** The JSON module, `:crypto` for hashes and `:file.sync/1` for durability cover what the runtime needs. The one other runtime code is the vendored git wrapper (ADR-E02, ADR-E17).
 - **Git as the store.** The state that matters is in git: branches, commits, worktrees and the attestations, which are git notes under `refs/notes/vibeflow`. The notes stay with the commits they describe, and the ref keeps its name so that existing attestations stay readable (ADR-E12). A topic branch reads the repository policy file from the tip of its base branch ([design/vf_config.md](design/vf_config.md), section 7). Git runs through `git_wrapper_ex` v0.7.0, vendored unmodified ([VENDOR.md](vendor/git_wrapper_ex/VENDOR.md)), and every git process is started through `Vf.Exec` (ADR-E17).
-- **Policy files.** Values come from these sources, from lowest to highest precedence: the built-in defaults, the user file, the repository file, the `vf.*` keys in git config, `.env`, and the process environment. The repository file can lock a key against the three highest sources. The commit agent and its consent are read from the user and local sources only, so a repository file cannot turn them on. The files are JSON, because the standard library has no TOML parser (ADR-E13).
+- **Policy files.** Values come from these sources, from lowest to highest precedence: the built-in defaults, the user file, the repository file, the `vf.*` keys in git config, `.env`, and the process environment. The repository file can lock a key against the three highest sources. The commit agent and its consent are read from the user and local sources only, so a repository file cannot turn them on. The files are JSON, because the standard library has no TOML parser.
 - **The delivery queue.** Once a run is recorded, a flush pass sends the spooled events to the sinks that the user file declares, at least once. A detached `vf flush --background` starts when events are due. Delivery never changes a command's exit code, and a sink that keeps refusing is held back by a breaker. Two file sinks, `otlp` and `transporter`, are built; the HTTP and WakaTime sinks are not. There is no daemon: the CLI is a short-lived process, and only `vf` starts an OTP application ([ARCHITECTURE.md](design/ARCHITECTURE.md) section 4, ADR-E16).
 
 The decisions behind these choices are recorded in [design/DECISIONS.md](design/DECISIONS.md).
@@ -55,7 +55,7 @@ The decisions behind these choices are recorded in [design/DECISIONS.md](design/
 ### Requirements
 
 - Elixir 1.20.5 on OTP 29.1.3, the versions that CI pins. Every app declares `elixir: "~> 1.20"`.
-- git 2.54 or later, and `just` 1.58 or later. `vf doctor` checks both minimums. `vf test` and the `just` recipes need `just`.
+- git 2.54 or later, and `just` 1.58 or later. `vf doctor` checks the git minimum, and the `just` minimum when the repository has a justfile or names a recipe. `vf test` and the `just` recipes need `just`.
 
 ### Build and install
 

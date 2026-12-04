@@ -1,6 +1,6 @@
 # Changelog
 
-Each change writes its entry in its own PR, before merge. The release version is computed by `vf_changelog`, which is not built yet, so entries are written by hand until it is.
+Each change writes its entry in its own PR, before merge. The release version is computed by `vf_changelog`, which is built as a library but not called by any command yet, so entries are written by hand until a command calls it.
 
 ## Unreleased
 

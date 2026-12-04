@@ -12,8 +12,8 @@ This folder is the index of the project's documents. It holds no design text of 
 
 | File | Covers |
 |---|---|
-| [ARCHITECTURE.md](../design/ARCHITECTURE.md) | The shape of the umbrella: the apps and their dependencies (§1, §2), the behaviours (§3), the supervision tree and the exit path (§4, §5), the data flow of a state-changing command (§6) and the testing architecture (§9). It has no §7 or §8, and it ends with the change notes of 2026-12-02 to 2026-12-04. |
-| [DECISIONS.md](../design/DECISIONS.md) | The ADR-E records E01, E02, E04, E05, E09, E11, E12, E13, E16 and E17, with the amendments and notes that follow them. |
+| [ARCHITECTURE.md](../design/ARCHITECTURE.md) | The shape of the umbrella: the apps and their dependencies (§1, §2), the behaviours (§3), the supervision tree and the exit path (§4, §5), the data flow of a state-changing command (§6), the storage layout (§7) and the testing architecture (§9). It has no §8, and it ends with the change notes of 2026-12-02 to 2026-12-04. |
+| [DECISIONS.md](../design/DECISIONS.md) | The ADR-E records E01, E02, E09, E11, E12, E16, E17 and E18, with the amendments and notes that follow them. |
 | [vf_cli.md](../design/vf_cli.md) | `vf doctor`: its checks, output, exit codes, invariants and tests. |
 | [vf_commit.md](../design/vf_commit.md) | The commit-message agent behaviour, its adapters and its prompt. The adapters are stubs in this build. |
 | [vf_config.md](../design/vf_config.md) | The policy: the layers and precedence, the load, the key table, the default policy document, the branch-flow keys and the decisions. |
