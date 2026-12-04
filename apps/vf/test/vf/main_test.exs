@@ -227,7 +227,7 @@ defmodule Vf.MainTest do
 
         assert {0, out, ""} = Main.run(unquote(argv) ++ [unquote(flag)], cwd, env)
         assert String.starts_with?(out, "usage: vf #{unquote(Enum.join(argv, " "))}")
-        assert length(String.split(out, "\n", trim: true)) == 2
+        assert out =~ "\nExamples:\n"
 
         refute File.exists?(state)
         assert File.ls!(cwd) == []
@@ -240,4 +240,34 @@ defmodule Vf.MainTest do
       assert out =~ "usage: vf add <path>..."
     end
   end
+
+  describe "the help of each command has one shape" do
+    # Every routed command, through the entry: the help is answered for each, with -h.
+    test "every command with a usage has a usage line, a paragraph, and two to four examples" do
+      for argv <- @routed do
+        assert {0, out, ""} = Main.run(argv ++ ["-h"], cwd(), @env), inspect(argv)
+        assert [usage, "", paragraph | _rest] = String.split(out, "\n"), inspect(argv)
+        assert String.starts_with?(usage, "usage: vf "), inspect(argv)
+
+        assert paragraph != "" and
+                 not String.starts_with?(paragraph, ["  ", "Options:", "Examples:"]),
+               inspect(argv)
+
+        assert length(examples(out)) in 2..4, inspect(argv)
+      end
+    end
+
+    test "the examples start with `  $ vf `" do
+      for argv <- @routed do
+        assert {0, out, ""} = Main.run(argv ++ ["-h"], cwd(), @env), inspect(argv)
+
+        for example <- examples(out) do
+          assert String.starts_with?(example, "  $ vf "), inspect({argv, example})
+        end
+      end
+    end
+  end
+
+  defp examples(text),
+    do: for(line <- String.split(text, "\n"), String.starts_with?(line, "  $ "), do: line)
 end

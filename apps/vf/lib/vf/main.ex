@@ -23,9 +23,9 @@ defmodule Vf.Main do
   `Vf.CLI.Git.refusal/1`. Every other command of ADR-E11 is a stub that exits 2 with "not
   available in this build" until its app is built, and `help` marks it "(not built yet)".
 
-  `-h` or `--help` after a command name prints that command's usage (`@usages`) to standard output, with
-  exit 0. It is answered before the command is dispatched, so nothing runs, no spool opens and nothing is
-  recorded.
+  `-h` or `--help` after a command name prints that command's help (`Vf.Help.usage/1`) to standard output,
+  with exit 0. It is answered before the command is dispatched, so nothing runs, no spool opens and nothing
+  is recorded.
   """
 
   alias Vf.CLI.{Add, Completion, Doctor, Git, Overview, Policy, ShellInit, Tag, Unstage, Worktree}
@@ -84,75 +84,6 @@ defmodule Vf.Main do
 
   @help_flags ~w(-h --help)
   @policy_verbs ~w(list get set add unset)
-
-  # The usage of each command, by the name `usage_name/1` gives it: a usage line, then one line of
-  # purpose. `debug` answers for its one form, so `debug event` is the name. The refused
-  # commands are answered with their usage too, and their purpose line says they are not built.
-  @refused_usages for name <- @refused,
-                      into: %{},
-                      do:
-                        {name,
-                         "usage: vf #{name}\n  #{@descriptions[name]} (not available yet)\n"}
-
-  @built_usages %{
-    "rebase" =>
-      "usage: vf rebase [--continue | --abort]\n  rebase a topic branch onto its base; a conflict exits 3, and --continue or --abort goes on or undoes it\n",
-    "update" =>
-      "usage: vf update [--continue | --abort]\n  update a topic branch from its base, or dev from master; a conflict exits 3, and --continue or --abort goes on or undoes it\n",
-    "sync" =>
-      "usage: vf sync [--continue | --abort]\n  fetch origin, bring master and dev up to it, and rebase the current topic; a conflict exits 3, and --continue or --abort goes on or undoes it\n",
-    "doctor" =>
-      "usage: vf doctor [--probe]\n  check the tools, the repository, the policy, the delivery and the forge\n",
-    "help" => "usage: vf help\n  show the commands that vf has\n",
-    "version" => "usage: vf version\n  show the version, and the Elixir and OTP versions\n",
-    "overview" =>
-      "usage: vf overview\n  show the base and topic branches, with their parents and worktrees\n",
-    "shell-init" =>
-      "usage: vf shell-init <bash|zsh|fish>\n  print a shell function that moves the shell into new worktrees\n",
-    "init" => "usage: vf init [--namespace NAME]\n  set up the flow in this repository\n",
-    "clone" =>
-      "usage: vf clone URL DIR\n  clone a repository into DIR, and set up the flow in it\n",
-    "start" =>
-      "usage: vf start TOPIC [--carry]\n  start a topic branch and its worktree; --carry moves the uncommitted tracked changes into it\n",
-    "add" => "usage: vf add <path>...\n  stage paths in the index\n",
-    "unstage" => "usage: vf unstage <path>...\n  unstage paths, and keep their changes\n",
-    "commit" =>
-      "usage: vf commit [-m MESSAGE] [-y|--yes]\n  commit the staged changes, with a message from -m or from the commit-message agent; -y skips the review of an agent message\n",
-    "status" =>
-      "usage: vf status\n  show the branch model of the flow, with each branch's type, parent, base and worktree\n",
-    "log" => "usage: vf log\n  show the commits that the topic has and its base does not\n",
-    "tag" =>
-      "usage: vf tag --check\n  check the release tags of the umbrella; creating tags is not built yet\n",
-    "test" =>
-      "usage: vf test\n  run the check and test recipes of the justfile, and report pass or fail for each\n",
-    "promote" => "usage: vf promote\n  promote a change to the next long-running branch\n",
-    "delete" =>
-      "usage: vf delete TOPIC [-f]\n  delete a topic branch and its worktree; -f abandons it\n",
-    "rename" =>
-      "usage: vf rename TOPIC NEW-NAME\n  rename a topic branch and move its worktree\n",
-    "worktree" =>
-      "usage: vf worktree\n  list the worktrees and the branch each has checked out\n",
-    "debug event" =>
-      "usage: vf debug event --data <json-object>\n  record a debug event, given as a JSON object\n",
-    "completion" => "usage: vf completion <bash|zsh|fish>\n  print the shell completion script\n",
-    "policy" =>
-      "usage: vf policy list | get <key>\n  list and get the resolved policy (set, add and unset are not built yet)\n",
-    "policy list" => "usage: vf policy list\n  list the resolved policy\n",
-    "policy get" => "usage: vf policy get <key>\n  get one value of the resolved policy\n",
-    "policy set" => "usage: vf policy set <key> <value>\n  set a policy value (not built yet)\n",
-    "policy add" => "usage: vf policy add <key> <value>\n  add a policy value (not built yet)\n",
-    "policy unset" => "usage: vf policy unset <key>\n  unset a policy value (not built yet)\n",
-    "git" =>
-      "usage: vf git <args>...\n  run git through vf, and record the call; push is not available yet\n",
-    "flush" =>
-      "usage: vf flush [--background] [--retry-now]\n  deliver the queued events to the delivery sinks; --background is the kick's form, --retry-now clears the breakers\n",
-    "integrate" =>
-      "usage: vf integrate\n  open the review request of the topic branch on the forge, read its approval, and on approval merge the topic into its base, push the base and clean up the topic; the changelog is not built yet\n",
-    "publish" =>
-      "usage: vf publish TAG\n  upload the files of dist/ to the forge release of TAG\n"
-  }
-
-  @usages Map.merge(@built_usages, @refused_usages)
 
   @doc """
   Runs `vf` with the arguments `argv` in the directory `cwd` and the environment `env`.
@@ -377,11 +308,11 @@ defmodule Vf.Main do
   # The OS picks between the XDG and the LOCALAPPDATA inputs, as Vf.Spool does.
   defp os, do: if(match?({:win32, _}, :os.type()), do: :windows, else: :unix)
 
-  # The usage of a command, when `-h` or `--help` follows its name. An unknown name has no usage, so it
+  # The help of a command, when `-h` or `--help` follows its name. An unknown name has no help, so it
   # falls through to dispatch, which names it as unknown.
   defp usage([_command | args] = argv) do
     if Enum.any?(args, &(&1 in @help_flags)),
-      do: Map.fetch(@usages, usage_name(argv)),
+      do: Vf.Help.usage(usage_name(argv)),
       else: :error
   end
 

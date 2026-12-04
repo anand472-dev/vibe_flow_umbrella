@@ -97,12 +97,10 @@ defmodule Vf.MainFlushTest do
     cwd = Path.join(scratch, "elsewhere")
     File.mkdir_p!(cwd)
 
-    purpose =
-      "  deliver the queued events to the delivery sinks; --background is the kick's form, " <>
-        "--retry-now clears the breakers\n"
-
     assert {0, out, ""} = Main.run(["flush", "-h"], cwd, env)
-    assert out == @usage <> purpose
+    assert String.starts_with?(out, @usage <> "\n")
+    assert out =~ "\nOptions:\n  --background  run as the background kick does"
+    assert out =~ "  --retry-now   clear the skipped sinks before the pass\n"
     assert {0, ^out, ""} = Main.run(["flush", "--help"], cwd, env)
     refute File.exists?(state)
   end
