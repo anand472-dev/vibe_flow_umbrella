@@ -84,8 +84,8 @@ defmodule Vf.Flow.TestRepo do
 
   @doc """
   Returns the context of an action run in `dir` with `argv`. The options are `:backend` (the wrapper
-  by default), `:fail` (the rule of `Vf.Flow.FaultyBackend`, kept in the handle's environment) and
-  `:policy` (the values).
+  by default), `:fail` (the rule of `Vf.Flow.FaultyBackend`, kept in the handle's environment),
+  `:policy` (the values) and `:env` (the environment of the run, empty by default).
   """
   @spec cx(Path.t(), [String.t()], keyword()) :: Cx.t()
   def cx(dir, argv, opts \\ []) do
@@ -102,7 +102,7 @@ defmodule Vf.Flow.TestRepo do
       repo: repo,
       policy: policy(Keyword.get(opts, :policy, %{})),
       actor: %Actor{kind: :unknown},
-      env: %{},
+      env: Keyword.get(opts, :env, %{}),
       argv: argv
     }
   end

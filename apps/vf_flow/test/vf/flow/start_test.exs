@@ -246,6 +246,82 @@ defmodule Vf.Flow.StartTest do
     end
   end
 
+  describe "the VF_CD file" do
+    test "with VF_CD set, the file holds the new worktree's path, with no newline, and the start succeeds",
+         %{scratch: scratch} do
+      dir = TestRepo.rich(TestRepo.fresh(scratch, "cd-set"))
+      cd = empty_file(scratch, "cd")
+
+      assert %{code: 0} =
+               TestRepo.run(Start, ["start", "feature/cd-set"], dir, env: %{"VF_CD" => cd})
+
+      assert File.read!(cd) == Path.join(dir, ".wt/feature/cd-set")
+      assert File.dir?(File.read!(cd))
+    end
+
+    test "with VF_CD unset, the start writes no file", %{scratch: scratch} do
+      dir = TestRepo.rich(TestRepo.fresh(scratch, "cd-unset"))
+
+      assert %{code: 0} = TestRepo.run(Start, ["start", "feature/cd-unset"], dir)
+
+      assert File.dir?(Path.join(dir, ".wt/feature/cd-unset"))
+      assert File.ls!(scratch) == ["cd-unset"]
+    end
+
+    test "with VF_CD empty, it is read as unset, and the start succeeds", %{scratch: scratch} do
+      dir = TestRepo.rich(TestRepo.fresh(scratch, "cd-empty"))
+
+      assert %{code: 0} =
+               TestRepo.run(Start, ["start", "feature/cd-empty"], dir, env: %{"VF_CD" => ""})
+
+      assert File.dir?(Path.join(dir, ".wt/feature/cd-empty"))
+    end
+
+    test "a refused start writes nothing to the file", %{scratch: scratch} do
+      dir = TestRepo.rich(TestRepo.fresh(scratch, "cd-refused"))
+      cd = empty_file(scratch, "cd")
+
+      assert %{code: 2, err: err} =
+               TestRepo.run(Start, ["start", "feature/x-y"], dir, env: %{"VF_CD" => cd})
+
+      assert err =~ "branch feature/x-y already exists"
+      assert File.read!(cd) == ""
+    end
+
+    test "a start that fails after its worktree is added writes nothing, and undoes the start", %{
+      scratch: scratch
+    } do
+      dir = TestRepo.rich(TestRepo.fresh(scratch, "cd-failed"))
+      cd = empty_file(scratch, "cd")
+      File.write!(Path.join(dir, "README.md"), "changed\n")
+
+      cx =
+        TestRepo.cx(dir, ["start", "feature/cd-failed", "--carry"],
+          env: %{"VF_CD" => cd},
+          fail: FaultRules.run_status(["apply"]),
+          backend: FaultyBackend
+        )
+
+      assert {:error, {:failed, message}} = TestRepo.act(Start, cx)
+      assert message =~ "apply --index failed"
+      assert File.read!(cd) == ""
+      assert_clean_start(dir, "feature/cd-failed")
+    end
+
+    test "a file that cannot be written undoes the start, and the error names the write", %{
+      scratch: scratch
+    } do
+      dir = TestRepo.rich(TestRepo.fresh(scratch, "cd-nowrite"))
+      cd = Path.join([scratch, "missing", "cd"])
+
+      assert %{code: 2, err: err} =
+               TestRepo.run(Start, ["start", "feature/cd-nowrite"], dir, env: %{"VF_CD" => cd})
+
+      assert err =~ "could not write the worktree path"
+      assert_clean_start(dir, "feature/cd-nowrite")
+    end
+  end
+
   describe "arguments and state" do
     test "start with no reference, or with extra words, is a usage error", %{scratch: scratch} do
       dir = TestRepo.rich(TestRepo.fresh(scratch, "args"))
@@ -268,6 +344,12 @@ defmodule Vf.Flow.StartTest do
   end
 
   defp topic(dir, branch), do: TopicType.for_branch(TestRepo.model(dir).types, branch)
+
+  defp empty_file(scratch, name) do
+    path = Path.join(scratch, name)
+    File.write!(path, "")
+    path
+  end
 
   defp assert_clean_start(dir, branch) do
     assert TestRepo.tip(dir, branch) == nil
