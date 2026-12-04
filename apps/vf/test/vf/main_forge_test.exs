@@ -196,6 +196,55 @@ defmodule Vf.MainForgeTest do
       refute out =~ @token
     end
 
+    test "a tag with no release is created, and the files are uploaded to it", %{
+      root: root,
+      env: env,
+      fake: fake
+    } do
+      dist!(root)
+      forge_release!(root)
+
+      assert %{code: 0, out: out} = run(["publish", "v9"], root, env)
+      assert out == "published 2 file(s) to v9: a.tar, b.tar\n"
+      creates = for {"POST", url} <- Fake.requests(fake), String.ends_with?(url, "/releases"), do: url
+      assert length(creates) == 1
+      assert Fake.assets(fake, "v9") == ["a.tar", "b.tar"]
+    end
+
+    test "a create the forge refuses is publish-failed, with exit 1 and the forge's message", %{
+      root: root,
+      env: env,
+      fake: fake
+    } do
+      dist!(root)
+      forge_release!(root)
+
+      Application.put_env(:vf_repo, :forge_http, fn method, url, opts ->
+        if method == :post and String.ends_with?(url, "/releases"),
+          do: {:ok, 422, "Validation Failed"},
+          else: Fake.handle(fake, method, url, opts)
+      end)
+
+      assert %{code: 1, out: out} = run(["publish", "v9"], root, env)
+
+      assert out ==
+               "vf publish: publish-failed: release v9: the forge refused a release for v9: it may already exist\n"
+
+      assert Fake.assets(fake, "v9") == []
+    end
+
+    test "a missing dist/ is refused with exit 2, and no release is created", %{
+      root: root,
+      env: env,
+      fake: fake
+    } do
+      forge_release!(root)
+
+      assert %{code: 2, err: err} = run(["publish", "v9"], root, env)
+      assert err == "vf publish: dist/ has no files to upload\n"
+      assert Fake.requests(fake) == []
+    end
+
     test "a missing tag argument is a usage error", %{root: root, env: env} do
       forge_release!(root)
 

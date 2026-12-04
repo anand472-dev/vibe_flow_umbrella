@@ -237,7 +237,7 @@ end
 
 `protected_branches/1` is optional. It is planned for a later version.
 
-`release_by_tag/2` returns the release reference of the release that exists for a tag. The publish recipe creates that release, and vf uses this callback to find it before it uploads assets (D-release-by-tag).
+`release_by_tag/2` returns the release reference of the release that exists for a tag. vf uses this callback to find it before it uploads assets, and creates the release with `create_release/3` when none exists (§6.3, D-forge-target).
 
 `create_pr/4` opens a review request from a topic branch into its integration target, and returns a reference. `pr_state/2` reports the review state of that reference. The integrate action refuses unless the state is `:approved` (D-pr-approval). The forge never merges: vf integrates locally (D-integrate-local).
 
@@ -388,12 +388,13 @@ An empty recipe key never runs. A key that names a recipe the justfile does not 
 
 - **npm**: the publish phase runs `just.publish_recipe` (default `publish`). The recipe performs the registry publish. vf does not call npm.
 - **hex**: the same, and the recipe performs `mix hex.publish`.
-- **forge**: the publish recipe runs first, in the clean publish checkout. It creates the forge release for the tag, and it creates the files in the checkout's `dist/` directory. Then, still inside the checkout and before it is removed, vf does three things:
+- **forge**: the publish recipe runs first, in the clean publish checkout, and it creates the files in the checkout's `dist/` directory. Then, still inside the checkout and before it is removed, vf does four things:
   1. calls `release_by_tag` with the tag, to get the release reference;
-  2. calls `upload_asset` for each file in `dist/`, under its own file name;
-  3. uploads nothing when `dist/` is missing or empty.
+  2. when no release exists for the tag, calls `create_release` with the tag and the notes `vf release <tag>`. Creating the missing release is the publish step's job, and vf does it through the Forge behaviour (§5.1). A release that exists is reused;
+  3. calls `upload_asset` for each file in `dist/`, under its own file name;
+  4. uploads nothing, and creates nothing, when `dist/` is missing or empty. That refusal comes before any forge call.
 
-  vf never calls `create_release` on this path. The release object belongs to the recipe. The upload is vf's, through the Forge behaviour (§5.1). A failed upload fails the publish step loudly with `publish-failed`. It is never reduced to a warning.
+  A failed upload, or a create the forge refuses, fails the publish step loudly with `publish-failed`. It is never reduced to a warning.
 
 The target is not a behaviour: npm and hex are one recipe run, and forge is the forge behaviour, so there are no new callbacks (R6).
 
@@ -777,7 +778,7 @@ Decisions made in this document. Each is dated 2026-12-02.
 | D-mutation | `mutation` is an atom, `rule` is a string, `step` is an atom, and `error` is `{tag, message}`. | These types are used in callbacks, and their shapes are needed to implement them. |
 | D-cx | the context's `repo` and `policy` are opaque terms. | The repository and policy types are owned by their apps. |
 | D-release-by-tag | the Forge behaviour gains `release_by_tag/2`, which finds the release a recipe created for a tag. | Decided 2026-12-02. |
-| D-forge-target | for `release.type` forge, the publish recipe runs first and creates the release and the `dist/` files. vf then uploads the `dist/` files from the checkout, before it is removed. | Decided 2026-12-02. |
+| D-forge-target | for `release.type` forge, the publish recipe runs first and makes the `dist/` files. vf then creates the release of the tag when none exists, with the notes `vf release <tag>`, and uploads the `dist/` files from the checkout, before it is removed. | Decided 2026-12-02. Changed 2026-12-04 by the owner: vf creates a missing release. |
 | D-owner | `vf_release` runs the release phases and the forge upload. | Decided 2026-12-02. |
 | D-stubs | the forge adapters, the commit-agent adapters and the transporter's live adapter are stubs in this build. | Decided 2026-12-02. |
 | D-sinks | the sink kinds are `otlp` and `transporter`. There is no generic file kind. | Decided 2026-12-02. |
