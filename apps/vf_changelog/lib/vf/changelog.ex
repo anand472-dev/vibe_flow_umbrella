@@ -19,7 +19,7 @@ defmodule Vf.Changelog do
 
   A missing file is created with a `# Changelog` title and an empty `## Unreleased`
   section. A file without that section gets it after its title. Every other line of
-  the file is kept byte for byte.
+  the file is kept byte for byte. `unreleased_entries/1` reads those bullets back.
   """
 
   alias Vf.Changelog.Entry
@@ -28,6 +28,7 @@ defmodule Vf.Changelog do
 
   @ranks %{patch: 0, minor: 1, major: 2}
   @skeleton "# Changelog\n\n## Unreleased\n"
+  @bullet ~r/^- (\w+): (.+) \((\w+), PR #(\d+)\)$/
 
   @doc """
   Returns the bump of an entry: its recorded bump, or the default bump of its topic.
@@ -87,6 +88,31 @@ defmodule Vf.Changelog do
 
     with {:ok, content} <- read(path) do
       File.write(path, insert(content, bullet))
+    end
+  end
+
+  @doc """
+  Reads the entries under `## Unreleased` in the changelog file at `path`, in file order.
+  Each bullet is read back in the form that `format/1` writes, and its fields are checked by
+  `Entry.new/1`. Lines that are not bullets are skipped. Returns `{:error, posix}` when the file
+  cannot be read, and `{:error, reason}` for the first bullet that does not parse: the reason of
+  `Entry.new/1`, or `:invalid_entry` for a bullet of another form.
+  """
+  @spec unreleased_entries(Path.t()) ::
+          {:ok, [Entry.t()]} | {:error, File.posix() | Entry.reason() | :invalid_entry}
+  def unreleased_entries(path) do
+    with {:ok, content} <- File.read(path) do
+      bullets =
+        content
+        |> String.split("\n")
+        |> unreleased_section()
+        |> Enum.filter(&String.starts_with?(&1, "- "))
+        |> Enum.map(&parse_bullet/1)
+
+      case Enum.find(bullets, &match?({:error, _}, &1)) do
+        nil -> {:ok, Enum.map(bullets, fn {:ok, entry} -> entry end)}
+        error -> error
+      end
     end
   end
 
@@ -151,6 +177,29 @@ defmodule Vf.Changelog do
     case section |> Enum.reverse() |> Enum.find_index(&(String.trim(&1) != "")) do
       nil -> nil
       from_end -> length(section) - from_end - 1
+    end
+  end
+
+  # The lines of the `## Unreleased` section, or none when the file has no such section.
+  defp unreleased_section(lines) do
+    case Enum.find_index(lines, &unreleased?/1) do
+      nil -> []
+      heading -> lines |> Enum.drop(heading + 1) |> Enum.take_while(&(not section_end?(&1)))
+    end
+  end
+
+  defp parse_bullet(line) do
+    case Regex.run(@bullet, String.trim_trailing(line), capture: :all_but_first) do
+      [bump, summary, topic, pr] ->
+        Entry.new(%{
+          bump: Entry.lookup(bump),
+          summary: summary,
+          topic: Entry.lookup(topic),
+          pr: String.to_integer(pr)
+        })
+
+      nil ->
+        {:error, :invalid_entry}
     end
   end
 
