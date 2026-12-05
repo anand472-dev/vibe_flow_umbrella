@@ -46,7 +46,8 @@ defmodule Vf.InterfaceTest do
       rebase_start: 2,
       rebase_continue: 1,
       rebase_abort: 1,
-      merge_ff: 2
+      merge_ff: 2,
+      tag_create: 3
     ],
     Vf.Forge => [
       flavour: 1,

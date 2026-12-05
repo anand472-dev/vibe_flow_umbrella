@@ -4,6 +4,7 @@ Each change writes its entry in its own PR, before merge. The release version is
 
 ## Unreleased
 
+- minor: `vf tag` with no argument creates the release tags. It runs the four checks of `vf tag --check` first, and a failed check prints its FAIL lines, creates nothing and exits 1. When every check passes, each app gets an annotated `<app>-v<version>` tag on HEAD, with the message `<app> <version>`, and a tag that exists is kept; each app prints `created` or `exists`. Nothing is pushed. `Vf.Git.Backend` gains `tag_create/3`, implemented by `Vf.Git.Wrapper` and refused by `Vf.Git.CLI`.
 - minor: the default of `forge.transport` is `wrapper`, not `cli`. `vf publish` and `vf integrate` always use the api transport, and no `forge.transport` value changes them: a `forge.transport.publish` or `forge.transport.integrate` key is refused as an unknown key, with exit 2 from the policy load. The git-level forge calls keep their transport resolution, so on the default they run on the wrapper.
 - patch: `design/` has one document per app, written to the template in `docs/design-template.md` and checked against the code. The citations of decision numbers that have no record are removed from the code and the documents, and the rules they stated are kept in each app's document.
 - patch: the old doc path is removed: the `docs` alias in `mix.exs`, `scripts/docs_app.sh`, and the `/doc/` ignore. `just sdk` is the only way to build the API docs.

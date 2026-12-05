@@ -59,7 +59,8 @@ defmodule Vf.Git.CLITest do
       CLI.fetch(handle, "origin"),
       CLI.rebase_start(handle, "HEAD"),
       CLI.rebase_continue(handle),
-      CLI.rebase_abort(handle)
+      CLI.rebase_abort(handle),
+      CLI.tag_create(handle, "vf_cli-v0.1.0", "vf_cli 0.1.0")
     ]
 
     for result <- results do
