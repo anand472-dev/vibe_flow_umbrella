@@ -16,7 +16,7 @@ defmodule Vf.Main do
       standard error. A test captures them with `ExUnit.CaptureIO`. `main/1` adds nothing to that output.
 
   `doctor` is `Vf.CLI.Doctor`. `help` (also `--help` and `-h`) and `version` are answered here.
-  `policy set`, `policy add` and `policy unset` are refused as not built yet, through `Vf.CLI.Policy`,
+  `policy set`, `policy add` and `policy unset` write the user policy file, through `Vf.CLI.Policy.Write`,
   without the pipeline. `vf tag` with anything other than `--check` is refused the same way, through
   `Vf.CLI.Tag.refuse/1`. `push` and `finish` are refused by design, as "not available yet" (ADR-E11), and
   they open no spool and touch no git. `vf git push` is refused the same way, before the pipeline, by
@@ -73,7 +73,7 @@ defmodule Vf.Main do
     "flush" => "deliver the queued events to the delivery sinks",
     "shell-init" => "print a shell function that moves the shell into new worktrees",
     "completion" => "print the shell completion script",
-    "policy" => "list and get the resolved policy (set, add and unset are not built yet)",
+    "policy" => "list, get, set, add and unset the policy",
     "tag" => "check the release tags with --check (creating tags is not built yet)",
     "git" => "run git through vf",
     "push" => "push a branch",
@@ -146,6 +146,9 @@ defmodule Vf.Main do
 
   defp dispatch(["policy", "get" | _] = argv, cwd, env),
     do: run_pipeline(Policy.Get, argv, cwd, env)
+
+  defp dispatch(["policy", verb | _] = argv, cwd, env) when verb in ~w(set add unset),
+    do: Policy.Write.run(argv, cwd, env)
 
   defp dispatch(["policy" | _] = argv, _cwd, _env), do: Policy.refuse(argv)
 

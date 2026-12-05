@@ -124,18 +124,12 @@ defmodule Vf.CLI.PolicyTest do
     refute_received {:batch, _batch}
   end
 
-  test "set, add and unset are refused as not built yet, with exit 2, and nothing is recorded" do
-    for verb <- ~w(set add unset) do
-      assert Policy.refuse(["policy", verb, "commit.max_lines", "5"]) ==
-               {2, "", "vf policy: #{verb}: not built yet\n"}
-    end
-
-    refute_received {:batch, _batch}
-  end
-
   test "a bare policy, or a verb that is not known, is a usage error with exit 2" do
     for argv <- [["policy"], ["policy", "frobnicate"]] do
-      assert Policy.refuse(argv) == {2, "", "vf policy: usage: list | get KEY\n"}, inspect(argv)
+      assert Policy.refuse(argv) ==
+               {2, "",
+                "vf policy: usage: list | get KEY | set KEY VALUE | add KEY VALUE | unset KEY\n"},
+             inspect(argv)
     end
   end
 
