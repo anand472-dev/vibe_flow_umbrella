@@ -83,4 +83,16 @@ defmodule Vf.Changelog.EntryTest do
       end
     end
   end
+
+  describe "lookup/1" do
+    test "returns the bump or the topic with that name, as its atom" do
+      assert Entry.lookup("minor") == :minor
+      assert Entry.lookup("nfr") == :nfr
+    end
+
+    test "returns any other name as it is" do
+      assert Entry.lookup("Minor") == "Minor"
+      assert Entry.lookup("no_such_topic_name") == "no_such_topic_name"
+    end
+  end
 end

@@ -6,8 +6,8 @@ defmodule Vf.CLI.Commands do
   """
 
   @names ~w(add clone commit completion debug delete doctor finish flush git help init integrate
-            log overview policy promote publish push rebase rename shell-init start status sync
-            tag test unstage update version worktree)
+            log overview policy promote publish push rebase release rename shell-init start
+            status sync tag test unstage update version worktree)
 
   @doc "Returns every subcommand name, sorted."
   @spec names() :: [String.t()]

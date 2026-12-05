@@ -1,6 +1,6 @@
 # Changelog
 
-Each change writes its entry in its own PR, before merge. The release version is computed by `vf_changelog`, which is built as a library but not called by any command yet, so entries are written by hand until a command calls it.
+Each change writes its entry in its own PR, before merge. The release version is computed by `vf_changelog`, which `vf release next` calls to print it. No command writes an entry yet, so entries are written by hand until one does.
 
 ## Unreleased
 
@@ -49,3 +49,4 @@ Each change writes its entry in its own PR, before merge. The release version is
 - minor: the GitHub forge adapter (`Vf.Forge.GitHub`) is built on the api transport, replacing its stub, and `vf integrate` (the topic's review request and its approval, after a passing gate on HEAD) and `vf publish TAG` (the upload of `dist/` to the release of TAG) run as pipeline actions through the forge registry. `vf_release` is added for publish, and `vf_flow` gains `Vf.Flow.Integrate`; the local integration, push and cleanup of integrate are not built yet.
 - minor: the policy files are read under the vf name too: `vf.json` in the user config directory, and `.vf.json` or `.config/vf.json` in the repository. vf still writes the vibeflow names, and more than one policy file among these names is a precondition error, as before. The two exceptions to the naming rule are recorded in `design/DECISIONS.md` (ADR-E12).
 - patch: `scripts/install_vf.sh` copies the built binary to the folder of the `vf` command on PATH, or to `~/.local/bin` when none is on PATH; a directory argument still overrides it.
+- minor: `vf release next` prints the bump and the next version: the highest bump among the entries under Unreleased, applied to the version of the root `mix.exs`. It reads `CHANGELOG.md` and writes nothing. A changelog that is missing, or an entry that does not parse, exits 2 with the reason.
