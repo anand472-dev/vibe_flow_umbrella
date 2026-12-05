@@ -566,14 +566,21 @@ defmodule Vf.MainPipelineTest do
       assert recorded(env) == []
     end
 
-    test "set, add and unset are refused as not built yet, and nothing is opened or recorded", %{
+    test "set, add and unset write the user file, and nothing is opened or recorded", %{
       repo: repo,
       env: env
     } do
-      for verb <- ~w(set add unset) do
-        assert Main.run(["policy", verb, "commit.max_lines", "5"], repo, env) ==
-                 {2, "", "vf policy: #{verb}: not built yet\n"}
-      end
+      TestRepo.git!(repo, ["config", "--local", "vf.namespace", "vf"])
+
+      assert Main.run(["policy", "set", "commit.max_lines", "5000"], repo, env) == {0, "", ""}
+
+      assert %{code: 0, out: "5000 (user)\n", err: ""} =
+               vf(["policy", "get", "commit.max_lines"], repo, env)
+
+      assert Main.run(["policy", "add", "commit.size_exclude", ".lock$"], repo, env) ==
+               {0, "", ""}
+
+      assert Main.run(["policy", "unset", "commit.max_lines"], repo, env) == {0, "", ""}
 
       refute File.exists?(spool_dir(env))
     end

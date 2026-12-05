@@ -88,16 +88,24 @@ defmodule Vf.MainTest do
   end
 
   describe "policy set, add and unset" do
-    test "are refused as not built yet, with exit 2, through the entry and not the pipeline" do
-      for verb <- ~w(set add unset) do
-        assert Main.run(["policy", verb, "commit.max_lines", "5"], cwd(), @env) ==
-                 {2, "", "vf policy: #{verb}: not built yet\n"}
+    test "are routed to the writer, through the entry and not the pipeline: an unknown key is exit 2" do
+      for argv <- [
+            ["set", "commit.bogus", "5"],
+            ["add", "commit.bogus", "5"],
+            ["unset", "commit.bogus"]
+          ] do
+        verb = hd(argv)
+
+        assert Main.run(["policy" | argv], cwd(), @env) ==
+                 {2, "", "vf policy #{verb}: unknown key commit.bogus\n"}
       end
     end
 
     test "a bare policy, or a verb that is not known, is a usage error with exit 2" do
+      usage = "vf policy: usage: list | get KEY | set KEY VALUE | add KEY VALUE | unset KEY\n"
+
       for argv <- [["policy"], ["policy", "frobnicate"]] do
-        assert Main.run(argv, cwd(), @env) == {2, "", "vf policy: usage: list | get KEY\n"}
+        assert Main.run(argv, cwd(), @env) == {2, "", usage}
       end
     end
   end
