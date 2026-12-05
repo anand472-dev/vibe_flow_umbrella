@@ -277,6 +277,31 @@ defmodule Vf.Git.WrapperTest do
     end
   end
 
+  describe "tags" do
+    test "tag_create makes an annotated tag on HEAD, with the message as its subject" do
+      root = TestRepo.new()
+      head = TestRepo.git!(root, ["rev-parse", "HEAD"])
+
+      assert :ok = Wrapper.tag_create(h(root), "vf_cli-v0.1.0", "vf_cli 0.1.0")
+
+      assert TestRepo.git!(root, ["cat-file", "-t", "refs/tags/vf_cli-v0.1.0"]) |> String.trim() == "tag"
+      assert TestRepo.git!(root, ["rev-parse", "vf_cli-v0.1.0^{commit}"]) == head
+
+      assert TestRepo.git!(root, ["tag", "--list", "--format=%(contents:subject)", "vf_cli-v0.1.0"])
+             |> String.trim() == "vf_cli 0.1.0"
+    end
+
+    test "a tag that exists is git's error, and the tag does not move" do
+      root = TestRepo.new()
+      assert :ok = Wrapper.tag_create(h(root), "v1", "first")
+      first = TestRepo.git!(root, ["rev-parse", "v1^{commit}"])
+      add_commit(root, "second")
+
+      assert {:error, {:failed, _code, _output}} = Wrapper.tag_create(h(root), "v1", "second")
+      assert TestRepo.git!(root, ["rev-parse", "v1^{commit}"]) == first
+    end
+  end
+
   describe "the environment's PATH finds git (DR-I4)" do
     test "with a PATH that holds git, the calls run through it" do
       root = TestRepo.new()

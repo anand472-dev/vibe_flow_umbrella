@@ -232,20 +232,20 @@ defmodule Vf.Help do
         # show the branch model, to find the recorded base of the topic
     """,
     "tag" => """
-    usage: vf tag --check
+    usage: vf tag [--check]
 
-    Checks the umbrella's versions, the versions that its path dependencies name, mix.lock and its release tags, and prints one PASS or FAIL line for each check. A tag is <app>-v<version>, and it must name the version that its app had at the tagged commit. It changes nothing, and a failed check exits 1.
+    Checks the umbrella's versions, the versions that its path dependencies name, mix.lock and its release tags, and prints one PASS or FAIL line for each check. With no argument, it runs the same checks and then creates the release tags: one annotated tag <app>-v<version> on HEAD for each app, with the message "<app> <version>". A tag that exists is kept, and each app prints created or exists. A failed check prints its FAIL lines, creates no tag and exits 1. Nothing is pushed.
 
     Options:
-      --check  run the checks
+      --check  run the checks, and create nothing
 
     Examples:
       $ vf tag --check
         # check the versions, the dependencies, mix.lock and the release tags
-      $ vf tag vf-v0.5.0
-        # refused: creating a tag is not built yet
+      $ vf tag
+        # check, then create the release tags that are missing
 
-    Not built yet: creating tags. Any form of vf tag other than --check is refused with exit 2 and changes nothing.
+    Any other argument is refused with exit 2 and changes nothing.
     """,
     "test" => """
     usage: vf test
