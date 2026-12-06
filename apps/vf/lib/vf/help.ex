@@ -341,17 +341,17 @@ defmodule Vf.Help do
         # print the completion script for zsh
     """,
     "policy" => """
-    usage: vf policy list | get <key>
+    usage: vf policy list | get <key> | set <key> <value> | add <key> <value> | unset <key>
 
-    Reads the resolved policy: list prints every key with its effective value, and get prints one key's value. Each value comes from the last layer that sets it, and get names that layer. Both only read.
+    Reads and writes the resolved policy. list prints every key with its effective value, and get prints one key's value, with the layer that sets it; both only read. set, add and unset change the user policy file, one key at a time.
 
     Examples:
       $ vf policy list
         # print every key and its effective value
       $ vf policy get commit.max_lines
         # print one value, and the layer that sets it
-
-    Not built yet: vf policy set, add and unset. Each is refused with exit 2 and changes nothing.
+      $ vf policy set commit.max_lines 5000
+        # set the line limit in the user policy file
     """,
     "policy list" => """
     usage: vf policy list
@@ -378,41 +378,35 @@ defmodule Vf.Help do
     "policy set" => """
     usage: vf policy set <key> <value>
 
-    Sets the value of one policy key. Its usage is listed here so that the form is known.
+    Sets the value of one policy key in the user policy file of the user config directory, under the namespace of this repository. The file is vibeflow.json, or vf.json when only that name exists; it is refused when both exist. The key and the value are checked first: an unknown key, or a value that the key rejects, exits 2 and changes nothing. A list key takes a JSON array, such as ["a", "b"]. The repository needs a namespace (vf init --namespace NAME).
 
     Examples:
       $ vf policy set commit.max_lines 5000
-        # refused: not built yet
-      $ vf policy get commit.max_lines
-        # read the key back, which is built
-
-    Not built yet: vf refuses the form with exit 2, before any file is read or written.
+        # set the line limit of a commit in the user file
+      $ vf policy set commit.message.style conventional
+        # set the message style, for every repository of this namespace
     """,
     "policy add" => """
     usage: vf policy add <key> <value>
 
-    Adds a value to one policy key, such as a pattern of a list key. Its usage is listed here so that the form is known.
+    Appends one element to a list key in the user policy file, such as a pattern of commit.size_exclude. The list starts from the value that the user file holds, or from the default when the file holds none. A value that the list already holds changes nothing, and exits 0. A key that is not a list key exits 2.
 
     Examples:
       $ vf policy add commit.size_exclude '.lock$'
-        # refused: not built yet
+        # add a pattern to the list of excluded files
       $ vf policy list
         # see the values that the keys have now
-
-    Not built yet: vf refuses the form with exit 2, before any file is read or written.
     """,
     "policy unset" => """
     usage: vf policy unset <key>
 
-    Removes the value of one policy key. Its usage is listed here so that the form is known.
+    Removes one key from the user policy file, so that the key takes its value from the next layer. A key that the user file does not set is not an error: it exits 0 and says so.
 
     Examples:
       $ vf policy unset commit.max_lines
-        # refused: not built yet
+        # remove the line limit from the user file
       $ vf policy get commit.max_lines
-        # read the key, which is built
-
-    Not built yet: vf refuses the form with exit 2, before any file is read or written.
+        # read the key back, and the layer that now sets it
     """,
     "git" => """
     usage: vf git <args>...

@@ -71,6 +71,8 @@ Records of the Elixir build's decisions. This file holds ADR-E01, E02, E09, E11,
 
 **Exception (2026-12-04): policy file names.** The policy files keep the vibeflow names for writing: `vibeflow.json` in the user config directory, and `.vibeflow.json` or `.config/vibeflow.json` in the repository. vf also reads the vf names, `vf.json`, `.vf.json` and `.config/vf.json`, because users already have files under the vibeflow names, and a user who renames a file to the vf name must still be read.
 
+**Amended (2026-12-05): the writer.** `vf policy set`, `add` and `unset` write whichever one of the two user file names exists, `vibeflow.json` or `vf.json`, and create `vibeflow.json` when neither exists. When both exist they refuse with exit 2 and write nothing, as the reader refuses them. The reader still reads both names. The rest of this record stands.
+
 **Exception (2026-12-04): git notes ref.** The git notes ref `refs/notes/vibeflow` is kept, not renamed, because renaming it would make the existing attestations unreadable.
 
 ## ADR-E16: only the app that owns `Vf.Application` is a supervised OTP application
