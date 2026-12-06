@@ -100,14 +100,13 @@ The CLI is a short-lived process. There is no delivery daemon in this build. The
 ```
 Vf.Application                     (the OTP application of vf, started by Vf.Main.main/1 for every invocation)
 └── Vf.Run.Supervisor              (one_for_one, max_restarts: 0)
-    ├── Vf.Interrupt               GenServer: the interrupt count and the cleanups of the run
     ├── Vf.Telemetry.Collector     GenServer: keeps the events it is given; nothing in this build records into it
     └── Vf.Exec.Supervisor         Task.Supervisor: one task for each operating-system process that Vf.Exec runs
 ```
 
 - `max_restarts: 0`: a crash inside a run is a failed run. The run's exit code is decided by `Vf.Main`, never by a restart. A restart would replay a recorded side effect.
-- `Vf.Interrupt` counts the interrupts of a run. The first returns `:interrupted`. The second runs the cleanups that the run registered (the spool close, in `Vf.Main`) and halts the VM with status 130. The pipeline reads the count before and after act (§6). No production code calls `Vf.Interrupt.interrupt/1`, so a signal does not reach a run in this build. The count stays at zero outside the tests.
-- `Vf.Exec` is the one place that starts a git, recipe or agent process. Each call has a timeout (`:timeout`, 30 seconds by default), and a process that passes it is killed with SIGKILL. `Vf.Exec` does not read `Vf.Interrupt`, so an interrupt does not stop a process that `Vf.Exec` runs.
+- The run has no interrupt flag. The pipeline reads an interrupt count (`:interrupts`, §6), which the entry does not supply, so it is zero for every run. A Ctrl-C ends the VM without closing the spool, so the writer lock can stay behind (§9).
+- `Vf.Exec` is the one place that starts a git, recipe or agent process. Each call has a timeout (`:timeout`, 30 seconds by default), and a process that passes it is killed with SIGKILL. `Vf.Exec` reads no interrupt, so an interrupt does not stop a process that `Vf.Exec` runs.
 - The flush kick (`Vf.Delivery.Kick`) is the one process start outside `Vf.Exec`. It opens a port to `/bin/sh`, which runs `vf flush --background` under `nohup` and returns at once. The run does not wait for it, and it is not in the supervision tree.
 - Processes exist only for state, time or concurrency. Everything else is a function.
 
@@ -130,7 +129,7 @@ The flush kick never changes the exit code of the run that started it, because `
 ## 6. Data flow of a state-changing command
 
 1. `Vf.Main.run/3` dispatches argv. `help`, `version`, and `-h` or `--help` after a command name are answered without running anything. `push`, `finish`, `policy set`, `policy add`, `policy unset` and `tag` other than `--check` are refused with exit 2 before the pipeline, so no spool opens and nothing is recorded. An unknown command exits 2.
-2. `Vf.Main.run_pipeline/4` opens the writable spool for an action whose `mutation/0` is not nil. A spool that cannot be opened exits 75. The entry registers a cleanup with `Vf.Interrupt` that closes the spool, and passes the spool and the flush kick to the pipeline. A read-only action opens no spool.
+2. `Vf.Main.run_pipeline/4` opens the writable spool for an action whose `mutation/0` is not nil. A spool that cannot be opened exits 75. The entry closes the spool when the action ends, and passes the spool and the flush kick to the pipeline. A read-only action opens no spool.
 3. Step 1 of `Vf.Pipeline.run/3` (resolve): it discovers the repository when the action needs one (exit 2 when there is none), loads the policy with `Vf.Config.load/3` (defaults, user file, repository file, `.env`, the git config and the runtime variables), and mints the command event id (UUIDv7). The action never changes that id.
 4. Step 2 (preflight): the action's `preflight/1`. A refusal stops the run before any change, and nothing is recorded. Step 3 (reconcile slot): the `:reconcile` option, whose default is `:ok`.
 5. Before act: an interrupt count above zero exits 130 with nothing recorded.
@@ -139,7 +138,7 @@ The flush kick never changes the exit code of the run that started it, because `
 8. Step 6 (kick): after a successful write, `Vf.Delivery.flush_kick/1` starts `vf flush --background` when due work exists and no flush holds the lock (§4). The kick does not change the exit code.
 9. Step 7: the run exits with the code of act, of the interrupt, or of the failed record.
 
-The actor of a run is `unknown` unless the caller passes `:actor`. `Vf.Spool.detect/1` implements the actor rule (the `--actor` flag, then `VF_ACTOR`, then the terminal), but no run calls it in this build. The entry reads no `-C` option: the working directory is the process's current directory. `.env` is read by `Vf.Config` in step 1, and it is never written.
+The actor of a run is decided by `Vf.Spool.detect/1`, from the environment and whether stdin is a terminal: `VF_ACTOR`, then `CI`, then the terminal. The caller's `:actor` option replaces it. No `--actor` flag is read in this build. The entry reads no `-C` option: the working directory is the process's current directory. `.env` is read by `Vf.Config` in step 1, and it is never written.
 
 Read-only commands (an action whose `mutation/0` is nil) write nothing at step 5. `Vf.Pipeline.Record` returns `:skipped`, so the spool gets neither a trace event nor a command event, and step 6 does not run. The trace is built in memory and dropped. `design/vf_pipeline.md` states the owner rule of 2026-11-27 that every command is traced, read-only commands included. The code does not write the trace of a read-only command. A read-only action can still write state through its own code: `vf flush` writes the sink state and the sink files, and the flush lock when it runs in the background, all outside git (ADR-E18).
 
@@ -224,11 +223,11 @@ Each item is something the code does not build or refuses. Where a plan is recor
 - **Commit agents.** The agy, claude and codex agents, which are stubs. The pseudo-terminal mode (`needs_pty`) and stdin for an agent, which `Vf.Commit.Agent.Exec` refuses.
 - **Transporter.** The live transporter. `Vf.Transport.Exec` refuses every batch.
 - **Flush.** `Vf.Delivery.Flusher`, a supervised flush, is not built. The flush kick (§4) is the only background flush (ADR-E07, which the code cites and `design/DECISIONS.md` does not record).
-- **Signals.** A signal that reaches `Vf.Interrupt`. Nothing calls `Vf.Interrupt.interrupt/1` outside the tests.
+- **Signals.** No signal is handled. A Ctrl-C ends the VM at once, so the spool is not closed and its writer lock can stay behind.
 - **Telemetry export.** `Vf.Telemetry.Collector` keeps its events, and nothing records into it. No exporter is built.
 - **Tags, policy and push.** `vf tag` creates no tags (`--check` only). `vf policy set`, `add` and `unset` are refused. `vf push` and `vf finish` are refused by design (ADR-E11).
 - **Release bump.** The changelog entries and the bump rule are in `vf_changelog`, but no command calls it.
-- **Storage.** Actor detection (`Vf.Spool.detect/1`) is not called by any run. Also in §7.5: the attested cache writer, spool compaction, the reconcile state file, the sink file lock and Windows paths.
+- **Storage.** Also in §7.5: the attested cache writer, spool compaction, the reconcile state file, the sink file lock and Windows paths.
 - **Tests.** The hermetic `TestEnv`, the `FakeGit` double, and the end-to-end tests in `test/e2e/`, which does not exist.
 - **Packaging.** §8 is not covered.
 
@@ -243,4 +242,5 @@ These dated changes are kept for reference. Each one is described in the section
 - 2026-12-02: the pipeline's preflight and the integrate and publish steps were planned in the design of 2026-12-02. Those steps are not checked against the code in this document, so they are not stated here.
 - 2026-12-03: the app that defines `Vf.Application` is `vf` (ADR-E16). `vf_changelog` and `vf_test_mock` were added. `vf_semver` is not an app. `vf_ledger` depends on `vf_interface`, not `vf_git`. The forge implementations are in `vf_repo`, and the registry is `Vf.Forge.Registry`.
 - 2026-12-03: a process rule, which the code does not enforce: each change writes its changelog entry in its own pull request, before merge.
-- 2026-12-04: checked against the apps. The umbrella has 21 apps. §1 to §5 and §9 were corrected to the code. CI exists (`.github/workflows/ci.yml`), so the backlog item of 2026-12-03 is withdrawn. `Vf.Interrupt` is built but nothing raises it. GitHub is built over the api transport (ADR-E11).
+- 2026-12-04: checked against the apps. The umbrella has 21 apps. §1 to §5 and §9 were corrected to the code. CI exists (`.github/workflows/ci.yml`), so the backlog item of 2026-12-03 is withdrawn. The interrupt flag was built but nothing raised it. GitHub is built over the api transport (ADR-E11).
+- 2026-12-04: the interrupt flag is removed. The entry decides the actor with `Vf.Spool.detect/1`, and `vf doctor` says when the policy did not load. The apps that named `Vf.Git.Wrapper` call `Vf.Git.impl(:wrapper)`, and the forge's auth probe runs whenever a token is set.

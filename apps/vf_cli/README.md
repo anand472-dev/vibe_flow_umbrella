@@ -1,6 +1,6 @@
 # vf_cli
 
-The command modules behind `vf`, as a library. `vf doctor` checks the tools, the repository, the policy, the delivery and the forge, one line each; it changes nothing on disk and makes a network request only with `--probe`. `vf overview` shows the base and topic branches and the repository's branch, changes and upstream, read only. `vf shell-init` prints the shell function for bash, zsh or fish. The pipeline actions are `add`, `unstage`, `git`, `worktree`, `completion`, `debug event`, `policy list`, `policy get` and `tag --check`. The app starts no process. Version 0.1.0. Status: built.
+The command modules behind `vf`, as a library. `vf doctor` checks the tools, the repository, the policy, the delivery and the forge, one line each; it changes nothing on disk and makes a network request only to probe a forge token, when one is set. `vf overview` shows the base and topic branches and the repository's branch, changes and upstream, read only. `vf shell-init` prints the shell function for bash, zsh or fish. The pipeline actions are `add`, `unstage`, `git`, `worktree`, `completion`, `debug event`, `policy list`, `policy get` and `tag --check`. The app starts no process. Version 0.1.0. Status: built.
 
 ## Public entry points
 

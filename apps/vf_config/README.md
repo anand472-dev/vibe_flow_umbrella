@@ -4,7 +4,7 @@ Resolves the policy for a repository. The sources, from lowest to highest preced
 
 ## Public entry points
 
-- `Vf.Config.load/3`: `load(repo_root, user_file, env)`, with `repo_root` `nil` outside a repository. Returns `{:ok, Vf.Config.Loaded}`, the policy with its warnings, or `{:error, reason}`. Git is read through `Vf.Git.Wrapper`.
+- `Vf.Config.load/3`: `load(repo_root, user_file, env)`, with `repo_root` `nil` outside a repository. Returns `{:ok, Vf.Config.Loaded}`, the policy with its warnings, or `{:error, reason}`. Git is read through the backend that `Vf.Git.impl(:wrapper)` returns.
 - `Vf.Config.namespace/2`: the repository's namespace (`vf.namespace`).
 - `Vf.Config.sinks/1`: the delivery sinks declared in the user file, with their warnings.
 - `Vf.Config.user_file/1`: the user file path, from the environment.

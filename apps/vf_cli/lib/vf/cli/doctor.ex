@@ -2,11 +2,10 @@ defmodule Vf.CLI.Doctor do
   @moduledoc """
   `vf doctor` (design/vf_cli.md). It prints one `PASS`, `WARN` or `FAIL` line for each
   check, in the order of §5, and returns the exit code of §4. It changes nothing on disk.
-  It makes a network request only with `--probe`, and only for the forge's auth probe.
+  It makes a network request only for the forge's auth probe, and only when a token is set.
 
   Options for `run/3` and `main/4`:
 
-    * `:probe` (default `false`): run the forge's auth probe.
     * `:registry` (default empty): the forge adapters, as `Vf.Forge.Registry`.
     * `:agents` (default the built-in agents): the commit-message agents, by name.
   """
@@ -14,34 +13,30 @@ defmodule Vf.CLI.Doctor do
   alias Vf.CLI.Doctor.{Delivery, Forge, Tools}
   alias Vf.Config
   alias Vf.Config.Loaded
+  alias Vf.Git
   alias Vf.Git.Backend
-  alias Vf.Git.Wrapper, as: GitWrapper
 
-  @usage "usage: vf doctor [--probe]\n"
+  @usage "usage: vf doctor\n"
 
   @typedoc "One check: its status, and its text. `:missing` is a required tool that is not on PATH."
   @type check :: {:pass | :warn | :fail | :missing, String.t()}
 
   @doc """
   Runs `vf doctor` with the command line arguments. Returns the exit code, stdout and
-  stderr. Any argument other than `--probe` is a usage error (exit 2).
+  stderr. Any argument is a usage error (exit 2).
   """
   @spec main([String.t()], Path.t(), %{String.t() => String.t()}, keyword()) ::
           {0 | 1 | 2 | 127, String.t(), String.t()}
   def main(args, cwd, env, opts \\ []) do
-    case parse(args) do
-      {:ok, probe?} ->
-        {code, report} = run(cwd, env, Keyword.put(opts, :probe, probe?))
-        {code, report, ""}
-
-      :error ->
-        {2, "", @usage}
+    if valid?(args) do
+      {code, report} = run(cwd, env, opts)
+      {code, report, ""}
+    else
+      {2, "", @usage}
     end
   end
 
-  defp parse([]), do: {:ok, false}
-  defp parse(["--probe"]), do: {:ok, true}
-  defp parse(_args), do: :error
+  defp valid?(args), do: args == []
 
   @doc """
   Runs the checks for `cwd` with the environment `env`. Every tool is looked for on the
@@ -81,7 +76,7 @@ defmodule Vf.CLI.Doctor do
   # The repository root, nil outside a repository, or :broken when a `.git` is there but git
   # cannot read it. The policy is then not checked (DR-I5).
   defp repository(cwd, env) do
-    case GitWrapper.root(Backend.handle(cwd, env)) do
+    case Git.impl(:wrapper).root(Backend.handle(cwd, env)) do
       {:ok, root} -> {root, [{:pass, "repository #{root}"}]}
       {:error, _reason} -> unreadable_or_outside(cwd)
     end
@@ -104,12 +99,14 @@ defmodule Vf.CLI.Doctor do
     end
   end
 
+  # No policy is read for a repository that cannot be read (R9), so there is no failure to report.
+  # A policy that does not load is `:failed`, and the checks that need it say so.
   defp policy(:broken, _env), do: {[], nil}
 
   defp policy(location, env) do
     case Config.load(location, Config.user_file(env), env) do
       {:ok, %Loaded{} = loaded} -> {policy_lines(location, env, loaded), loaded}
-      {:error, reason} -> {[{:fail, "policy: #{describe(reason)}"}], nil}
+      {:error, reason} -> {[{:fail, "policy: #{describe(reason)}"}], :failed}
     end
   end
 

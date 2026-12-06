@@ -6,7 +6,7 @@ Status: built. Checked against `apps/vf_pipeline` on 2026-12-04. The reconcile s
 
 `vf_pipeline` is the one entry point of a command run, `Vf.Pipeline.run/3`. A run resolves the repository the action needs and its policy, runs the action's preflight, runs the reconcile slot, checks for interrupts, runs the action, records the run as one batch frame in the spool, kicks the flush, and returns an exit code. It also mints the command's event id before the action runs, builds the trace of the run, sanitises the arguments it records, and provides the emit helpers that let an action add events to its run.
 
-The app does not own the actions (the command apps implement `Vf.Pipeline.Action`, defined in `vf_interface`), the spool (the entry app passes one in), the flush (the entry app passes the kick), the policy (`vf_config` loads it), the interrupt counter (`apps/vf/lib/vf/interrupt.ex`) or the reconcile logic (not built). The app starts no process and has no `mod:` in its `mix.exs` (ADR-E16). It reaches the outside only through the options of `run/3`, so the entry app supplies the real parts and the tests supply fakes.
+The app does not own the actions (the command apps implement `Vf.Pipeline.Action`, defined in `vf_interface`), the spool (the entry app passes one in), the actor (the entry app decides it), the flush (the entry app passes the kick), the policy (`vf_config` loads it), the interrupt counter (the `:interrupts` option, which no entry supplies in this build) or the reconcile logic (not built). The app starts no process and has no `mod:` in its `mix.exs` (ADR-E16). It reaches the outside only through the options of `run/3`, so the entry app supplies the real parts and the tests supply fakes.
 
 ## 2. Public interface
 
@@ -83,7 +83,7 @@ Each policy warning prints `WARN <message>` on stderr before the action runs, an
 
 - **Depends on:** `vf_interface`, for `Vf.Pipeline.Action`, `Vf.Pipeline.Cx` and `Vf.Git.Backend`. `vf_schema`, for `Vf.Schema` (`machine_id/2`, `repo_id/2`, `schema_version/0`), `Vf.Schema.Envelope`, `Vf.Schema.Kinds`, `Vf.Schema.UUID` and `Vf.Schema.Actor`. `vf_config`, for `Vf.Config.load/3`, `user_file/1`, `git_backend/2` and `value/2`. `vf_git`, for `Vf.Git.impl/1` (`lib/vf/pipeline.ex`) and `Vf.Git.Wrapper.root/2` (`lib/vf/pipeline/repo.ex`). Test only: `vf_testrepo`.
 - **Used by:**
-  - `vf`: its `Vf.Main` calls `Vf.Pipeline.run/3` and supplies the spool, the interrupt count and the kick (`apps/vf/lib/vf/main.ex`).
+  - `vf`: its `Vf.Main` calls `Vf.Pipeline.run/3` and supplies the spool, the actor and the kick (`apps/vf/lib/vf/main.ex`).
   - `vf_cli`, `vf_commit`, `vf_composite`, `vf_flow` and `vf_release`: their command modules implement `Vf.Pipeline.Action` and run through `run/3`. `vf_flow` and `vf_composite` also use `Vf.Pipeline.Emit` and `Vf.Pipeline.Reflog`.
 
 The lists match the `mix.exs` files of the apps.
@@ -114,12 +114,12 @@ Decisions live in [DECISIONS.md](DECISIONS.md). These govern this app:
 ## 9. Not built and known gaps
 
 - The read-only trace is not built. The earlier design said every command is traced (owner, 2026-11-27), and ARCHITECTURE §6 says that this rule "is not in the code". `lib/vf/pipeline/record.ex` (`plan/1`) writes nothing for a read-only action, and `test/vf/pipeline_test.exs` (PL-19) asserts it. This document follows the code. The owner decides which rule stands.
-- The interrupt signal is not wired. `Vf.Interrupt` (`apps/vf/lib/vf/interrupt.ex`) counts interrupts, and `apps/vf/lib/vf/main.ex` (line 258) reads the count. No lib code calls `Vf.Interrupt.interrupt/1`, so no signal reaches a run. PL-3 to PL-5 pass a fake count.
+- No interrupt count is supplied in this build. `:interrupts` defaults to zero, and the entry passes none, so PL-3 to PL-5 are exercised only by the pipeline's tests, with a fake count.
 - The reconcile slot does nothing (`:reconcile` defaults to `:ok`), and no reconcile app exists in the umbrella. The slot is a function option, not a behaviour. The earlier design left its type open.
 - The waka builder is a function option (`:waka`), and this app does not call `vf_waka`. The live transporter in `vf_waka` is a stub.
 - The earlier design listed `vf_spool`, `vf_delivery`, `vf_waka` and `vf_reconcile` as dependencies. This app depends on none of them. The entry app passes the spool, the kick and the builder through `run/3`.
 - A policy write is recognised by its action name, `policy` (`lib/vf/pipeline/record.ex`, `@policy_writes`), not by a property of the action.
-- `Vf.Pipeline.Repo.discover/2` names `Vf.Git.Wrapper` (`lib/vf/pipeline/repo.ex:11` and `:21`), not the backend module the policy selects. The same is true of three other apps (see `vf_git.md` §9). The interface says callers take the backend module they are given (`vf_interface`, G-I3).
+- `Vf.Pipeline.Repo.discover/2` calls the backend that `Vf.Git.impl(:wrapper)` returns (`lib/vf/pipeline/repo.ex`), because no policy is loaded when it discovers the repository. From `resolve` on, the run uses the backend the policy selects. ADR-E17 is met: no app other than `vf_git` names `Vf.Git.Wrapper` in `lib/`.
 - `Vf.Pipeline.Cx.event_id/1`, `Cx.emit/3` and `Cx.emit_flow/3` of the earlier design are not built. The emit helpers are `Vf.Pipeline.Emit`, and the context struct is in `vf_interface`.
 - The entry app supplies the kick. The earlier design's default, `vf flush --background`, is not in this app.
 - The code cites two decision numbers that DECISIONS.md does not record: `lib/vf/pipeline.ex:25`, `lib/vf/pipeline/record.ex:4` and `lib/vf/pipeline/spool.ex:3`. DECISIONS.md's Notes list them.
