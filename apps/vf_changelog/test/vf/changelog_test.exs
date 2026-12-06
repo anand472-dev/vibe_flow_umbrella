@@ -219,4 +219,81 @@ defmodule Vf.ChangelogTest do
       assert Changelog.record(path, entry!()) == {:error, :enoent}
     end
   end
+
+  describe "unreleased_entries/1" do
+    setup do
+      dir = Tmp.dir("vf_changelog_read_")
+      File.mkdir_p!(dir)
+      on_exit(fn -> File.rm_rf!(dir) end)
+      %{dir: dir}
+    end
+
+    test "reads the bullets of the Unreleased section, in file order, and not those of other sections",
+         %{dir: dir} do
+      path =
+        write!(
+          dir,
+          "# Changelog\n\n## Unreleased\n\n- minor: Add the thing (feature, PR #12)\n- patch: Fix it (bugfix, PR #3)\n\n## 0.1.0\n\n- minor: Old (feature, PR #1)\n"
+        )
+
+      assert Changelog.unreleased_entries(path) ==
+               {:ok,
+                [
+                  %Entry{summary: "Add the thing", bump: :minor, topic: :feature, pr: 12},
+                  %Entry{summary: "Fix it", bump: :patch, topic: :bugfix, pr: 3}
+                ]}
+    end
+
+    test "reads back the bullet that record/2 writes", %{dir: dir} do
+      path = Path.join(dir, "CHANGELOG.md")
+      entry = entry!(%{bump: :major, summary: "Break (on purpose)", topic: :feature, pr: 7})
+
+      assert Changelog.record(path, entry) == :ok
+      assert Changelog.unreleased_entries(path) == {:ok, [entry]}
+    end
+
+    test "is empty when the file has no Unreleased section, or the section has no bullet",
+         %{dir: dir} do
+      assert Changelog.unreleased_entries(write!(dir, "# Changelog\n\n## 0.1.0\n\n- minor: Old (feature, PR #1)\n")) ==
+               {:ok, []}
+
+      assert Changelog.unreleased_entries(write!(dir, "# Changelog\n\n## Unreleased\n\n")) ==
+               {:ok, []}
+    end
+
+    test "skips the lines that are not bullets, and reads a CRLF line ending", %{dir: dir} do
+      path =
+        write!(
+          dir,
+          "## Unreleased\n\nSome prose.\n\n- minor: Keep (a) and (b) (feature, PR #5)\r\n"
+        )
+
+      assert Changelog.unreleased_entries(path) ==
+               {:ok, [%Entry{summary: "Keep (a) and (b)", bump: :minor, topic: :feature, pr: 5}]}
+    end
+
+    test "a bullet of another form is :invalid_entry", %{dir: dir} do
+      path = write!(dir, "## Unreleased\n\n- Add the thing (feature, PR #1)\n")
+
+      assert Changelog.unreleased_entries(path) == {:error, :invalid_entry}
+    end
+
+    test "a bullet whose field does not parse gives the reason of Entry.new/1", %{dir: dir} do
+      for {line, reason} <- [
+            {"- Minor: Add (feature, PR #1)", :invalid_bump},
+            {"- minor: Add (nonsense, PR #1)", :invalid_topic},
+            {"- minor: Add (feature, PR #0)", :invalid_pr},
+            {"- minor:    (feature, PR #1)", :empty_summary}
+          ] do
+        path = write!(dir, "## Unreleased\n\n#{line}\n")
+
+        assert Changelog.unreleased_entries(path) == {:error, reason}, line
+      end
+    end
+
+    test "returns the error when the file cannot be read", %{dir: dir} do
+      assert Changelog.unreleased_entries(Path.join(dir, "missing.md")) == {:error, :enoent}
+      assert Changelog.unreleased_entries(dir) == {:error, :eisdir}
+    end
+  end
 end

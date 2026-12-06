@@ -12,10 +12,11 @@ defmodule Vf.CLI.Overview do
   sections come from `head`, `status`, `ref_tip` and `log_range`: a tracking name that does not
   resolve is no upstream. Any other failed git call is reported on stderr with exit 1.
 
-  The backend is `Vf.Git.Wrapper` unless `backend:` is given, which the tests use to fail calls.
+  The backend is `Vf.Git.impl(:wrapper)` unless `backend:` is given, which the tests use to fail calls.
   """
 
-  alias Vf.Git.{Backend, Wrapper}
+  alias Vf.Git
+  alias Vf.Git.Backend
 
   @key ~r/^gitflow\.branch\.(.+)\.(type|parent|prefix)$/
 
@@ -31,7 +32,7 @@ defmodule Vf.CLI.Overview do
   def run(args, cwd, env, opts \\ [])
 
   def run([], cwd, env, opts) do
-    backend = Keyword.get(opts, :backend, Wrapper)
+    backend = Keyword.get(opts, :backend, Git.impl(:wrapper))
     handle = Backend.handle(cwd, env)
 
     case backend.root(handle) do

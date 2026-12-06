@@ -70,18 +70,15 @@ defmodule Vf.Help do
         # undo a sync that stopped
     """,
     "doctor" => """
-    usage: vf doctor [--probe]
+    usage: vf doctor
 
-    Checks the tools, the repository, the policy, the delivery settings and the forge, and prints one PASS, WARN or FAIL line for each check. It changes nothing on disk. It fails with exit 1 when a check fails, and with exit 127 when a required tool is not on PATH.
-
-    Options:
-      --probe  also run the forge's auth probe, which makes a network request
+    Checks the tools, the repository, the policy, the delivery settings and the forge, and prints one PASS, WARN or FAIL line for each check. It changes nothing on disk. It fails with exit 1 when a check fails, and with exit 127 when a required tool is not on PATH. When a forge token is set, the forge's auth probe runs, which makes a network request. It takes no argument: any argument, --probe included, is a usage error.
 
     Examples:
       $ vf doctor
         # check the tools, the repository, the policy, the delivery and the forge
-      $ vf doctor --probe
-        # the same checks, and the forge's login
+      $ vf doctor
+        # the same checks; the forge's login is checked too when a token is set
     """,
     "help" => """
     usage: vf help
@@ -115,6 +112,19 @@ defmodule Vf.Help do
         # show the flow's branches, then the repository's state
       $ vf status
         # show the branch model, with each branch's type, parent, base and worktree
+    """,
+    "release" => """
+    usage: vf release next
+
+    Prints the bump and the next version of the umbrella. The bump is the highest among the entries under Unreleased in CHANGELOG.md at the repository root, and the next version applies it to the version of the root mix.exs, not to a tag. With no entry under Unreleased it prints "no unreleased entries", and a changelog that is missing, or has an entry that does not parse, exits 2 with the reason.
+
+    Examples:
+      $ vf release next
+        # print "bump: minor" and "next: 0.6.0" when the entries give a minor bump at 0.5.0
+      $ vf release
+        # a usage error: exit 2, with the usage line on stderr
+
+    Not built yet: writing the version or a tag. The command reads CHANGELOG.md and mix.exs and changes neither.
     """,
     "shell-init" => """
     usage: vf shell-init <bash|zsh|fish>
@@ -232,20 +242,20 @@ defmodule Vf.Help do
         # show the branch model, to find the recorded base of the topic
     """,
     "tag" => """
-    usage: vf tag --check
+    usage: vf tag [--check]
 
-    Checks the umbrella's versions, the versions that its path dependencies name, mix.lock and its release tags, and prints one PASS or FAIL line for each check. A tag is <app>-v<version>, and it must name the version that its app had at the tagged commit. It changes nothing, and a failed check exits 1.
+    Checks the umbrella's versions, the versions that its path dependencies name, mix.lock and its release tags, and prints one PASS or FAIL line for each check. With no argument, it runs the same checks and then creates the release tags: one annotated tag <app>-v<version> on HEAD for each app, with the message "<app> <version>". A tag that exists is kept, and each app prints created or exists. A failed check prints its FAIL lines, creates no tag and exits 1. Nothing is pushed.
 
     Options:
-      --check  run the checks
+      --check  run the checks, and create nothing
 
     Examples:
       $ vf tag --check
         # check the versions, the dependencies, mix.lock and the release tags
-      $ vf tag vf-v0.5.0
-        # refused: creating a tag is not built yet
+      $ vf tag
+        # check, then create the release tags that are missing
 
-    Not built yet: creating tags. Any form of vf tag other than --check is refused with exit 2 and changes nothing.
+    Any other argument is refused with exit 2 and changes nothing.
     """,
     "test" => """
     usage: vf test
@@ -438,8 +448,8 @@ defmodule Vf.Help do
     Examples:
       $ vf integrate
         # open or find the review request of this topic, and integrate it once it is approved
-      $ vf doctor --probe
-        # check the forge's login before the request is read
+      $ vf doctor
+        # check the forge's login before the request is read, when a token is set
 
     Not built yet: the changelog and the bump record. The forge never merges the request.
     """,
@@ -451,8 +461,8 @@ defmodule Vf.Help do
     Examples:
       $ vf publish v1.2.0
         # create the release of v1.2.0 if it has none, then upload the files of dist/
-      $ vf doctor --probe
-        # check the forge's login before the upload
+      $ vf doctor
+        # check the forge's login before the upload, when a token is set
     """,
     "push" => """
     usage: vf push

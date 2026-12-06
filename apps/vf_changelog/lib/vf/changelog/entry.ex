@@ -75,6 +75,13 @@ defmodule Vf.Changelog.Entry do
   @spec default_bump(topic()) :: bump()
   def default_bump(topic), do: Map.fetch!(@default_bumps, topic)
 
+  @doc """
+  Returns the bump or the topic named `name`, as its atom. Any other name is returned as it is,
+  so `new/1` refuses it. No atom is made from the name, because the names come from a file.
+  """
+  @spec lookup(String.t()) :: atom() | String.t()
+  def lookup(name), do: Enum.find(@bumps ++ @topics, name, &(Atom.to_string(&1) == name))
+
   defp validate_summary(summary) when is_binary(summary) do
     trimmed = String.trim(summary)
 

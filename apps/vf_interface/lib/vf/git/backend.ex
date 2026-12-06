@@ -126,4 +126,8 @@ defmodule Vf.Git.Backend do
   # Fast-forwards the branch that HEAD names, in the worktree of the handle, to `upstream`, as
   # `git merge --ff-only` does. A branch that `upstream` does not extend is git's error, and it does not move.
   @callback merge_ff(handle :: handle(), upstream :: String.t()) :: :ok | {:error, error()}
+  # Creates the annotated tag `tag` on HEAD, with `message`, as `git tag -a` does. A tag that exists is
+  # git's error, and no tag moves.
+  @callback tag_create(handle :: handle(), tag :: String.t(), message :: String.t()) ::
+              :ok | {:error, error()}
 end

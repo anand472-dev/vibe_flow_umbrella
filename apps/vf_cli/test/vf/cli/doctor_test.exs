@@ -5,7 +5,7 @@ defmodule Vf.CLI.DoctorTest do
 
   alias Vf.CLI.Doctor
 
-  @usage "usage: vf doctor [--probe]\n"
+  @usage "usage: vf doctor\n"
 
   defp lines(report), do: String.split(report, "\n", trim: true)
 
@@ -19,11 +19,16 @@ defmodule Vf.CLI.DoctorTest do
   defp run(cwd, env, opts \\ []), do: Doctor.run(cwd, env, opts)
 
   describe "the command line" do
-    test "no argument, and --probe, are accepted" do
+    test "no argument is accepted" do
       env = env(bin(%{"git" => :git}))
 
       assert {0, _report, ""} = Doctor.main([], tmp("outside"), env)
-      assert {0, _report, ""} = Doctor.main(["--probe"], tmp("outside"), env)
+    end
+
+    test "--probe is a usage error, like any other argument" do
+      env = env(bin(%{"git" => :git}))
+
+      assert Doctor.main(["--probe"], tmp("outside"), env) == {2, "", @usage}
     end
 
     test "any other argument is a usage error with exit 2, and nothing on stdout" do
@@ -172,6 +177,32 @@ defmodule Vf.CLI.DoctorTest do
 
       assert {1, report} = run(root, env)
       assert report =~ "FAIL policy: cannot read #{user_file(env)}"
+    end
+
+    test "a policy that does not load still runs the tool and repository checks" do
+      root = namespaced_repo()
+      env = env(bin(%{"git" => :git}), %{"acme" => %{"commit" => %{"max_lines" => "lots"}}})
+
+      assert {1, report} = run(root, env)
+      assert report =~ ~r/^PASS git /m
+      assert report =~ ~r/^PASS repository /m
+      assert report =~ "FAIL policy: commit.max_lines: expected a whole number"
+      refute report =~ "policy sha256"
+    end
+
+    test "a policy that does not load says that the just, agent and forge checks could not run" do
+      root = namespaced_repo()
+      env = env(bin(%{"git" => :git}), %{"acme" => %{"commit" => %{"max_lines" => "lots"}}})
+
+      assert {1, report} = run(root, env)
+
+      assert report =~
+               "WARN the just check could not run, because the policy did not load"
+
+      assert report =~
+               "WARN the commit-message agent check could not run, because the policy did not load"
+
+      assert report =~ "WARN the forge checks could not run, because the policy did not load"
     end
   end
 
