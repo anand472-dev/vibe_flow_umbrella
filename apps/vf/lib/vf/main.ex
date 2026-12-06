@@ -11,13 +11,13 @@ defmodule Vf.Main do
       `{exit, stdout, stderr}`.
     * The pipeline commands `init`, `clone`, `start`, `status`, `log`, `delete`, `rename`, `promote`,
       `worktree`, `completion`, `add`, `unstage`, `git`, `debug event`, `flush`, `policy list`, `policy get` and
-      `tag --check`, `integrate` and `publish` return the exit code alone. The pipeline prints its own output: the output of the
+      `tag` and `tag --check`, `integrate` and `publish` return the exit code alone. The pipeline prints its own output: the output of the
       action on standard output whenever the action ran, and the failures and the config warnings on
       standard error. A test captures them with `ExUnit.CaptureIO`. `main/1` adds nothing to that output.
 
   `doctor` is `Vf.CLI.Doctor`. `help` (also `--help` and `-h`) and `version` are answered here.
   `policy set`, `policy add` and `policy unset` are refused as not built yet, through `Vf.CLI.Policy`,
-  without the pipeline. `vf tag` with anything other than `--check` is refused the same way, through
+  without the pipeline. `vf tag` with arguments other than `--check` is refused the same way, through
   `Vf.CLI.Tag.refuse/1`. `push` and `finish` are refused by design, as "not available yet" (ADR-E11), and
   they open no spool and touch no git. `vf git push` is refused the same way, before the pipeline, by
   `Vf.CLI.Git.refusal/1`. Every other command of ADR-E11 is a stub that exits 2 with "not
@@ -74,7 +74,7 @@ defmodule Vf.Main do
     "shell-init" => "print a shell function that moves the shell into new worktrees",
     "completion" => "print the shell completion script",
     "policy" => "list and get the resolved policy (set, add and unset are not built yet)",
-    "tag" => "check the release tags with --check (creating tags is not built yet)",
+    "tag" => "create the release tags, or check them with --check",
     "git" => "run git through vf",
     "push" => "push a branch",
     "finish" => "finish a topic branch"
@@ -150,6 +150,7 @@ defmodule Vf.Main do
   defp dispatch(["policy" | _] = argv, _cwd, _env), do: Policy.refuse(argv)
 
   defp dispatch(["tag", "--check"] = argv, cwd, env), do: run_pipeline(Tag, argv, cwd, env)
+  defp dispatch(["tag"] = argv, cwd, env), do: run_pipeline(Tag.Create, argv, cwd, env)
   defp dispatch(["tag" | _] = argv, _cwd, _env), do: Tag.refuse(argv)
   defp dispatch(["test" | _] = argv, cwd, env), do: run_pipeline(Vf.Quality.Test, argv, cwd, env)
 

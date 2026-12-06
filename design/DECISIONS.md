@@ -61,7 +61,7 @@ Records of the Elixir build's decisions. This file holds ADR-E01, E02, E09, E11,
 
 **Amended 2026-12-04 (checked against the code).**
 
-- Scope. `tag` builds only `tag --check`; creating a tag is refused as not built yet (`Vf.CLI.Tag.refuse/1`, dispatched in `apps/vf/lib/vf/main.ex`). `policy` builds `list` and `get`; `set`, `add` and `unset` are refused as not built yet (`Vf.CLI.Policy.refuse/1`).
+- Scope. `tag` builds `tag --check`, and, amended 2026-12-05, `tag` with no argument creates the tags (`Vf.CLI.Tag.Create`). Any other form is refused (`Vf.CLI.Tag.refuse/1`, dispatched in `apps/vf/lib/vf/main.ex`). `policy` builds `list` and `get`; `set`, `add` and `unset` are refused as not built yet (`Vf.CLI.Policy.refuse/1`).
 - Forge. The 2026-11-30 deferral of the forge API transports is not followed. The api transport (`apps/vf_repo/lib/vf/forge/api.ex`) and the GitHub adapter over it (`apps/vf_repo/lib/vf/forge/github.ex`) are built and tested, and `vf integrate` and `vf publish` register that adapter (`apps/vf_flow/lib/vf/flow/integrate.ex:141`, `apps/vf_release/lib/vf/release/publish.ex:166`). Its CLI transport is not built. Gitea, Forgejo and GitLab are stubs that refuse every call as not available.
 - The agy path is still deferred. `Vf.Commit.Agent.Agy` is a stub, and `Vf.Commit.Agent.Exec` refuses a pseudo-terminal.
 

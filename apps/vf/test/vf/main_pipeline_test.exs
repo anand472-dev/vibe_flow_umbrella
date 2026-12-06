@@ -311,13 +311,26 @@ defmodule Vf.MainPipelineTest do
       assert recorded(env) == []
     end
 
-    test "tag with no argument, or anything but --check, is refused with exit 2, and writes nothing",
+    test "tag with no argument creates the tags, prints one line for each app, and records a command",
+         %{repo: repo, env: env} do
+      umbrella!(repo, "[{:vf_git, path: \"../vf_git\"}]")
+
+      assert %{code: 0, out: out, err: ""} = vf(["tag"], repo, env)
+      assert out == "created vf_cli-v0.1.0\ncreated vf_git-v0.1.0\n"
+      assert TestRepo.git!(repo, ["tag", "--list"]) == "vf_cli-v0.1.0\nvf_git-v0.1.0"
+
+      assert [%{kind: :trace}, %{kind: :command, data: {:command, command}}] = recorded(env)
+      assert command.result == :pass
+      assert command.exit_code == 0
+    end
+
+    test "tag with any argument but --check is refused with exit 2, and writes nothing",
          %{repo: repo, env: env} do
       umbrella!(repo, "[{:vf_git, path: \"../vf_git\"}]")
 
       # The refusal is answered by the entry, so it is the triple of run/3, and no pipeline runs.
-      for argv <- [["tag"], ["tag", "vf_cli-v0.1.0"], ["tag", "--check", "extra"]] do
-        assert Main.run(argv, repo, env) == {2, "", "vf tag: creating tags is not built yet\n"}
+      for argv <- [["tag", "vf_cli-v0.1.0"], ["tag", "--check", "extra"]] do
+        assert Main.run(argv, repo, env) == {2, "", "vf tag: usage: tag [--check]\n"}
       end
 
       refute File.exists?(spool_dir(env))

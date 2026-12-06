@@ -27,6 +27,9 @@ defmodule Vf.CLI.FakeFlowBackend do
 
   def worktrees(handle), do: call(:worktrees, fn -> Wrapper.worktrees(handle) end)
 
+  def tag_create(handle, tag, message),
+    do: call(:tag_create, fn -> Wrapper.tag_create(handle, tag, message) end)
+
   defp call(operation, fun) do
     if operation in Process.get(:failing, []), do: {:error, :boom}, else: fun.()
   end

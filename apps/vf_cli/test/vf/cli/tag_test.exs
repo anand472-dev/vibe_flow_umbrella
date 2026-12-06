@@ -2,27 +2,11 @@ defmodule Vf.CLI.TagTest do
   # Not async: the run captures standard error, which is one device shared by the whole VM.
   use ExUnit.Case
 
+  import Vf.CLI.TagSupport
   import Vf.CLI.TestSupport
 
   alias Vf.CLI.{FakeFlowBackend, Tag}
   alias Vf.TestRepo
-
-  @root_mix """
-  defmodule Umbrella.MixProject do
-    use Mix.Project
-
-    def project do
-      [apps_path: "apps", version: "0.5.0", deps: []]
-    end
-  end
-  """
-
-  @lock """
-  %{
-    "bunt": {:hex, :bunt, "1.0.0", "hash", [:mix], [], "hexpm", "hash"},
-    "jason": {:hex, :jason, "1.4.4", "hash", [:mix], [], "hexpm", "hash"}
-  }
-  """
 
   @passing """
   PASS versions: all apps have a plain version in their mix.exs
@@ -31,55 +15,13 @@ defmodule Vf.CLI.TagTest do
   PASS tags: no tag to check
   """
 
-  @not_built "vf tag: creating tags is not built yet\n"
-
-  defp app_mix(app, version, deps \\ "[]") do
-    """
-    defmodule #{Macro.camelize(app)}.MixProject do
-      use Mix.Project
-
-      def project do
-        [app: :#{app}, version: "#{version}", deps: deps()]
-      end
-
-      defp deps do
-        #{deps}
-      end
-    end
-    """
-  end
-
-  # A temporary umbrella: a repository with the root mix.exs, the apps given as `{name, mix.exs text}`,
-  # a directory of `apps/` that is not an app, and the lock (nil for none), committed on the template.
-  defp umbrella(apps, lock \\ @lock) do
-    root = TestRepo.copy(Path.join(tmp("umbrella"), "repo"))
-    write!(root, "mix.exs", @root_mix)
-    write!(root, "apps/notes/README.md", "not an app\n")
-    for {app, text} <- apps, do: write!(root, "apps/#{app}/mix.exs", text)
-    if lock, do: write!(root, "mix.lock", lock)
-    commit(root, "umbrella")
-    root
-  end
-
-  defp commit(root, message) do
-    TestRepo.git!(root, ["add", "--all"])
-    TestRepo.git!(root, ["commit", "-q", "-m", message])
-  end
-
-  defp env, do: %{"HOME" => tmp("home"), "XDG_CONFIG_HOME" => tmp("xdg")}
+  @usage "vf tag: usage: tag [--check]\n"
 
   # The run's exit code, and what the pipeline printed on each stream. A failed check exits 1, and
   # its report is printed on standard output, as the pipeline prints the output of any action that ran.
   defp run(root), do: run_action(Tag, ["tag", "--check"], root, env())
 
   defp assert_fails(root, expected), do: assert(run(root) == {1, expected, ""})
-
-  defp consistent do
-    [
-      {"vf_cli", app_mix("vf_cli", "0.1.0", "[{:vf_git, in_umbrella: true}]")},
-      {"vf_git", app_mix("vf_git", "0.1.0")}
-    ]
-  end
 
   test "every check passes on a consistent umbrella, and an app dir without a mix.exs is no app" do
     root = umbrella(consistent())
@@ -263,7 +205,7 @@ defmodule Vf.CLI.TagTest do
     plain = TestRepo.copy(Path.join(tmp("plain"), "repo"))
     assert run(plain) == {2, "", "vf tag: not a Mix umbrella\n"}
 
-    write!(plain, "mix.exs", @root_mix)
+    write!(plain, "mix.exs", root_mix())
     assert run(plain) == {2, "", "vf tag: not a Mix umbrella\n"}
 
     no_root = TestRepo.copy(Path.join(tmp("no-root"), "repo"))
@@ -274,13 +216,13 @@ defmodule Vf.CLI.TagTest do
   test "the action refuses anything but --check, with exit 2, and creates nothing" do
     root = umbrella(consistent())
 
-    assert run_action(Tag, ["tag"], root, env()) == {2, "", @not_built}
-    assert run_action(Tag, ["tag", "vf_cli-v0.1.0"], root, env()) == {2, "", @not_built}
+    assert run_action(Tag, ["tag", "vf_cli-v0.1.0"], root, env()) == {2, "", @usage}
+    assert run_action(Tag, ["tag", "--check", "extra"], root, env()) == {2, "", @usage}
     assert TestRepo.git!(root, ["tag", "--list"]) == ""
   end
 
-  test "the entry's refusal of vf tag names that creating tags is not built" do
-    assert Tag.refuse(["tag"]) == {2, "", @not_built}
-    assert Tag.refuse(["tag", "vf_cli-v0.1.0"]) == {2, "", @not_built}
+  test "the entry's refusal of vf tag names the usage, for any argument but none or --check" do
+    assert Tag.refuse(["tag", "vf_cli-v0.1.0"]) == {2, "", @usage}
+    assert Tag.refuse(["tag", "-f"]) == {2, "", @usage}
   end
 end
