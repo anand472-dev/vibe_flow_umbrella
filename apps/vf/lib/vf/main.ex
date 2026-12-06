@@ -7,7 +7,7 @@ defmodule Vf.Main do
 
   What `run/3` returns depends on the command:
 
-    * `doctor`, `overview`, `shell-init`, `help`, `version`, and the usage errors return
+    * `doctor`, `overview`, `release`, `shell-init`, `help`, `version`, and the usage errors return
       `{exit, stdout, stderr}`.
     * The pipeline commands `init`, `clone`, `start`, `status`, `log`, `delete`, `rename`, `promote`,
       `worktree`, `completion`, `add`, `unstage`, `git`, `debug event`, `flush`, `policy list`, `policy get` and
@@ -30,6 +30,7 @@ defmodule Vf.Main do
 
   alias Vf.CLI.{Add, Completion, Doctor, Git, Overview, Policy, ShellInit, Tag, Unstage, Worktree}
   alias Vf.CLI.Debug.Event, as: DebugEvent
+  alias Vf.CLI.Release
   alias Vf.Composite.{Rebase, Sync, Update}
   alias Vf.Delivery.Flush
   alias Vf.Flow.{Clone, Delete, Init, Integrate, Log, Promote, Rename, Start, Status}
@@ -64,6 +65,7 @@ defmodule Vf.Main do
     "delete" => "delete a topic branch and its worktree",
     "integrate" => "open and check the review request of a topic branch",
     "overview" => "show the base and topic branches, with their parents and worktrees",
+    "release" => "print the bump and the next version, from the Unreleased entries",
     "publish" => "upload the dist/ files to the forge release of a tag",
     "rebase" => "rebase a topic branch onto its base",
     "rename" => "rename a topic branch",
@@ -105,6 +107,7 @@ defmodule Vf.Main do
   defp dispatch([], _cwd, _env), do: {2, "", help()}
   defp dispatch(["doctor" | args], cwd, env), do: Doctor.main(args, cwd, env)
   defp dispatch(["overview" | args], cwd, env), do: Overview.run(args, cwd, env)
+  defp dispatch(["release" | args], cwd, env), do: Release.run(args, cwd, env)
   defp dispatch(["shell-init" | args], _cwd, _env), do: ShellInit.run(args)
   defp dispatch(["help" | _args], _cwd, _env), do: {0, help(), ""}
   defp dispatch(["--help" | _args], _cwd, _env), do: {0, help(), ""}

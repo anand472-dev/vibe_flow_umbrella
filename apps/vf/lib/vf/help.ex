@@ -113,6 +113,19 @@ defmodule Vf.Help do
       $ vf status
         # show the branch model, with each branch's type, parent, base and worktree
     """,
+    "release" => """
+    usage: vf release next
+
+    Prints the bump and the next version of the umbrella. The bump is the highest among the entries under Unreleased in CHANGELOG.md at the repository root, and the next version applies it to the version of the root mix.exs, not to a tag. With no entry under Unreleased it prints "no unreleased entries", and a changelog that is missing, or has an entry that does not parse, exits 2 with the reason.
+
+    Examples:
+      $ vf release next
+        # print "bump: minor" and "next: 0.6.0" when the entries give a minor bump at 0.5.0
+      $ vf release
+        # a usage error: exit 2, with the usage line on stderr
+
+    Not built yet: writing the version or a tag. The command reads CHANGELOG.md and mix.exs and changes neither.
+    """,
     "shell-init" => """
     usage: vf shell-init <bash|zsh|fish>
 

@@ -2,7 +2,7 @@ defmodule Vf.MainTest do
   use ExUnit.Case, async: true
   alias Vf.TestRepo.Tmp
 
-  alias Vf.CLI.{Commands, Doctor, Overview, ShellInit}
+  alias Vf.CLI.{Commands, Doctor, Overview, Release, ShellInit}
   alias Vf.Main
 
   # The commands that are stubs in this build: the ADR-E11 list, less the pipeline commands that are
@@ -14,7 +14,7 @@ defmodule Vf.MainTest do
 
   @pipeline_commands ~w(init clone start status log delete rename promote worktree completion add unstage commit git debug flush policy tag test rebase update sync integrate publish)
 
-  @built ["doctor", "help", "overview", "shell-init", "version" | @pipeline_commands]
+  @built ["doctor", "help", "overview", "release", "shell-init", "version" | @pipeline_commands]
   @commands Enum.sort(@built ++ @refused_commands)
 
   # Every routed command, by the arguments that name it: the pipeline commands with their subcommands, and
@@ -24,6 +24,8 @@ defmodule Vf.MainTest do
             ["help"],
             ["version"],
             ["overview"],
+            ["release"],
+            ["release", "next"],
             ["shell-init"],
             ["init"],
             ["clone"],
@@ -104,6 +106,30 @@ defmodule Vf.MainTest do
     test "is delegated to Vf.CLI.Doctor.main/3, with the same code and output" do
       for args <- [[], ["--probe"], ["--force"]] do
         assert Main.run(["doctor" | args], cwd(), @env) == Doctor.main(args, cwd(), @env)
+      end
+    end
+  end
+
+  describe "release" do
+    setup do
+      scratch = Tmp.dir("vf_main_release_")
+      File.mkdir_p!(scratch)
+      on_exit(fn -> File.rm_rf!(scratch) end)
+      repo = Vf.TestRepo.copy(Path.join(scratch, "repo"))
+      File.write!(Path.join(repo, "mix.exs"), "defmodule Umbrella.MixProject do\n  use Mix.Project\n\n  def project do\n    [version: \"0.5.0\"]\n  end\nend\n")
+      File.write!(Path.join(repo, "CHANGELOG.md"), "# Changelog\n\n## Unreleased\n\n- minor: Add it (feature, PR #1)\n")
+
+      %{repo: repo, env: %{"PATH" => System.get_env("PATH", ""), "XDG_CONFIG_HOME" => scratch}}
+    end
+
+    test "next is delegated to Vf.CLI.Release, with the same code and output", %{repo: repo, env: env} do
+      assert Main.run(["release", "next"], repo, env) == {0, "bump: minor\nnext: 0.6.0\n", ""}
+      assert Main.run(["release", "next"], repo, env) == Release.run(["next"], repo, env)
+    end
+
+    test "without a subcommand, or with another one, is a usage error with exit 2" do
+      for args <- [[], ["previous"]] do
+        assert Main.run(["release" | args], cwd(), @env) == {2, "", "usage: vf release next\n"}
       end
     end
   end
