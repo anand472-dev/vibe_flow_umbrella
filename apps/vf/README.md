@@ -1,14 +1,13 @@
 # vf
 
-The entry app: the `vf` escript and `Vf.Main`, which parses the command line, routes each command to the app that owns it and prints the result. `Vf.Application` starts the supervision tree of one run, `Vf.Run.Supervisor`, which holds `Vf.Interrupt`, `Vf.Telemetry.Collector` and `Vf.Exec.Supervisor`. Version 0.5.0. Status: built. Every command that `vf help` lists is run or refused with exit 2.
+The entry app: the `vf` escript and `Vf.Main`, which parses the command line, routes each command to the app that owns it and prints the result. `Vf.Application` starts the supervision tree of one run, `Vf.Run.Supervisor`, which holds `Vf.Telemetry.Collector` and `Vf.Exec.Supervisor`. Version 0.5.0. Status: built. Every command that `vf help` lists is run or refused with exit 2.
 
 ## Public entry points
 
 - `Vf.Main.main/1`: the escript entry point. It runs `run/3` with the working directory and the environment, prints the output and halts with the exit code. It is the only function that halts the VM.
 - `Vf.Main.run/3`: `run(argv, cwd, env)`, the seam that the tests call. It returns `{exit, stdout, stderr}`, or only the exit code for a pipeline command, which prints its own output.
-- `Vf.Main.run_pipeline/4` and `Vf.Main.run_action/3`: `run_pipeline` opens the writable spool (exit 75 when it cannot be opened) and runs a `Vf.Pipeline.Action`. `run_action` runs one with the real interrupt count.
+- `Vf.Main.run_pipeline/4` and `Vf.Main.run_action/3`: `run_pipeline` opens the writable spool (exit 75 when it cannot be opened) and runs a `Vf.Pipeline.Action`, with the actor that `Vf.Spool.detect/1` decides from the environment and the terminal. `run_action` runs one with the options the caller gives.
 - `Vf.Help.usage/1`: `usage(name)` returns `{:ok, text}` with a command's help, or `:error`.
-- `Vf.Interrupt`: `interrupt/1`, `interrupted?/1` and `count/1`. The first interrupt sets a flag; the second runs the cleanups and halts with status 130.
 - `Vf.Telemetry.Collector`: `record/3` and `events/1`. It keeps a run's events in arrival order and exports nothing.
 
 Routing in `Vf.Main.run/3`:
@@ -34,4 +33,4 @@ The escript is configured in `apps/vf/mix.exs` (`main_module: Vf.Main`, `name: "
 
 ## Design
 
-[vf.md](../../design/vf.md) covers the command routing of `vf`, the supervision tree of one run, the interrupt flag, the spool path and the exit codes.
+[vf.md](../../design/vf.md) covers the command routing of `vf`, the supervision tree of one run, the spool path, the actor of a run and the exit codes.

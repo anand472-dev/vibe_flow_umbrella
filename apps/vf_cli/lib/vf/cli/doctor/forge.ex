@@ -2,7 +2,7 @@ defmodule Vf.CLI.Doctor.Forge do
   @moduledoc """
   The forge checks of `vf doctor` (design §5.5). They run for the forge of the repository's
   `origin` remote, under the forge policy. A remote that is not a forge, or whose host no flavour
-  names, has none.
+  names, has none. When the policy did not load (`:failed`), they say that they could not run.
   """
 
   alias Vf.CLI.Doctor.Tools
@@ -12,7 +12,7 @@ defmodule Vf.CLI.Doctor.Forge do
   alias Vf.Forge.{Registry, Wrapper}
 
   @doc "The forge checks for the repository at `location`. Nothing is checked without a loaded policy."
-  @spec checks(Path.t() | nil | :broken, Loaded.t() | nil, map(), keyword()) :: [
+  @spec checks(Path.t() | nil | :broken, Loaded.t() | :failed | nil, map(), keyword()) :: [
           Vf.CLI.Doctor.check()
         ]
   def checks(location, %Loaded{policy: policy}, env, opts) when is_binary(location) do
@@ -26,6 +26,10 @@ defmodule Vf.CLI.Doctor.Forge do
     else
       _not_a_forge -> []
     end
+  end
+
+  def checks(_location, :failed, _env, _opts) do
+    [{:warn, "the forge checks could not run, because the policy did not load"}]
   end
 
   def checks(_location, _loaded, _env, _opts), do: []
@@ -51,13 +55,13 @@ defmodule Vf.CLI.Doctor.Forge do
         [{:warn, "forge #{repo.host}: no #{flavour} adapter is registered; not checked"}]
 
       {:ok, adapter} ->
-        adapter_lines(adapter, repo, flavour, policy, env, token_env, opts)
+        adapter_lines(adapter, repo, flavour, policy, env, token_env)
     end
   end
 
   # The adapter's open is local: it makes no request. A stub refuses it, so a stub is
   # recognised here, and every other check of this forge is skipped.
-  defp adapter_lines(adapter, repo, flavour, policy, env, token_env, opts) do
+  defp adapter_lines(adapter, repo, flavour, policy, env, token_env) do
     case adapter.open(repo, :api, token_value(env, token_env), token_env: token_env) do
       {:error, {:not_available, _message}} ->
         [
@@ -72,7 +76,7 @@ defmodule Vf.CLI.Doctor.Forge do
         transport = Config.forge_transport(policy, "doctor")
 
         transport_lines(transport, adapter, repo, token_env, env) ++
-          probe_lines(adapter, state, repo, token_env, env, opts)
+          probe_lines(adapter, state, repo, token_env, env)
     end
   end
 
@@ -116,23 +120,23 @@ defmodule Vf.CLI.Doctor.Forge do
     end
   end
 
-  # The auth probe runs only with --probe, and only when a token is set (DR-I2, §5.5 step 6).
-  defp probe_lines(adapter, state, repo, token_env, env, opts) do
-    case {Keyword.get(opts, :probe, false), token_value(env, token_env)} do
-      {true, token} when is_binary(token) -> probe_result(adapter, state, repo, token_env, token)
-      _no_probe -> []
+  # The auth probe runs whenever a token is set, whatever the transport (§5.5 step 6).
+  defp probe_lines(adapter, state, repo, token_env, env) do
+    case token_value(env, token_env) do
+      nil -> []
+      token -> probe_result(adapter, state, repo, token)
     end
   end
 
-  # The token is never printed: a refusal names the variable, and any other failure carries the
-  # adapter's message, which holds no token (DR-I3).
-  defp probe_result(adapter, state, repo, token_env, token) do
+  # The token is never printed: a refusal is the adapter's message, and any other failure carries
+  # the adapter's message too, which holds no token (DR-I3).
+  defp probe_result(adapter, state, repo, token) do
     case adapter.auth_probe(state, token) do
       :ok ->
         [{:pass, "forge #{repo.host} accepts the token (auth probe)"}]
 
-      {:error, {:auth, _message}} ->
-        [{:fail, "forge #{repo.host} refused the token in #{token_env}"}]
+      {:error, {:auth, message}} ->
+        [{:fail, "forge #{repo.host}: #{message}"}]
 
       {:error, {:not_available, _message}} ->
         [{:warn, "forge #{repo.host}: the auth probe is not built in this build"}]

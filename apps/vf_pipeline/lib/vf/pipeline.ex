@@ -22,7 +22,8 @@ defmodule Vf.Pipeline do
     * `:spool`: `{module, handle}`, a `Vf.Pipeline.Spool` and its open handle. Without it a record fails,
       unless the run writes nothing (a read-only action).
     * `:interrupts`: a function that returns how many interrupts the run has received. Zero is none,
-      one is the first, and two or more is a second, as `Vf.Interrupt` counts them.
+      one is the first, and two or more is a second. No entry supplies it in this build, so the
+      default of zero applies to every run.
     * `:kick`: the flush kick (C05). It is called once after a successful record. Default: nothing.
     * `:reconcile`: the reconcile slot (C10), `cx -> :ok | {:error, error}`. Default: `:ok`.
     * `:waka`: the waka builder (C20), `(command_envelope, policy) -> [Vf.Schema.Kinds.Waka.t()]`. It is

@@ -6,6 +6,7 @@ defmodule Vf.MainPipelineTest do
   import ExUnit.CaptureIO
 
   alias Vf.CLI.Commands
+  alias Vf.Flow.Init
   alias Vf.Main
   alias Vf.Spool
   alias Vf.Spool.PathEnv
@@ -25,35 +26,6 @@ defmodule Vf.MainPipelineTest do
     }
 
     %{scratch: scratch, env: env, repo: TestRepo.copy(Path.join(scratch, "repo"))}
-  end
-
-  # A state-changing action that receives two interrupts while it acts, as two Ctrl-C presses would.
-  # It reports whether the writer lock is held when it starts. The injected halt returns, so the
-  # run goes on to its end.
-  defmodule Interrupting do
-    @moduledoc false
-    @behaviour Vf.Pipeline.Action
-
-    @impl true
-    def name, do: "interrupt"
-
-    @impl true
-    def needs, do: :repo
-
-    @impl true
-    def mutation, do: :interrupt
-
-    @impl true
-    def preflight(cx), do: {:ok, cx}
-
-    @impl true
-    def act(cx) do
-      %{server: server, lock: lock} = Process.get(__MODULE__)
-      send(self(), {:held, File.exists?(lock)})
-      :interrupted = Vf.Interrupt.interrupt(server)
-      :halted = Vf.Interrupt.interrupt(server)
-      {:ok, :pass, cx}
-    end
   end
 
   describe "init" do
@@ -739,25 +711,38 @@ defmodule Vf.MainPipelineTest do
     end
   end
 
-  describe "an interrupt during a state-changing action" do
-    test "a second interrupt releases the writer lock before the VM halts", %{
-      env: env,
-      repo: repo
-    } do
-      test = self()
-      name = :"interrupt_#{System.unique_integer([:positive])}"
-      halt = fn status -> send(test, {:halt, status}) end
-      start_supervised!({Vf.Interrupt, name: name, halt: halt})
-      lock = Path.join(spool_dir(env), "writer.lock")
-      Process.put(Interrupting, %{server: name, lock: lock})
+  describe "the actor of a run" do
+    # The terminal is given, so the result does not depend on the terminal that runs the tests.
+    test "a terminal with no CI variable is a human", %{repo: repo, env: env} do
+      assert run_as(Init, ["init"], repo, env, stdin_is_tty: true) == 0
 
-      assert Main.run_pipeline(Interrupting, ["interrupt"], repo, env, interrupt: name) == 130
-
-      assert_received {:held, true}
-      assert_received {:halt, 130}
-      refute File.exists?(lock)
-      assert recorded(env) == []
+      assert [%{actor: %{kind: :human, interactive: true, detected_by: ["tty"]}} | _] =
+               recorded(env)
     end
+
+    test "no terminal and no CI variable is unknown", %{repo: repo, env: env} do
+      assert run_as(Init, ["init"], repo, env, stdin_is_tty: false) == 0
+
+      assert [%{actor: %{kind: :unknown, interactive: false, detected_by: []}} | _] =
+               recorded(env)
+    end
+
+    test "a CI variable makes the run a CI job, whatever the terminal", %{repo: repo, env: env} do
+      assert %{code: 0} = vf(["init"], repo, Map.put(env, "CI", "true"))
+      assert [%{actor: %{kind: :ci, detected_by: ["env:CI"]}} | _] = recorded(env)
+    end
+  end
+
+  # Runs an action through the entry with the terminal state the test gives, and returns the exit code.
+  defp run_as(action, argv, repo, env, opts) do
+    test = self()
+
+    capture_io(:stderr, fn ->
+      capture_io(fn -> send(test, {:code, Main.run_pipeline(action, argv, repo, env, opts)}) end)
+    end)
+
+    assert_received {:code, code}
+    code
   end
 
   # Runs `vf` through the entry, and returns the exit code with what it printed on each stream.

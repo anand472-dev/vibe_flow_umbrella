@@ -35,7 +35,7 @@ defmodule Vf.Main do
   alias Vf.Flow.{Clone, Delete, Init, Integrate, Log, Promote, Rename, Start, Status}
   alias Vf.Release.Publish
   alias Vf.Spool
-  alias Vf.Spool.PathEnv
+  alias Vf.Spool.{ActorInput, PathEnv}
 
   @usage "usage: vf <command> [arguments]\n"
 
@@ -194,9 +194,9 @@ defmodule Vf.Main do
   and it names the cause. With no state directory in `env` (`VF_STATE_DIR`, `XDG_STATE_HOME` or
   `HOME`), there is no spool to name, so the message says which variables to set.
 
-  The options are those of `run_action/3`. The interrupt flag is `:interrupt` (default
-  `Vf.Interrupt`). Once the spool is open, a cleanup that closes it is registered with that flag, so
-  a second interrupt releases the writer lock before it halts.
+  The options are those of `run_action/3`. The actor of the run is decided by `Vf.Spool.detect/1` from
+  `env` and whether stdin is a terminal. The `:actor` option replaces that decision, and the
+  `:stdin_is_tty` option replaces the terminal check, for the tests.
   """
   @spec run_pipeline(
           module(),
@@ -207,7 +207,8 @@ defmodule Vf.Main do
         ) ::
           non_neg_integer()
   def run_pipeline(action, [name | _] = argv, cwd, env, opts \\ []) do
-    opts = Keyword.merge([cwd: cwd, env: env], opts)
+    {stdin_is_tty, opts} = Keyword.pop_lazy(opts, :stdin_is_tty, &stdin_is_tty?/0)
+    opts = Keyword.merge([cwd: cwd, env: env, actor: actor(env, stdin_is_tty)], opts)
 
     if action.mutation() == nil do
       run_action(action, argv, opts)
@@ -219,9 +220,6 @@ defmodule Vf.Main do
   defp run_writable(action, argv, name, env, opts) do
     case open_spool(path_env(env)) do
       {:ok, handle} ->
-        interrupt = Keyword.get(opts, :interrupt, Vf.Interrupt)
-        cleanup = Vf.Interrupt.register_cleanup(interrupt, fn -> Spool.close(handle) end)
-
         try do
           # A recorded run kicks the background flush (C05). The kick reads VF_NO_FLUSH from this environment.
           opts = Keyword.put(opts, :spool, {Spool, handle})
@@ -232,9 +230,7 @@ defmodule Vf.Main do
             Keyword.put_new(opts, :kick, fn -> Vf.Delivery.flush_kick(env) end)
           )
         after
-          # A second interrupt runs the cleanup, which closes the spool, and then halts. Otherwise this
-          # closes it, so the spool closes once either way.
-          if Vf.Interrupt.unregister_cleanup(interrupt, cleanup), do: Spool.close(handle)
+          Spool.close(handle)
         end
 
       {:error, detail} ->
@@ -244,21 +240,25 @@ defmodule Vf.Main do
   end
 
   @doc """
-  Runs a pipeline action (`Vf.Pipeline.Action`) and returns its exit code. The entry supplies the
-  real interrupt count, read from the interrupt flag `:interrupt` (default `Vf.Interrupt`). The
-  caller supplies `:cwd`, `:env`, `:spool` and the other `Vf.Pipeline.run/3` options. Without a
-  `:spool` a state-changing run is refused, so it exits 75. A read-only run writes nothing, so it
-  needs no spool.
+  Runs a pipeline action (`Vf.Pipeline.Action`) and returns its exit code. The caller supplies
+  `:cwd`, `:env`, `:spool` and the other `Vf.Pipeline.run/3` options. Without a `:spool` a
+  state-changing run is refused, so it exits 75. A read-only run writes nothing, so it needs no spool.
 
   The pipeline prints its own messages on standard error, so this returns the exit code. The
   commands reach it through `run_pipeline/4`, which opens the spool.
   """
   @spec run_action(module(), [String.t()], keyword()) :: non_neg_integer()
-  def run_action(action, argv, opts) do
-    {interrupt, opts} = Keyword.pop(opts, :interrupt, Vf.Interrupt)
-    opts = Keyword.put(opts, :interrupts, fn -> Vf.Interrupt.count(interrupt) end)
-    Vf.Pipeline.run(action, argv, opts)
+  def run_action(action, argv, opts), do: Vf.Pipeline.run(action, argv, opts)
+
+  # The actor of the run (C04). `Vf.Spool.detect/1` reads only what it is given, so the entry
+  # reads the environment and the terminal here.
+  defp actor(env, stdin_is_tty) do
+    Spool.detect(%ActorInput{env: env, stdin_is_tty: stdin_is_tty})
   end
+
+  # shortcut: `:io.getopts/0` reports `stdin` from OTP 29, which CI pins. An older OTP reports no
+  # `stdin`, so every run counts as no terminal there.
+  defp stdin_is_tty?, do: Keyword.get(:io.getopts(), :stdin, false)
 
   defp path_env(env) do
     %PathEnv{

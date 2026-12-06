@@ -70,18 +70,15 @@ defmodule Vf.Help do
         # undo a sync that stopped
     """,
     "doctor" => """
-    usage: vf doctor [--probe]
+    usage: vf doctor
 
-    Checks the tools, the repository, the policy, the delivery settings and the forge, and prints one PASS, WARN or FAIL line for each check. It changes nothing on disk. It fails with exit 1 when a check fails, and with exit 127 when a required tool is not on PATH.
-
-    Options:
-      --probe  also run the forge's auth probe, which makes a network request
+    Checks the tools, the repository, the policy, the delivery settings and the forge, and prints one PASS, WARN or FAIL line for each check. It changes nothing on disk. It fails with exit 1 when a check fails, and with exit 127 when a required tool is not on PATH. When a forge token is set, the forge's auth probe runs, which makes a network request. It takes no argument: any argument, --probe included, is a usage error.
 
     Examples:
       $ vf doctor
         # check the tools, the repository, the policy, the delivery and the forge
-      $ vf doctor --probe
-        # the same checks, and the forge's login
+      $ vf doctor
+        # the same checks; the forge's login is checked too when a token is set
     """,
     "help" => """
     usage: vf help
@@ -444,8 +441,8 @@ defmodule Vf.Help do
     Examples:
       $ vf integrate
         # open or find the review request of this topic, and integrate it once it is approved
-      $ vf doctor --probe
-        # check the forge's login before the request is read
+      $ vf doctor
+        # check the forge's login before the request is read, when a token is set
 
     Not built yet: the changelog and the bump record. The forge never merges the request.
     """,
@@ -457,8 +454,8 @@ defmodule Vf.Help do
     Examples:
       $ vf publish v1.2.0
         # create the release of v1.2.0 if it has none, then upload the files of dist/
-      $ vf doctor --probe
-        # check the forge's login before the upload
+      $ vf doctor
+        # check the forge's login before the upload, when a token is set
     """,
     "push" => """
     usage: vf push
