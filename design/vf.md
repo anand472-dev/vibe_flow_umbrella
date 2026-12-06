@@ -137,5 +137,5 @@ The state directory itself is resolved by `Vf.Spool.PathEnv` in `apps/vf_spool`.
 - No module in `apps/*/lib` handles a signal. A Ctrl-C ends the VM without closing the spool, so the writer lock can stay behind. The lock error names the file, and it is removed by hand (`apps/vf/lib/vf/main.ex`, `describe_spool_error/1`). The pipeline's interrupt count defaults to zero for every run (`apps/vf_pipeline/lib/vf/pipeline.ex:86`), so the second-interrupt path (PL-3 to PL-5) is exercised only by the pipeline's tests, with a fake count.
 - `apps/vf/lib/vf/help.ex:450` says that `integrate` does not yet write the changelog. `vf_changelog` has no caller, so that step is not wired (`design/vf_changelog.md` section 9).
 - `apps/vf/mix.exs` declares `vf_ledger` and `vf_schema`, and no module in `apps/vf/lib` calls them (section 6).
-- Not built: `push` and `finish`. `vf` refuses both with exit 2 (`apps/vf/lib/vf/main.ex:46, 156-157`; ADR-E11).
+- Refused by design: `push` and `finish`. `vf` refuses both with exit 2 (`apps/vf/lib/vf/main.ex:46, 156-157`; ADR-E11).
 - Not built: creating tags, and `policy set`, `policy add` and `policy unset`. Each is refused with exit 2 (`apps/vf_cli/lib/vf/cli/tag.ex:47`; `apps/vf_cli/lib/vf/cli/policy.ex:19-22`).

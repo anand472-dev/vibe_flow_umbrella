@@ -215,14 +215,14 @@ These paths are inside the repository. Git's own paths come from `git rev-parse 
 
 ## 10. Not built
 
-Each item is a plan that the code does not build. Where the plan is recorded, the item names it.
+Each item is something the code does not build or refuses. Where a plan is recorded, the item names it.
 
 - **Apps and edges.** `vf_branch`, `vf_reconcile` and `vf_telemetry` have no directory under `apps/`. The edges that earlier diagrams drew to them, and `vf_pipeline` → `vf_waka` and `vf_delivery` → `vf_waka`, are in no `mix.exs`. The integrate action is in `vf_flow`, the reconcile slot is the `:reconcile` option of `Vf.Pipeline.run/3` (default `:ok`), and the collector is `Vf.Telemetry.Collector` in `vf`.
 - **Waka.** The waka builder (C20) is not built. `vf_waka` holds only the stub transport `Vf.Transport.Exec`, which refuses every batch, so nothing is sent. The pipeline's `:waka` option defaults to no events (`apps/vf_pipeline/lib/vf/pipeline.ex`).
-- **Forge adapters.** The CLI transport of the GitHub adapter. The Gitea, Forgejo and GitLab adapters, which refuse every call as not available. The `git2` git backend, which is dropped (§3).
+- **Forge adapters.** The CLI transport of the GitHub adapter. The Gitea, Forgejo and GitLab adapters, which refuse every call as not available. The `git2` git backend, which is dropped and not planned (§3).
 - **Commit agents.** The agy, claude and codex agents, which are stubs. The pseudo-terminal mode (`needs_pty`) and stdin for an agent, which `Vf.Commit.Agent.Exec` refuses.
 - **Transporter.** The live transporter. `Vf.Transport.Exec` refuses every batch.
-- **Flush.** `Vf.Delivery.Flusher`, a supervised flush. The flush kick (§4) is the only background flush.
+- **Flush.** `Vf.Delivery.Flusher`, a supervised flush, is not built. The flush kick (§4) is the only background flush (ADR-E07, which the code cites and `design/DECISIONS.md` does not record).
 - **Signals.** No signal is handled. A Ctrl-C ends the VM at once, so the spool is not closed and its writer lock can stay behind.
 - **Telemetry export.** `Vf.Telemetry.Collector` keeps its events, and nothing records into it. No exporter is built.
 - **Tags, policy and push.** `vf tag` creates no tags (`--check` only). `vf policy set`, `add` and `unset` are refused. `vf push` and `vf finish` are refused by design (ADR-E11).
