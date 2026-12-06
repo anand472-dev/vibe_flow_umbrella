@@ -61,7 +61,7 @@ Records of the Elixir build's decisions. This file holds ADR-E01, E02, E09, E11,
 
 **Amended 2026-12-04 (checked against the code).**
 
-- Scope. `tag` builds only `tag --check`; creating a tag is refused as not built yet (`Vf.CLI.Tag.refuse/1`, dispatched in `apps/vf/lib/vf/main.ex`). `policy` builds `list` and `get`; `set`, `add` and `unset` are refused as not built yet (`Vf.CLI.Policy.refuse/1`).
+- Scope. `tag` builds `tag --check`, and, amended 2026-12-05, `tag` with no argument creates the tags (`Vf.CLI.Tag.Create`). Any other form is refused (`Vf.CLI.Tag.refuse/1`, dispatched in `apps/vf/lib/vf/main.ex`). `policy` builds `list` and `get`; `set`, `add` and `unset` are refused as not built yet (`Vf.CLI.Policy.refuse/1`).
 - Forge. The 2026-11-30 deferral of the forge API transports is not followed. The api transport (`apps/vf_repo/lib/vf/forge/api.ex`) and the GitHub adapter over it (`apps/vf_repo/lib/vf/forge/github.ex`) are built and tested, and `vf integrate` and `vf publish` register that adapter (`apps/vf_flow/lib/vf/flow/integrate.ex:141`, `apps/vf_release/lib/vf/release/publish.ex:166`). Its CLI transport is not built. Gitea, Forgejo and GitLab are stubs that refuse every call as not available.
 - The agy path is still deferred. `Vf.Commit.Agent.Agy` is a stub, and `Vf.Commit.Agent.Exec` refuses a pseudo-terminal.
 
@@ -95,8 +95,8 @@ Records of the Elixir build's decisions. This file holds ADR-E01, E02, E09, E11,
 
 1. **One spawn site.** The wrapper spawns git itself. The guard test must exempt `vendor/git_wrapper_ex`, and only that path. (2026-12-04: `apps/vf_git/test/vf/git/spawn_guard_test.exs` scans only `apps/vf_git/lib`, so the vendored code is outside it and no exemption is written.)
 2. **Cleared environment.** Closed for runner-routed calls: `Vf.Exec` clears the environment. The nine direct `System.cmd` sites still inherit the parent's variables.
-3. **Children are killed on interrupt or run end.** Closed for the git process on timeout: `Vf.Exec` sends SIGKILL. Not closed: hooks, ssh and credential helpers that git started can survive, and interrupts do not reach git calls because `Vf.Interrupt` is not built. **Deferred (owner, 2026-12-03)** until a caller runs a child process that can survive; reopen then. **Amended 2026-12-04:** `Vf.Interrupt` is built, so the reason given is no longer accurate; see item 4.
-4. **`Vf.Exec` timeouts and interrupts.** Timeouts apply to runner-routed calls. Interrupts do not, until `Vf.Interrupt` exists. **Amended 2026-12-04:** `Vf.Interrupt` is built (ARCHITECTURE §4), but no production code raises it, and `Vf.Exec` does not read it (`apps/vf_git/lib/vf/exec.ex`). Interrupts still do not reach git calls, and the reason is no longer that the interrupt is missing.
+3. **Children are killed on interrupt or run end.** Closed for the git process on timeout: `Vf.Exec` sends SIGKILL. Not closed: hooks, ssh and credential helpers that git started can survive, and interrupts do not reach git calls because the interrupt flag is not built. **Deferred (owner, 2026-12-03)** until a caller runs a child process that can survive; reopen then. **Amended 2026-12-04:** the interrupt flag was built and removed the same day, so the reason given is no longer accurate; see item 4.
+4. **`Vf.Exec` timeouts and interrupts.** Timeouts apply to runner-routed calls. Interrupts do not, until an interrupt flag exists. **Amended 2026-12-04:** the interrupt flag was built and removed the same day (ARCHITECTURE §4). No production code raises an interrupt, and `Vf.Exec` reads none (`apps/vf_git/lib/vf/exec.ex`). Interrupts still do not reach git calls, and the reason is no longer that the flag is missing.
 
 The nine direct `System.cmd` sites in `branches.ex`, `remotes.ex` and `stashes.ex` bypass the runner, so `Vf.Git.Wrapper` does not expose them.
 

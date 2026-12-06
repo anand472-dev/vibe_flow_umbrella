@@ -18,9 +18,10 @@ defmodule Vf.CLI.Tag do
   blocked, and the run exits 1. The pipeline prints the output of an action that ran, whatever its
   exit code, so the report with its `FAIL` lines is on standard output either way.
 
-  Creating tags is not built. `vf tag` with any argument other than `--check`, or with none, is
-  refused with exit 2 by `refuse/1`, before the pipeline runs, so nothing is opened or recorded. A
-  repository that is not a Mix umbrella is also exit 2.
+  `vf tag` with no argument creates the tags, as `Vf.CLI.Tag.Create`. That action runs the checks
+  of this module first, through `checks/2`, `outcome/1` and `failures/1`. Any argument other than
+  `--check` is refused with exit 2 by `refuse/1`, before the pipeline runs, so nothing is opened or
+  recorded. A repository that is not a Mix umbrella is also exit 2.
   """
 
   @behaviour Vf.Pipeline.Action
@@ -29,7 +30,7 @@ defmodule Vf.CLI.Tag do
   alias Vf.Pipeline.Cx
 
   @plain ~r/^\d+\.\d+\.\d+$/
-  @not_built "creating tags is not built yet"
+  @usage "usage: tag [--check]"
 
   @typedoc "An app of the umbrella: its directory, its app name, its version literal and its dependencies."
   @type member :: %{
@@ -39,12 +40,15 @@ defmodule Vf.CLI.Tag do
           deps: [Manifest.dep()]
         }
 
+  @typedoc "A check: its name, its failures (none when it passed), and its detail when it passes."
+  @type check :: {String.t(), [String.t()], String.t()}
+
   @doc """
-  Returns the refusal of `vf tag` with anything other than `--check`, exit 2. It is answered by the
-  entry app, so no spool opens and no pipeline runs.
+  Returns the refusal of `vf tag` with anything other than none or `--check`, exit 2. It is answered by
+  the entry app, so no spool opens and no pipeline runs.
   """
   @spec refuse([String.t()]) :: {2, String.t(), String.t()}
-  def refuse(_argv), do: {2, "", "vf tag: #{@not_built}\n"}
+  def refuse(_argv), do: {2, "", "vf tag: #{@usage}\n"}
 
   @impl true
   def name, do: "tag"
@@ -57,36 +61,53 @@ defmodule Vf.CLI.Tag do
 
   @impl true
   def preflight(%Cx{argv: ["tag", "--check"]} = cx), do: {:ok, cx}
-  def preflight(_cx), do: {:error, {:usage, @not_built}}
+  def preflight(_cx), do: {:error, {:usage, @usage}}
 
   @impl true
-  def act(%Cx{repo: %{root: root} = repo} = cx) do
-    case members(root) do
-      [] -> {:error, {:usage, "not a Mix umbrella"}}
-      members -> check(cx, repo, root, members)
+  def act(%Cx{repo: repo} = cx) do
+    case members(repo.root) do
+      [] ->
+        {:error, {:usage, "not a Mix umbrella"}}
+
+      members ->
+        checks = checks(repo, members)
+        {:ok, outcome(checks), Enum.reduce(Enum.map(checks, &report/1), cx, &Cx.say(&2, &1))}
     end
   end
 
-  defp check(cx, %{handle: handle, backend: backend}, root, members) do
+  @doc "Runs the four checks on the `members` of the umbrella at `repo`, in the order of the report."
+  @spec checks(Vf.Pipeline.Repo.t(), [member()]) :: [check()]
+  def checks(%{root: root, handle: handle, backend: backend}, members) do
     {tagged, tag_failures} = tags(backend, handle, members)
 
-    checks = [
+    [
       {"versions", versions(members), "all apps have a plain version in their mix.exs"},
       {"dependencies", dependencies(members), "path dependencies agree with the versions"},
       {"lock", lock(root), "mix.lock has one version per package"},
       {"tags", tag_failures, tags_ok(tagged)}
     ]
-
-    cx = Enum.reduce(Enum.map(checks, &report/1), cx, &Cx.say(&2, &1))
-
-    if Enum.all?(checks, fn {_name, failures, _ok} -> failures == [] end),
-      do: {:ok, :pass, cx},
-      else: {:ok, {:blocked, "tag-check-failed"}, cx}
   end
 
-  # The apps are the directories of `apps/` that have a `mix.exs`, in name order. The umbrella
-  # needs a `mix.exs` at its root too.
-  defp members(root) do
+  @doc "`:pass` when no check failed, otherwise the block that stops the action."
+  @spec outcome([check()]) :: :pass | {:blocked, String.t()}
+  def outcome(checks) do
+    if Enum.all?(checks, fn {_name, failures, _ok} -> failures == [] end),
+      do: :pass,
+      else: {:blocked, "tag-check-failed"}
+  end
+
+  @doc "The `FAIL` line of each check that failed, in order. It is `[]` when every check passed."
+  @spec failures([check()]) :: [String.t()]
+  def failures(checks) do
+    for {_name, [_ | _], _ok} = check <- checks, do: report(check)
+  end
+
+  @doc """
+  The apps of the umbrella at `root`: the directories of `apps/` that have a `mix.exs`, in name order.
+  The root needs a `mix.exs` too, and without it the result is `[]`, which is not a Mix umbrella.
+  """
+  @spec members(Path.t()) :: [member()]
+  def members(root) do
     apps = Path.join(root, "apps")
 
     dirs =

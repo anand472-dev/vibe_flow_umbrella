@@ -132,5 +132,8 @@ defmodule Vf.Git.CLI do
   @impl true
   def merge_ff(_handle, _upstream), do: refuse()
 
+  @impl true
+  def tag_create(_handle, _tag, _message), do: refuse()
+
   defp refuse, do: {:error, {:not_available, @message}}
 end

@@ -56,7 +56,6 @@ defmodule Vf.MainTest do
             ["policy", "add"],
             ["policy", "unset"],
             ["tag"],
-            ["tag", "--check"],
             ["test"]
           ] ++ Enum.map(@refused_commands, &[&1])
 
@@ -66,10 +65,9 @@ defmodule Vf.MainTest do
   defp cwd, do: File.cwd!()
 
   describe "tag" do
-    test "anything but --check, and no argument, is refused as not built yet, through the entry" do
-      for argv <- [["tag"], ["tag", "vf_cli-v0.1.0"], ["tag", "--check", "extra"], ["tag", "-f"]] do
-        assert Main.run(argv, cwd(), @env) ==
-                 {2, "", "vf tag: creating tags is not built yet\n"},
+    test "anything but none or --check is refused with exit 2, through the entry" do
+      for argv <- [["tag", "vf_cli-v0.1.0"], ["tag", "--check", "extra"], ["tag", "-f"]] do
+        assert Main.run(argv, cwd(), @env) == {2, "", "vf tag: usage: tag [--check]\n"},
                inspect(argv)
       end
     end
